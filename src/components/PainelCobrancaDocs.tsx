@@ -11,7 +11,7 @@ import { documentosDoUsuario, hojeISO } from "@/lib/vinculos"
 import { chaveDoc } from "@/lib/cobrados"
 import { useHistoricoCobranca } from "@/lib/useHistoricoCobranca"
 import { HistoricoCobranca } from "./HistoricoCobranca"
-import { FAIXAS, ROTULO_FAIXA, idadePorProjeto, linhasDocs, rankingSegura, type Faixa, type LinhaDoc } from "@/lib/documentosPainel"
+import { FAIXAS, ROTULO_FAIXA, ROTULO_PAPEL, idadePorProjeto, linhasDocs, rankingSegura, type Faixa, type LinhaDoc, type Papel } from "@/lib/documentosPainel"
 import { useLembrado } from "@/lib/lembrar"
 import { ir } from "@/lib/rota"
 import { cn } from "@/lib/utils"
@@ -23,31 +23,33 @@ import { rotulo } from "@/lib/configPublica"
 
 const COR_FAIXA: Record<Faixa, string> = { "0-7": "bg-[#9BC53D]", "7-15": "bg-[#FFD24D]", "15-30": "bg-[#F29B8C]", "30+": "bg-[var(--selo-perigo-texto)]" }
 const corDias = (dias = 0) => (dias >= 30 ? "text-[var(--selo-perigo-texto)]" : dias >= 15 ? "text-[#C2410C]" : dias >= 7 ? "text-[#8A6100]" : "text-[var(--green-900)]")
-type Lado = "empresa" | "forn" | "todos"
+// abas pelo papel de quem segura (30/11/2026): contratada criando x empresa verificando
+type Lado = Exclude<Papel, "outras"> | "todos"
 
 export function PainelCobrancaDocs() {
   const { projetos, snaps } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps })))
-  const { meusDocs, docsParados } = useMemo(() => documentosDoUsuario(projetos, snaps.greendocs), [projetos, snaps.greendocs])
+  const { meusDocs, docsAbertos } = useMemo(() => documentosDoUsuario(projetos, snaps.greendocs), [projetos, snaps.greendocs])
   const comigo = meusDocs.filter(d => d.bloco === "A")
   const termos = meusDocs.filter(d => d.bloco === "B")
-  const linhas = useMemo(() => linhasDocs(comigo, docsParados), [comigo, docsParados])
-  const [ladoLembrado, setLado] = useLembrado<Lado>("docs-lado", "empresa")
-  // o valor antigo lembrado neste PC (antes da troca de nome) vale como "empresa"
-  const lado: Lado = ladoLembrado === "forn" || ladoLembrado === "todos" ? ladoLembrado : "empresa"
+  const linhas = useMemo(() => linhasDocs(comigo, docsAbertos), [comigo, docsAbertos])
+  const [ladoLembrado, setLado] = useLembrado<string>("docs-lado", "verificando")
+  // valores antigos lembrados neste PC: "forn" era fornecedor (criando); "empresa" e o resto, verificando
+  const lado: Lado = ladoLembrado === "criando" || ladoLembrado === "forn" ? "criando" : ladoLembrado === "todos" ? "todos" : "verificando"
   const [filtro, setFiltro] = useState<{ quem?: string; projeto?: string; faixa?: Faixa; etapa?: string }>({})
   const [busca, setBusca] = useState("")
   const buscaAdiada = useDeferredValue(busca)
-  const [cobrar, setCobrar] = useState<{ quem: string; comEmpresa: boolean } | null>(null)
+  const [cobrar, setCobrar] = useState<{ quem: string; papel: Papel } | null>(null)
   const [cobrarProjeto, setCobrarProjeto] = useState<string | null>(null)
   const { historicoDeVarios } = useHistoricoCobranca()
 
   if (!snaps.greendocs) return <Vazio acao={<BotaoAtualizar tarefa="greendocs" rotulo="Ler o GreenDocs" compacto />}>Ainda não há coleta do GreenDocs.</Vazio>
 
-  const doLado = linhas.filter(l => lado === "todos" || (lado === "empresa" ? l.comEmpresa : !l.comEmpresa))
+  const doLado = linhas.filter(l => lado === "todos" || l.papel === lado)
+  const semGrupo = linhas.filter(l => l.papel === "outras")
   const sem = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
   const palavras = sem(buscaAdiada).split(/\s+/).filter(Boolean)
   const mostradas = doLado
-    .filter(l => (!filtro.quem || l.quem === filtro.quem) && (!filtro.projeto || l.projeto === filtro.projeto) && (!filtro.faixa || l.faixa === filtro.faixa) && (!filtro.etapa || l.d.etapa === filtro.etapa))
+    .filter(l => (!filtro.quem || l.quens.includes(filtro.quem)) && (!filtro.projeto || l.projeto === filtro.projeto) && (!filtro.faixa || l.faixa === filtro.faixa) && (!filtro.etapa || l.d.etapa === filtro.etapa))
     .filter(l => palavras.every(w => sem([l.d.item, l.d.titulo, l.d.etapa, l.d.comQuem, l.d.empresa, l.projeto].filter(Boolean).join(" ")).includes(w)))
     .sort((a, b) => (b.d.diasParado ?? 0) - (a.d.diasParado ?? 0))
   const ranking = rankingSegura(doLado)
@@ -56,24 +58,28 @@ export function PainelCobrancaDocs() {
   const etapas = [...new Set(doLado.map(l => l.d.etapa).filter(Boolean) as string[])].sort()
   const maisAntigo = Math.max(0, ...linhas.map(l => l.d.diasParado ?? 0))
   const algumFiltro = Object.values(filtro).some(Boolean) || !!busca
-  const docsDe = (quem: string) => linhas.filter(l => l.quem === quem)
+  const docsDe = (quem: string) => linhas.filter(l => l.quens.includes(quem))
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-4">
-          <Kpi rotulo={rotulo("comEmpresa")} valor={linhas.filter(l => l.comEmpresa).length} tom={linhas.some(l => l.comEmpresa) ? "alerta" : "ok"} detalhe={`${comigo.length} comigo para avaliar`} />
-          <Kpi rotulo="Com fornecedores" valor={linhas.filter(l => !l.comEmpresa).length} detalhe="parados há 7 dias ou mais" />
+          <Kpi rotulo="Criando" valor={linhas.filter(l => l.papel === "criando").length} detalhe="contratadas emitindo" />
+          <Kpi rotulo="Verificando" valor={linhas.filter(l => l.papel === "verificando").length} tom={linhas.some(l => l.papel === "verificando") ? "alerta" : "ok"} detalhe={`${comigo.length} comigo para avaliar`} />
           <Kpi rotulo="Termos que criei" valor={termos.length} detalhe="em aprovação" />
           <Kpi rotulo="Mais antigo" valor={maisAntigo} tom={maisAntigo >= 30 ? "perigo" : "padrao"} detalhe="dias parado" />
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {([["empresa", rotulo("comEmpresa")], ["forn", "Com fornecedores"], ["todos", "Todos"]] as const).map(([v, t]) => (
+        {([["criando", "Criando"], ["verificando", "Verificando"], ["todos", "Todos"]] as const).map(([v, t]) => (
           <button key={v} type="button" onClick={() => { setLado(v); setFiltro({}) }}
             className={cn("rounded-full border px-3 py-1 text-sm", lado === v ? "border-primary bg-primary text-primary-foreground font-semibold" : "text-muted-foreground hover:bg-accent")}>{t}</button>
         ))}
+        {semGrupo.length > 0 && (
+          <button type="button" className="rounded-full bg-[#FFF3CD] px-2 py-0.5 text-xs font-semibold text-[#8A6100] hover:underline" title={[...new Set(semGrupo.map(l => l.d.etapa ?? "sem etapa"))].join("\n")}
+            onClick={() => { setLado("todos"); setFiltro(semGrupo[0].d.etapa ? { etapa: semGrupo[0].d.etapa } : {}) }}>{semGrupo.length} em etapa sem grupo</button>
+        )}
         <span className="ml-auto"><BotaoAtualizar tarefa="greendocs" rotulo="Atualizar" compacto titulo="Lê o GreenDocs direto: comigo, termos que criei e documentos dos meus projetos" /></span>
       </div>
 
@@ -83,15 +89,18 @@ export function PainelCobrancaDocs() {
             <ul className="space-y-1.5 text-sm">
               {ranking.slice(0, 8).map(r => (
                 <li key={r.quem} className="flex items-center gap-2">
-                  <button type="button" className={cn("w-40 truncate text-left hover:underline", filtro.quem === r.quem && "font-semibold text-primary")} title={`Ver os documentos de ${r.quem}`}
-                    onClick={() => setFiltro(f => ({ ...f, quem: f.quem === r.quem ? undefined : r.quem }))}>{r.quem}</button>
+                  <button type="button" className={cn("w-40 text-left hover:underline", filtro.quem === r.quem && "font-semibold text-primary")} title={`Ver os documentos de ${r.quem}${r.equipe.length ? `\nEquipe:${r.equipe.join(", ")}` : ""}`}
+                    onClick={() => setFiltro(f => ({ ...f, quem: f.quem === r.quem ? undefined : r.quem }))}>
+                    <span className="block truncate">{r.quem}</span>
+                    {r.equipe.length > 0 && <span className="block truncate text-2xs font-normal text-muted-foreground">{r.equipe.slice(0, 3).join(", ")}{r.equipe.length > 3 && ` +${r.equipe.length - 3}`}</span>}
+                  </button>
                   <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
                     <div className={cn("h-full rounded-full", COR_FAIXA[r.maxDias >= 30 ? "30+" : r.maxDias >= 15 ? "15-30" : r.maxDias >= 7 ? "7-15" : "0-7"])} style={{ width: `${Math.max(3, (r.n / maxN) * 100)}%` }} />
                   </div>
                   <span className="w-28 text-right text-xs tabular-nums"><b>{r.n}</b> · <span className={corDias(r.maxDias)}>{r.maxDias} d</span></span>
-                  {r.quem !== "Comigo" && (
+                  {r.quem !== "Comigo" && r.quem !== "Sem responsável" && (
                     <span className="flex flex-col items-end">
-                      <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setCobrar(r)} title={`Email de cobrança para ${r.quem}`}><Mail className="size-3.5" />Cobrar</Button>
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setCobrar({ quem: r.quem, papel: r.papel })} title={`Email de cobrança para ${r.quem}`}><Mail className="size-3.5" />Cobrar</Button>
                       <HistoricoCobranca h={historicoDeVarios(docsDe(r.quem).map(l => chaveDoc(l.d)))} hoje={hojeISO()} />
                     </span>
                   )}
@@ -99,7 +108,7 @@ export function PainelCobrancaDocs() {
               ))}
               {ranking.length > 8 && <li className="text-xs text-muted-foreground">+ {ranking.length - 8} com menos documentos</li>}
             </ul>
-          ) : <p className="text-sm text-muted-foreground">Nada parado {lado === "empresa" ? `com a ${rotulo("empresa")}` : lado === "forn" ? "com fornecedores" : ""}.</p>}
+          ) : <p className="text-sm text-muted-foreground">Nada em aberto {lado === "criando" ? "sendo criado" : lado === "verificando" ? "em verificação" : ""}.</p>}
         </Secao>
         <Secao titulo="Idade por projeto">
           <div className="mb-2 flex flex-wrap gap-3 text-2xs text-muted-foreground">
@@ -124,7 +133,7 @@ export function PainelCobrancaDocs() {
                 </li>
               ))}
             </ul>
-          ) : <p className="text-sm text-muted-foreground">{lado === "empresa" ? `Os documentos com a ${rotulo("empresa")} aqui são só os comigo (sem projeto).` : "Nenhum documento parado."}</p>}
+          ) : <p className="text-sm text-muted-foreground">{lado === "verificando" ? "Os documentos em verificação aqui são só os comigo (sem projeto)." : "Nenhum documento em aberto."}</p>}
         </Secao>
       </div>
 
@@ -148,7 +157,7 @@ export function PainelCobrancaDocs() {
           </select>
           {algumFiltro && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { setFiltro({}); setBusca("") }}><X className="size-3.5" />Limpar filtros</Button>}
         </div>
-        {mostradas.length ? <TabelaParados linhas={mostradas} /> : <p className="mt-2 text-sm text-muted-foreground">Nenhum documento com esses filtros.</p>}
+        {mostradas.length ? <TabelaParados linhas={mostradas} comPapel={lado === "todos"} /> : <p className="mt-2 text-sm text-muted-foreground">Nenhum documento com esses filtros.</p>}
       </Secao>
 
       {termos.length > 0 && (
@@ -166,7 +175,7 @@ export function PainelCobrancaDocs() {
 
       {cobrar && (
         <DialogCobranca projeto={[...new Set(docsDe(cobrar.quem).map(l => l.projeto).filter(Boolean))].join(", ") || "seus projetos"}
-          empresa={cobrar.comEmpresa ? rotulo("sigla") : cobrar.quem} pessoas={cobrar.comEmpresa ? [cobrar.quem] : []}
+          empresa={cobrar.papel === "criando" ? cobrar.quem : rotulo("sigla")} pessoas={cobrar.papel === "criando" ? [] : [cobrar.quem]}
           docs={docsDe(cobrar.quem).map(l => l.d)} onFechar={() => setCobrar(null)} />
       )}
       {cobrarProjeto && (() => {
@@ -181,22 +190,23 @@ export function PainelCobrancaDocs() {
 
 const LIMITE = 200
 
-function TabelaParados({ linhas }: { linhas: LinhaDoc[] }) {
+function TabelaParados({ linhas, comPapel }: { linhas: LinhaDoc[]; comPapel: boolean }) {
   const [todos, setTodos] = useState(false)
   const mostrar = todos ? linhas : linhas.slice(0, LIMITE)
   return (
     <div className="mt-2 overflow-x-auto">
       <table className="w-full text-xs">
         <thead className="text-left text-3xs uppercase text-muted-foreground">
-          <tr><th className="w-14 py-1">Idade</th><th>Documento</th><th>Etapa</th><th>Com quem</th><th>Empresa</th><th>Projeto</th></tr>
+          <tr><th className="w-14 py-1">Idade</th>{comPapel && <th>Papel</th>}<th>Documento</th><th>Etapa</th><th>Com quem</th><th>Empresa</th><th>Projeto</th></tr>
         </thead>
         <tbody>
           {mostrar.map((l, i) => (
             <tr key={`${l.d.item}|${l.d.rev}|${i}`} className={cn("border-t align-top", l.d.docId && "cursor-pointer hover:bg-accent/50")} onClick={() => l.d.docId && ir(`/documentos/${l.d.docId}`)}>
               <td className={cn("py-1 font-bold tabular-nums", corDias(l.d.diasParado))}>{l.d.diasParado ?? 0} d</td>
+              {comPapel && <td className="pr-2"><span className={cn("rounded px-1.5 text-3xs font-bold", l.papel === "criando" ? "bg-[var(--selo-info-fundo)] text-[var(--selo-info-texto)]" : l.papel === "verificando" ? "bg-[var(--green-100)] text-[var(--green-900)]" : "bg-[#FFF3CD] text-[#8A6100]")}>{ROTULO_PAPEL[l.papel]}</span></td>}
               <td className="pr-2"><span className="font-mono">{l.d.item}</span>{l.d.rev && <span className="text-muted-foreground"> rev {l.d.rev}</span>} <span className="font-medium">{l.d.titulo}</span></td>
               <td className="pr-2 text-muted-foreground">{l.d.etapa}</td>
-              <td className="pr-2">{l.d.comQuem}</td>
+              <td className="pr-2">{(l.papel === "criando" ? l.equipe : l.quens).join(", ")}</td>
               <td className="pr-2"><span className={cn("rounded px-1.5 text-3xs font-bold", l.comEmpresa ? "bg-[var(--marca-verde)] text-white" : "bg-[var(--selo-info-fundo)] text-[var(--selo-info-texto)]")}>{l.comEmpresa ? rotulo("sigla") : l.d.empresa}</span></td>
               <td className="text-muted-foreground">{l.projeto ?? "comigo"}</td>
             </tr>

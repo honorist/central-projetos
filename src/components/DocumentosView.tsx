@@ -8,6 +8,7 @@ import { useShallow } from "zustand/react/shallow"
 import type { GdItem } from "@/lib/tipos"
 import { docsDoProjeto } from "@/lib/vinculos"
 import { mapaParados, retrabalhoPorEmpresa } from "@/lib/greendocs"
+import { etapaEncerrada } from "@/lib/documentosPainel"
 import { useLembrado } from "@/lib/lembrar"
 import { ir } from "@/lib/rota"
 import { cn } from "@/lib/utils"
@@ -59,7 +60,7 @@ function ExploradorDocs() {
   // filtro, agrupamento e contagens só quando algo muda (antes refazia tudo a cada tecla); a busca espera a digitação assentar
   const textoAdiado = useDeferredValue(texto)
   const atual = BLOCOS.find(b => b.id === bloco) ?? BLOCOS[0]
-  const abertos = useMemo(() => itens.filter(d => !d.concluido), [itens])
+  const abertos = useMemo(() => itens.filter(d => !d.concluido && !etapaEncerrada(d.etapa)), [itens])
   const contagens = useMemo(() => BLOCOS.map(b => {
     const doBloco = abertos.filter(b.filtro)
     return { total: doBloco.length, parados: doBloco.filter(d => (d.diasParado ?? 0) >= 7).length }
