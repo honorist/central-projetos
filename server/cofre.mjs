@@ -1,8 +1,10 @@
 // Cofre das credenciais dos sistemas que a Central acessa (SAP, Zeev, GreenDocs, EngV10).
-// A senha fica protegida pelo Windows (DPAPI: só abre no usuário Windows de quem gravou,
-// neste PC) num arquivo fora do OneDrive. Nunca volta para a tela; só entra no ambiente
-// do coletor do sistema na hora da coleta. A senha vai para o PowerShell pelo ambiente do
-// processo, nunca pela linha de comando.
+// No Windows a senha fica protegida pelo Windows (DPAPI: só abre no usuário Windows de quem
+// gravou, neste PC) num arquivo fora do OneDrive. Fora do Windows (servidor Linux) fica
+// cifrada com AES-256-GCM por uma chave aleatória do próprio servidor (chave-cofre, na
+// CENTRAL_LOCAL). Nunca volta para a tela; só entra no ambiente do coletor do sistema na
+// hora da coleta. A senha vai para o PowerShell pelo ambiente do processo, nunca pela linha
+// de comando.
 
 import { execFile } from "node:child_process"
 import crypto from "node:crypto"
@@ -17,8 +19,20 @@ import { obterConfig } from "./config.mjs"
 export const ARQ_COMPARTILHADO = process.env.CENTRAL_COFRE_COMPARTILHADO
   ?? path.join(process.env.CENTRAL_DADOS ?? path.join(import.meta.dirname, "..", "dados"), "integracoes", "segredos-compartilhados.json")
 
-export const ARQ_COFRE = process.env.CENTRAL_COFRE
-  ?? path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local"), "CentralProjetos", "credenciais.json")
+/**
+ * Onde ficam o cofre e a chave dele. Windows: o caminho de sempre (%LOCALAPPDATA%\CentralProjetos),
+ * sem chave (quem protege é o DPAPI). Fora do Windows: os dois na CENTRAL_LOCAL, a mesma pasta do
+ * segredo da sessão (no Railway, /data/local).
+ */
+export function caminhosCofre({ plataforma = process.platform, env = process.env, home = os.homedir() } = {}) {
+  if (plataforma === "win32") {
+    return { arquivo: env.CENTRAL_COFRE ?? path.join(env.LOCALAPPDATA ?? path.join(home, "AppData", "Local"), "CentralProjetos", "credenciais.json"), chave: null }
+  }
+  const local = env.CENTRAL_LOCAL ?? path.join(env.LOCALAPPDATA ?? home, "CentralProjetos")
+  return { arquivo: env.CENTRAL_COFRE ?? path.join(local, "credenciais.json"), chave: path.join(local, "chave-cofre") }
+}
+
+export const ARQ_COFRE = caminhosCofre().arquivo
 
 /** Campos de cada sistema e a variável de ambiente que o coletor (ou o MCP) lê. */
 export const SISTEMAS_COFRE = {
@@ -94,44 +108,97 @@ const SEMANA = 7 * 86400000
 
 /** Backup semanal automático (precisa da senha de backup guardada no cofre); devolve o arquivo novo ou null. */
 export async function backupSemanal(cofre, agora = Date.now()) {
-  if (cofre.servidor) return null // credenciais nas variáveis do servidor: nada a copiar
   const env = await cofre.ambiente("backup").catch(() => ({}))
   if (!env.COFRE_BACKUP_SENHA) return null
-  await fs.mkdir(DIR_BACKUPS, { recursive: true })
+  // fora do Windows a cópia fica só para o dono (no Windows, a pasta do perfil já é do usuário)
+  const soDono = process.platform !== "win32"
+  await fs.mkdir(DIR_BACKUPS, { recursive: true, ...(soDono ? { mode: 0o700 } : {}) })
   const antigos = (await fs.readdir(DIR_BACKUPS)).filter(n => /^cofre-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort()
   const ultimo = antigos.at(-1)
   if (ultimo && agora - Date.parse(ultimo.slice(6, 16)) < SEMANA) return null
   const nome = `cofre-${new Date(agora).toISOString().slice(0, 10)}.json`
-  await fs.writeFile(path.join(DIR_BACKUPS, nome), JSON.stringify(await cofre.exportar(env.COFRE_BACKUP_SENHA)))
+  await fs.writeFile(path.join(DIR_BACKUPS, nome), JSON.stringify(await cofre.exportar(env.COFRE_BACKUP_SENHA)), soDono ? { mode: 0o600 } : undefined)
+  if (soDono) await fs.chmod(path.join(DIR_BACKUPS, nome), 0o600) // o arquivo pode já existir com outro modo
   for (const velho of [...antigos, nome].slice(0, -8)) await fs.rm(path.join(DIR_BACKUPS, velho), { force: true })
   return path.join(DIR_BACKUPS, nome)
 }
 
-const SO_NO_AMBIENTE = "Neste servidor as senhas vêm das variáveis de ambiente (definido pelo servidor): troque a variável no painel do servidor."
+// ---------- fora do Windows: AES-256-GCM com a chave local do servidor ----------
 
-/**
- * Cofre fora do Windows (servidor Linux): cada campo é a variável de ambiente dele (SISTEMAS_COFRE[...].env).
- * A tela vê só se está definido, nunca o valor; gravar, apagar e o backup recusam com mensagem clara.
- */
-function cofreDoAmbiente(env) {
-  const recusar = async () => { throw new Error(SO_NO_AMBIENTE) }
-  async function ambiente(id) {
-    const d = SISTEMAS_COFRE[id]
-    if (!d) return {}
-    return Object.fromEntries(d.campos.filter(c => env[c.env]).map(c => [c.env, env[c.env]]))
+const VERSAO_LINUX = 2
+const CIFRA = "aes-256-gcm"
+const DICA_BACKUP_LINUX = "Com esta senha guardada, toda semana a Central salva uma cópia cifrada do cofre na pasta local do servidor (backups, fica as 8 últimas). Para restaurar em outro lugar: \"Restaurar backup\" com esta senha. Anote-a fora do servidor."
+
+/** Lê a chave (32 bytes em base64). null se o arquivo não existe; erro se existe e está estragado. Nunca põe a chave na mensagem. */
+async function lerChave(arq) {
+  let txt
+  try {
+    txt = (await fs.readFile(arq, "utf8")).trim()
+  } catch (e) {
+    if (e.code === "ENOENT") return null
+    throw new Error(`Não deu para ler a chave do cofre (${path.basename(arq)}): ${e.code ?? "erro de leitura"}.`)
   }
-  async function resumo() {
-    return {
-      arquivo: "variáveis de ambiente do servidor",
-      servidor: true,
-      sistemas: Object.entries(SISTEMAS_COFRE).filter(([id]) => id !== "backup").map(([id, d]) => {
-        const campos = d.campos.map(c => ({ chave: c.chave, rotulo: c.rotulo, secreto: !!c.secreto, opcional: !!c.opcional, definido: !!env[c.env] }))
-        return { id, rotulo: d.rotulo, campos, completo: campos.every(c => c.opcional || c.definido), salvoEm: null, servidor: true }
-      }),
-    }
-  }
-  return { servidor: true, resumo, ambiente, salvar: recusar, apagar: recusar, valores: recusar, exportar: recusar, importar: recusar }
+  const chave = /^[A-Za-z0-9+/]{43}=$/.test(txt) ? Buffer.from(txt, "base64") : null
+  if (chave?.length !== 32) throw new Error(`A chave do cofre (${path.basename(arq)}) está estragada: as senhas guardadas não abrem. Recoloque a chave certa ou apague as credenciais e grave de novo.`)
+  return chave
 }
+
+/** Cria a chave uma vez só: grava num temporário (0600) e liga no nome final sem sobrescrever (se outro processo criou antes, vale a dele). */
+async function criarChave(arq) {
+  await fs.mkdir(path.dirname(arq), { recursive: true, mode: 0o700 })
+  const tmp = `${arq}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`
+  await fs.writeFile(tmp, crypto.randomBytes(32).toString("base64"), { mode: 0o600, flag: "wx" })
+  try {
+    await fs.link(tmp, arq)
+  } catch (e) {
+    if (e.code !== "EEXIST") throw new Error(`Não deu para criar a chave do cofre (${path.basename(arq)}): ${e.code ?? "erro de gravação"}.`)
+  } finally {
+    await fs.rm(tmp, { force: true })
+  }
+  return lerChave(arq)
+}
+
+const temCifrado = sistemas => Object.values(sistemas).some(g => g && Object.values(g).some(v => v && typeof v === "object"))
+// o sistema e o campo entram na autenticação: a cifra de um campo copiada para outro não abre
+const aad = (id, campo) => Buffer.from(`central-cofre:v${VERSAO_LINUX}:${id}:${campo}`, "utf8")
+
+/** Proteção fora do Windows: cada segredo com IV próprio; adulterado ou com outra chave, não abre (falha fechado). */
+function protecaoChaveLocal(arqChave) {
+  return {
+    async proteger(id, campo, valor, todos) {
+      let chave = await lerChave(arqChave)
+      if (!chave) {
+        // sem chave e com senhas já cifradas: uma chave nova deixaria as antigas sem abrir para sempre
+        if (temCifrado(todos)) throw new Error(`A chave do cofre (${path.basename(arqChave)}) sumiu: as senhas guardadas não abrem. Recoloque a chave ou apague as credenciais e grave de novo.`)
+        chave = await criarChave(arqChave)
+      }
+      const iv = crypto.randomBytes(12)
+      const c = crypto.createCipheriv(CIFRA, chave, iv)
+      c.setAAD(aad(id, campo))
+      const dado = Buffer.concat([c.update(valor, "utf8"), c.final()])
+      return { iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), dado: dado.toString("base64") }
+    },
+    async abrir(id, itens) {
+      if (!itens.length) return []
+      const chave = await lerChave(arqChave)
+      if (!chave) throw new Error(`A chave do cofre (${path.basename(arqChave)}) não existe: as senhas guardadas não abrem. Recoloque a chave ou apague as credenciais e grave de novo.`)
+      return itens.map(({ campo, guardado }) => {
+        try {
+          if (!guardado || typeof guardado !== "object") return null
+          const d = crypto.createDecipheriv(CIFRA, chave, Buffer.from(String(guardado.iv), "base64"), { authTagLength: 16 })
+          d.setAAD(aad(id, campo))
+          d.setAuthTag(Buffer.from(String(guardado.tag), "base64"))
+          return Buffer.concat([d.update(Buffer.from(String(guardado.dado), "base64")), d.final()]).toString("utf8")
+        } catch {
+          return null
+        }
+      })
+    },
+    falha: d => `A senha do ${d.rotulo} guardada não abre com a chave deste servidor (chave trocada ou arquivo alterado). Grave de novo em Integrações > Senhas dos sistemas.`,
+  }
+}
+
+// ---------- Windows: DPAPI pelo PowerShell ----------
 
 const ps = (script, env) => new Promise((ok, falha) =>
   execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { env: { ...process.env, ...env }, windowsHide: true, timeout: 30000 },
@@ -151,34 +218,111 @@ async function abrir(protegidas) {
   return protegidas.map((_, i) => (linhas[i]?.startsWith("ok:") ? Buffer.from(linhas[i].slice(3), "base64").toString("utf8") : null))
 }
 
-export function criarCofre(arquivo = ARQ_COFRE, { compartilhado = ARQ_COMPARTILHADO, plataforma = process.platform, env = process.env } = {}) {
-  // fora do Windows não há DPAPI: as credenciais vêm das variáveis de ambiente do servidor (só leitura)
-  if (plataforma !== "win32") return cofreDoAmbiente(env)
-  const ehComp = id => !!SISTEMAS_COFRE[id]?.compartilhado
+const protecaoWindows = {
+  proteger: (_id, _campo, valor) => proteger(valor),
+  abrir: (_id, itens) => abrir(itens.map(i => i.guardado)),
+  falha: d => `A senha do ${d.rotulo} guardada não abre neste usuário/PC. Grave de novo em Integrações > Senhas dos sistemas.`,
+}
+
+/** O sistema do cofre, só se for chave própria de SISTEMAS_COFRE (nada herdado do Object, como "constructor"). */
+const sistemaDe = id => (typeof id === "string" && Object.hasOwn(SISTEMAS_COFRE, id) ? SISTEMAS_COFRE[id] : null)
+const ehCompartilhado = id => !!sistemaDe(id)?.compartilhado
+
+// uma gravação de cada vez por arquivo (leitura, mudança e escrita juntas), também entre cofres diferentes no mesmo processo
+const travas = new Map()
+async function comTravas(arqs, fn) {
+  const chaves = [...new Set(arqs.map(a => path.resolve(a)))].sort()
+  const anteriores = chaves.map(k => travas.get(k) ?? Promise.resolve())
+  let soltar
+  const minha = new Promise(ok => { soltar = ok })
+  for (const k of chaves) travas.set(k, minha)
+  await Promise.all(anteriores)
+  try {
+    return await fn()
+  } finally {
+    soltar()
+    for (const k of chaves) if (travas.get(k) === minha) travas.delete(k)
+  }
+}
+
+// sistemas compartilhados lidos do texto antigo (fora do Windows), ainda não levados para o cofre cifrado
+const LEGADO = Symbol("legado")
+// os que saíram do texto antigo nesta gravação (levados para o cofre ou apagados)
+const SAIU_DO_TEXTO = Symbol("saiu-do-texto")
+
+export function criarCofre(arquivo = ARQ_COFRE, { compartilhado = ARQ_COMPARTILHADO, plataforma = process.platform, env = process.env, chave } = {}) {
+  // Windows: DPAPI, e os compartilhados (Groq) em texto na pasta de dados como sempre.
+  // Fora dele: AES-256-GCM com a chave local do servidor para todos, e a variável de ambiente do campo, se houver, vence a gravada.
+  const windows = plataforma === "win32"
+  const protecao = windows ? protecaoWindows : protecaoChaveLocal(chave ?? caminhosCofre({ plataforma, env }).chave)
+  const doAmbiente = c => !windows && !!env[c.env]
+  const ehComp = id => windows && ehCompartilhado(id)
+  /** Sistemas do arquivo; {} só se ele não existe. Qualquer outro problema falha fechado, sem mostrar o conteúdo. */
   const lerDe = async arq => {
-    try { return JSON.parse(await fs.readFile(arq, "utf8")).sistemas ?? {} } catch { return {} }
+    let txt
+    try {
+      txt = await fs.readFile(arq, "utf8")
+    } catch (e) {
+      if (e.code === "ENOENT") return {}
+      throw new Error(`cofre ilegível (${path.basename(arq)}): não gravei nada`)
+    }
+    let j
+    try { j = JSON.parse(txt) } catch { j = null }
+    const sistemas = j && typeof j === "object" && !Array.isArray(j) ? (j.sistemas ?? {}) : null
+    if (!sistemas || typeof sistemas !== "object" || Array.isArray(sistemas)) throw new Error(`cofre ilegível (${path.basename(arq)}): não gravei nada`)
+    return sistemas
   }
   const gravarEm = async (arq, sistemas) => {
-    await fs.mkdir(path.dirname(arq), { recursive: true })
-    const tmp = `${arq}.${process.pid}.tmp`
-    await fs.writeFile(tmp, JSON.stringify({ versao: 1, sistemas }, null, 1), "utf8")
-    await fs.rename(tmp, arq)
+    // o arquivo do cofre fora do Windows: versão 2 (cifra própria) e só o dono lê
+    const doServidor = !windows && arq === arquivo
+    await fs.mkdir(path.dirname(arq), { recursive: true, ...(doServidor ? { mode: 0o700 } : {}) })
+    const tmp = `${arq}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`
+    try {
+      await fs.writeFile(tmp, JSON.stringify({ versao: doServidor ? VERSAO_LINUX : 1, ...(doServidor ? { cifra: CIFRA } : {}), sistemas }, null, 1), { encoding: "utf8", flag: "wx", ...(doServidor ? { mode: 0o600 } : {}) })
+      // a versão anterior fica em .bak antes da troca
+      try {
+        await fs.copyFile(arq, `${arq}.bak`)
+        if (doServidor) await fs.chmod(`${arq}.bak`, 0o600)
+      } catch (e) {
+        if (e.code !== "ENOENT") throw e
+      }
+      await fs.rename(tmp, arq)
+    } finally {
+      await fs.rm(tmp, { force: true })
+    }
   }
   // o do PC e o compartilhado juntos; cada sistema lido só do arquivo dele
   const ler = async () => {
-    const pc = Object.fromEntries(Object.entries(await lerDe(arquivo)).filter(([id]) => !ehComp(id)))
-    const comp = Object.fromEntries(Object.entries(await lerDe(compartilhado)).filter(([id]) => ehComp(id)))
-    return { ...pc, ...comp }
+    const lidoPc = await lerDe(arquivo)
+    const lidoComp = await lerDe(compartilhado)
+    const pc = Object.fromEntries(Object.entries(lidoPc).filter(([id]) => !ehComp(id)))
+    const comp = Object.fromEntries(Object.entries(lidoComp).filter(([id]) => ehComp(id)))
+    const todos = { ...pc, ...comp }
+    // fora do Windows: o Groq antigo em texto ainda vale enquanto o cofre cifrado não tiver o dele
+    const legado = new Set(windows ? [] : Object.keys(lidoComp).filter(id => ehCompartilhado(id) && !Object.hasOwn(lidoPc, id)))
+    for (const id of legado) todos[id] = lidoComp[id]
+    todos[LEGADO] = legado
+    todos[SAIU_DO_TEXTO] = new Set()
+    return todos
   }
   const gravar = async sistemas => {
-    const separa = comp => Object.fromEntries(Object.entries(sistemas).filter(([id]) => ehComp(id) === comp))
+    const legado = sistemas[LEGADO] ?? new Set()
+    const separa = comp => Object.fromEntries(Object.entries(sistemas).filter(([id]) => ehComp(id) === comp && !legado.has(id)))
     const [pcAntes, compAntes] = [await lerDe(arquivo), await lerDe(compartilhado)]
-    const pc = separa(false), comp = separa(true)
+    const pc = separa(false)
     if (JSON.stringify(pc) !== JSON.stringify(Object.fromEntries(Object.entries(pcAntes).filter(([id]) => !ehComp(id))))) await gravarEm(arquivo, pc)
-    if (JSON.stringify(comp) !== JSON.stringify(Object.fromEntries(Object.entries(compAntes).filter(([id]) => ehComp(id))))) await gravarEm(compartilhado, comp)
+    if (windows) {
+      const comp = separa(true)
+      if (JSON.stringify(comp) !== JSON.stringify(Object.fromEntries(Object.entries(compAntes).filter(([id]) => ehComp(id))))) await gravarEm(compartilhado, comp)
+      return
+    }
+    // fora do Windows: depois de o cofre cifrado estar gravado, tira do texto antigo o que foi levado ou apagado
+    const sair = [...(sistemas[SAIU_DO_TEXTO] ?? [])].filter(id => Object.hasOwn(compAntes, id))
+    if (sair.length) await gravarEm(compartilhado, Object.fromEntries(Object.entries(compAntes).filter(([id]) => !sair.includes(id))))
   }
+  const comTrava = fn => comTravas([arquivo, compartilhado], fn)
   const def = id => {
-    const d = SISTEMAS_COFRE[id]
+    const d = sistemaDe(id)
     if (!d) throw new Error(`Sistema sem credencial: ${id}`)
     return d
   }
@@ -188,71 +332,124 @@ export function criarCofre(arquivo = ARQ_COFRE, { compartilhado = ARQ_COMPARTILH
     const todos = await ler()
     return {
       arquivo,
+      ...(windows ? {} : { cifra: CIFRA }),
       sistemas: Object.entries(SISTEMAS_COFRE).map(([id, d]) => {
         const g = todos[id] ?? {}
-        const campos = d.campos.map(c => ({
-          chave: c.chave, rotulo: c.rotulo, secreto: !!c.secreto, opcional: !!c.opcional, definido: !!g[c.chave],
-          ...(c.secreto ? {} : { valor: g[c.chave] ?? "" }),
-        }))
-        return { id, rotulo: d.rotulo, dica: d.dica, campos, completo: campos.every(c => c.opcional || c.definido), salvoEm: g.salvoEm ?? null }
+        const campos = d.campos.map(c => {
+          // campo da variável de ambiente (fora do Windows): a tela diz "definido pelo servidor" e não mostra valor nenhum
+          if (doAmbiente(c)) return { chave: c.chave, rotulo: c.rotulo, secreto: !!c.secreto, opcional: !!c.opcional, definido: true, servidor: true }
+          return {
+            chave: c.chave, rotulo: c.rotulo, secreto: !!c.secreto, opcional: !!c.opcional, definido: !!g[c.chave],
+            ...(c.secreto ? {} : { valor: g[c.chave] ?? "" }),
+          }
+        })
+        const dica = !windows && id === "backup" ? DICA_BACKUP_LINUX : d.dica
+        return { id, rotulo: d.rotulo, dica, campos, completo: campos.every(c => c.opcional || c.definido), salvoEm: g.salvoEm ?? null }
       }),
     }
   }
 
-  /** Grava os campos enviados. Senha vazia = mantém a guardada; texto vazio = apaga o campo. */
-  async function salvar(id, valores = {}) {
+  /**
+   * Grava os campos enviados. Senha vazia = mantém a guardada; texto vazio = apaga o campo.
+   * Campo que vem da variável de ambiente: vazio é ignorado; com valor, recusa (o restaurar do backup só pula).
+   */
+  /** Confere os campos enviados antes de ler ou gravar qualquer coisa. */
+  function conferirCampos(id, valores, { pularDoAmbiente = false } = {}) {
     const d = def(id)
-    const todos = await ler()
+    if (!valores || typeof valores !== "object" || Array.isArray(valores)) throw new Error(`Valores inválidos para ${d.rotulo}.`)
+    const lido = c => (Object.hasOwn(valores, c.chave) && typeof valores[c.chave] === "string" ? valores[c.chave].trim() : undefined)
+    const presos = d.campos.filter(c => doAmbiente(c) && lido(c))
+    if (presos.length && !pularDoAmbiente) {
+      throw new Error(`${presos.map(c => c.rotulo).join(", ")} do ${d.rotulo} vem da variável de ambiente do servidor (${presos.map(c => c.env).join(", ")}): troque lá, não aqui.`)
+    }
+    return { d, lido }
+  }
+
+  /** Aplica os campos (já conferidos) em `todos`, sem gravar. */
+  async function aplicar(todos, id, { d, lido }) {
     const g = { ...todos[id] }
+    // Groq antigo em texto (fora do Windows): a primeira gravação cifra o que já estava lá e tira do texto
+    if (todos[LEGADO]?.has(id)) {
+      for (const c of d.campos) if (c.secreto && typeof g[c.chave] === "string" && g[c.chave]) g[c.chave] = await protecao.proteger(id, c.chave, g[c.chave], todos)
+      todos[LEGADO].delete(id)
+      todos[SAIU_DO_TEXTO].add(id)
+    }
     for (const c of d.campos) {
-      const v = typeof valores[c.chave] === "string" ? valores[c.chave].trim() : undefined
-      if (v === undefined) continue
-      if (c.secreto) { if (v) g[c.chave] = d.compartilhado ? v : await proteger(v) } else if (v) g[c.chave] = v
+      const v = lido(c)
+      if (v === undefined || doAmbiente(c)) continue
+      if (c.secreto) { if (v) g[c.chave] = ehComp(id) ? v : await protecao.proteger(id, c.chave, v, todos) } else if (v) g[c.chave] = v
       else delete g[c.chave]
     }
     g.salvoEm = new Date().toISOString()
     todos[id] = g
-    await gravar(todos)
+  }
+
+  /**
+   * Grava os campos enviados. Senha vazia = mantém a guardada; texto vazio = apaga o campo.
+   * Campo que vem da variável de ambiente: vazio é ignorado; com valor, recusa.
+   */
+  async function salvar(id, valores = {}) {
+    const conferido = conferirCampos(id, valores)
+    await comTrava(async () => {
+      const todos = await ler()
+      await aplicar(todos, id, conferido)
+      await gravar(todos)
+    })
     return resumo()
   }
 
   async function apagar(id) {
     def(id)
-    const todos = await ler()
-    delete todos[id]
-    await gravar(todos)
+    await comTrava(async () => {
+      const todos = await ler()
+      if (todos[LEGADO].has(id)) { todos[LEGADO].delete(id); todos[SAIU_DO_TEXTO].add(id) }
+      delete todos[id]
+      await gravar(todos)
+    })
     return resumo()
   }
 
-  /** Variáveis de ambiente do coletor do sistema; {} se não houver nada gravado. */
-  async function ambiente(id) {
-    const d = SISTEMAS_COFRE[id]
+  /** Só o que está gravado no cofre, aberto ({ ENV: valor }); `pular` diz quais campos nem abrir. */
+  async function abertos(id, pular = () => false) {
+    const d = sistemaDe(id)
     if (!d) return {}
-    const g = (await ler())[id]
+    const todos = await ler()
+    const g = Object.hasOwn(todos, id) ? todos[id] : null
     if (!g) return {}
-    const secretos = d.campos.filter(c => c.secreto && g[c.chave] && !d.compartilhado)
-    const abertas = await abrir(secretos.map(c => g[c.chave]))
+    // em texto: o compartilhado do Windows e o Groq antigo ainda não levado para o cofre cifrado
+    const emTexto = ehComp(id) || todos[LEGADO].has(id)
+    const secretos = d.campos.filter(c => c.secreto && g[c.chave] && !emTexto && !pular(c))
+    const abertas = await protecao.abrir(id, secretos.map(c => ({ campo: c.chave, guardado: g[c.chave] })))
     const env = {}
-    for (const c of d.campos) if ((!c.secreto || d.compartilhado) && g[c.chave]) env[c.env] = g[c.chave]
+    for (const c of d.campos) if ((!c.secreto || emTexto) && g[c.chave] && !pular(c)) env[c.env] = g[c.chave]
     secretos.forEach((c, i) => {
-      if (abertas[i] === null) throw new Error(`A senha do ${d.rotulo} guardada não abre neste usuário/PC. Grave de novo em Integrações > Senhas dos sistemas.`)
+      if (abertas[i] === null) throw new Error(protecao.falha(d))
       env[c.env] = abertas[i]
     })
     return env
   }
 
-  /** Os valores em texto ({ chave: valor }), para o backup cifrado; a senha só sai daqui cifrada pela rota de exportar. */
+  /** Variáveis de ambiente do coletor do sistema; {} se não houver nada gravado. Fora do Windows, a variável do servidor vence a gravada. */
+  async function ambiente(id) {
+    const d = sistemaDe(id)
+    if (!d) return {}
+    const saida = await abertos(id, doAmbiente)
+    for (const c of d.campos) if (doAmbiente(c)) saida[c.env] = env[c.env]
+    return saida
+  }
+
+  /** Os valores gravados em texto ({ chave: valor }), para o backup cifrado (sem os da variável de ambiente); a senha só sai daqui cifrada pela rota de exportar. */
   async function valores(id) {
     const d = def(id)
-    const env = await ambiente(id)
-    return Object.fromEntries(d.campos.filter(c => env[c.env]).map(c => [c.chave, env[c.env]]))
+    const lidos = await abertos(id, doAmbiente)
+    return Object.fromEntries(d.campos.filter(c => lidos[c.env]).map(c => [c.chave, lidos[c.env]]))
   }
 
   /** Backup: todos os sistemas cifrados com AES-256-GCM, chave tirada da senha com scrypt. */
   async function exportar(senha) {
     if (!senha || senha.length < 8) throw new Error("Use uma senha de backup com pelo menos 8 caracteres.")
     const dados = {}
-    for (const id of Object.keys(await ler())) if (SISTEMAS_COFRE[id]) dados[id] = await valores(id)
+    for (const id of Object.keys(await ler())) if (sistemaDe(id)) dados[id] = await valores(id)
     const sal = crypto.randomBytes(16)
     const iv = crypto.randomBytes(12)
     const c = crypto.createCipheriv("aes-256-gcm", crypto.scryptSync(senha, sal, 32), iv)
@@ -264,13 +461,28 @@ export function criarCofre(arquivo = ARQ_COFRE, { compartilhado = ARQ_COMPARTILH
     if (arquivo?.tipo !== "central-cofre") throw new Error("Este arquivo não é um backup do cofre da Central.")
     let dados
     try {
-      const d = crypto.createDecipheriv("aes-256-gcm", crypto.scryptSync(senha, Buffer.from(arquivo.sal, "base64"), 32), Buffer.from(arquivo.iv, "base64"))
-      d.setAuthTag(Buffer.from(arquivo.tag, "base64"))
-      dados = JSON.parse(Buffer.concat([d.update(Buffer.from(arquivo.dados, "base64")), d.final()]).toString("utf8"))
+      const d = crypto.createDecipheriv("aes-256-gcm", crypto.scryptSync(String(senha ?? ""), Buffer.from(String(arquivo.sal), "base64"), 32), Buffer.from(String(arquivo.iv), "base64"), { authTagLength: 16 })
+      d.setAuthTag(Buffer.from(String(arquivo.tag), "base64"))
+      dados = JSON.parse(Buffer.concat([d.update(Buffer.from(String(arquivo.dados), "base64")), d.final()]).toString("utf8"))
     } catch {
       throw new Error("Senha do backup errada (ou arquivo alterado).")
     }
-    for (const [id, v] of Object.entries(dados)) if (SISTEMAS_COFRE[id]) await salvar(id, v)
+    // confere tudo antes de gravar qualquer coisa: um item estranho recusa o backup inteiro
+    if (!dados || typeof dados !== "object" || Array.isArray(dados)) throw new Error("Conteúdo do backup inválido.")
+    const conferidos = Object.keys(dados).map(id => {
+      const v = dados[id]
+      const d = sistemaDe(id)
+      if (!d || !v || typeof v !== "object" || Array.isArray(v) || d.campos.some(c => Object.hasOwn(v, c.chave) && typeof v[c.chave] !== "string")) {
+        throw new Error("Conteúdo do backup inválido: um dos sistemas não é do cofre ou tem valor que não é texto.")
+      }
+      return [id, conferirCampos(id, v, { pularDoAmbiente: true })]
+    })
+    // e grava uma vez só
+    await comTrava(async () => {
+      const todos = await ler()
+      for (const [id, conferido] of conferidos) await aplicar(todos, id, conferido)
+      await gravar(todos)
+    })
     return resumo()
   }
 

@@ -28,7 +28,7 @@ export function criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, c
       return true
     }
 
-    // senhas dos sistemas (cofre do Windows): a tela grava e vê o que está guardado, nunca a senha
+    // senhas dos sistemas (cofre do Windows; no Linux, cifrado com a chave do servidor): a tela grava e vê o que está guardado, nunca a senha
     if (a === "credenciais") {
       // ver o resumo é de todos; gravar, apagar, testar e o backup do cofre são só do master
       if (req.method !== "GET" && usuarioAtual()?.papel !== "master") { responder(res, 403, { erro: "Só o master mexe nas senhas dos sistemas" }); return true }

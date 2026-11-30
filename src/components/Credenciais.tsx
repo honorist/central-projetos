@@ -1,5 +1,7 @@
 // Senhas dos sistemas que a Central acessa: grava no cofre do Windows (DPAPI) pelo
-// servidor. A tela só sabe se cada campo está guardado; a senha nunca volta para cá.
+// servidor; no servidor Linux, no cofre cifrado com a chave dele. A tela só sabe se cada
+// campo está guardado; a senha nunca volta para cá. Campo que vem da variável de ambiente
+// do servidor fica travado ("definido pelo servidor").
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -27,15 +29,10 @@ export function SenhasSistemas() {
 export function PainelCofre({ cofre, master, aoMudar }: { cofre: api.Credenciais; master: boolean; aoMudar: (c: api.Credenciais) => void }) {
   // sem a senha do backup não há cópia semanal: perdeu este PC ou o perfil do Windows, perdeu as senhas (29/11/2026)
   const semBackup = cofre.sistemas.some(s => s.id === "backup" && !s.completo)
-  // servidor fora do Windows: as senhas são variáveis de ambiente dele; ninguém grava pela tela
-  if (!master || cofre.servidor) {
+  if (!master) {
     return (
       <div>
-        <p className="mb-2 text-sm text-muted-foreground">
-          {cofre.servidor
-            ? "Neste servidor as senhas vêm das variáveis de ambiente (definido pelo servidor): para mudar, troque a variável no painel do servidor."
-            : "Só o master mexe nas senhas dos sistemas."}
-        </p>
+        <p className="mb-2 text-sm text-muted-foreground">Só o master mexe nas senhas dos sistemas.</p>
         <div className="divide-y rounded-lg border">
           {cofre.sistemas.map(s => (
             <div key={s.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
@@ -59,7 +56,9 @@ export function PainelCofre({ cofre, master, aoMudar }: { cofre: api.Credenciais
         {cofre.sistemas.map(s => <LinhaCredencial key={`${s.id}-${s.salvoEm}`} s={s} aoMudar={aoMudar} />)}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        Protegidas pelo Windows (só abrem no seu usuário, neste PC), fora do OneDrive, em <span className="font-mono">{cofre.arquivo}</span>.
+        {cofre.cifra
+          ? <>Cifradas (AES-256-GCM) com a chave deste servidor, só no servidor, em <span className="font-mono">{cofre.arquivo}</span>. O que vem da variável de ambiente do servidor vence e fica travado aqui.</>
+          : <>Protegidas pelo Windows (só abrem no seu usuário, neste PC), fora do OneDrive, em <span className="font-mono">{cofre.arquivo}</span>.</>}
         Entram só no coletor do próprio sistema, na hora da coleta. Senha em branco mantém a guardada.
         Alocados e Outlook não precisam de senha.
       </p>
@@ -71,8 +70,10 @@ export function PainelCofre({ cofre, master, aoMudar }: { cofre: api.Credenciais
 /** "guardada" (com a data no título) ou o que falta. */
 function SituacaoCredencial({ s }: { s: api.CredencialSistema }) {
   const faltando = s.campos.filter(c => !c.opcional && !c.definido).map(c => c.rotulo)
+  // tudo o que está definido vem das variáveis de ambiente do servidor
+  const doServidor = s.campos.some(c => c.servidor) && s.campos.every(c => !c.definido || c.servidor)
   return s.completo
-    ? <p className="inline-flex items-center gap-1 text-2xs text-[var(--marca-verde-escuro)]" title={s.salvoEm ? `gravada em ${new Date(s.salvoEm).toLocaleString("pt-BR")}` : undefined}><ShieldCheck className="size-3.5" />{s.servidor ? "definido pelo servidor" : "guardada"}</p>
+    ? <p className="inline-flex items-center gap-1 text-2xs text-[var(--marca-verde-escuro)]" title={s.salvoEm ? `gravada em ${new Date(s.salvoEm).toLocaleString("pt-BR")}` : undefined}><ShieldCheck className="size-3.5" />{doServidor ? "definido pelo servidor" : "guardada"}</p>
     : <p className="inline-flex items-center gap-1 text-2xs text-[var(--selo-perigo-texto)]" title={`Falta: ${faltando.join(", ")}`}><AlertTriangle className="size-3.5" />falta {faltando.join(", ").toLowerCase()}</p>
 }
 
@@ -154,8 +155,11 @@ function LinhaCredencial({ s, aoMudar }: { s: api.CredencialSistema; aoMudar: (c
           <input
             type={c.secreto ? "password" : "text"}
             autoComplete={c.secreto ? "new-password" : "off"}
-            className="h-8 rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-            placeholder={c.secreto ? (c.definido ? "•••••• (guardada)" : "senha") : ""}
+            className="h-8 rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+            // vem da variável de ambiente do servidor: ela vence, então não se grava por cima pela tela
+            disabled={c.servidor}
+            title={c.servidor ? "Definido pela variável de ambiente do servidor: para mudar, troque a variável no painel do servidor." : undefined}
+            placeholder={c.servidor ? "definido pelo servidor" : c.secreto ? (c.definido ? "•••••• (guardada)" : "senha") : ""}
             value={valores[c.chave] ?? ""}
             onChange={ev => setValores(v => ({ ...v, [c.chave]: ev.target.value }))}
           />

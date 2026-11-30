@@ -31,22 +31,28 @@ describe("senhas dos sistemas: só o master grava", () => {
   })
 })
 
-describe("senhas no servidor (fora do Windows): definidas pelas variáveis de ambiente", () => {
-  const servidor: Credenciais = {
-    arquivo: "variáveis de ambiente do servidor",
-    servidor: true,
+describe("senhas no servidor Linux: cofre cifrado com a chave do servidor, editável pelo master", () => {
+  const linux: Credenciais = {
+    arquivo: "/data/local/credenciais.json",
+    cifra: "aes-256-gcm",
     sistemas: [
-      { id: "engv10", rotulo: "EngV10", campos: [{ chave: "email", rotulo: "E-mail", secreto: false, opcional: false, definido: true }, { chave: "senha", rotulo: "Senha", secreto: true, opcional: false, definido: true }], completo: true, salvoEm: null, servidor: true },
-      { id: "zeev", rotulo: "Zeev", campos: [{ chave: "senha", rotulo: "Senha", secreto: true, opcional: false, definido: false }], completo: false, salvoEm: null, servidor: true },
+      { id: "engv10", rotulo: "EngV10", campos: [{ chave: "email", rotulo: "E-mail", secreto: false, opcional: false, definido: true, valor: "a@b.com" }, { chave: "senha", rotulo: "Senha", secreto: true, opcional: false, definido: true, servidor: true }], completo: true, salvoEm: "2026-11-30T10:00:00Z" },
+      { id: "rainbow", rotulo: "Rainbow", campos: [{ chave: "usuario", rotulo: "Usuário", secreto: false, opcional: false, definido: true, servidor: true }, { chave: "senha", rotulo: "Senha", secreto: true, opcional: false, definido: true, servidor: true }], completo: true, salvoEm: null },
+      { id: "zeev", rotulo: "Zeev", campos: [{ chave: "senha", rotulo: "Senha", secreto: true, opcional: false, definido: false }], completo: false, salvoEm: null },
     ],
   }
-  it("mesmo o master vê só a situação: 'definido pelo servidor', sem formulário nem backup", () => {
-    const html = renderToStaticMarkup(createElement(PainelCofre, { cofre: servidor, master: true, aoMudar: () => {} }))
-    expect(html).toContain("definido pelo servidor")
-    expect(html).toContain("variáveis de ambiente")
+  const html = renderToStaticMarkup(createElement(PainelCofre, { cofre: linux, master: true, aoMudar: () => {} }))
+  it("o master grava pela tela de novo (formulário, testar, apagar, backup)", () => {
+    for (const acao of ["Guardar", "Testar", "Apagar", "Exportar backup", "Restaurar de um arquivo", "<form"]) expect(html, acao).toContain(acao)
+    expect(html).not.toContain("Protegidas pelo Windows")
+    expect(html).toContain("AES-256-GCM")
     expect(html).toContain("falta senha")
-    for (const proibido of ["Guardar", "Testar", "Apagar", "Exportar backup", "Restaurar de um arquivo", "<input", "<form", "Senhas sem backup"]) {
-      expect(html, proibido).not.toContain(proibido)
-    }
+  })
+  it("campo que vem da variável de ambiente fica travado e diz 'definido pelo servidor'", () => {
+    expect(html).toContain("definido pelo servidor")
+    // EngV10: e-mail editável, senha travada; Rainbow inteiro do servidor
+    const travados = html.match(/<input[^>]*disabled=""[^>]*>/g) ?? []
+    expect(travados).toHaveLength(3)
+    for (const t of travados) expect(t).toContain("definido pelo servidor")
   })
 })

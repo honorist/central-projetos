@@ -252,11 +252,14 @@ export function outlookAuto() {
   return chamar<OutlookAuto>("/api/outlook-auto")
 }
 
-/** Senhas dos sistemas (cofre do Windows no servidor). A senha nunca volta: só "definido". */
-export interface CampoCredencial { chave: string; rotulo: string; secreto: boolean; opcional: boolean; definido: boolean; valor?: string }
-export interface CredencialSistema { id: string; rotulo: string; dica?: string; campos: CampoCredencial[]; completo: boolean; salvoEm: string | null; servidor?: boolean }
-/** `servidor`: fora do Windows as senhas vêm das variáveis de ambiente do servidor (só leitura na tela). */
-export interface Credenciais { arquivo: string; sistemas: CredencialSistema[]; servidor?: boolean }
+/**
+ * Senhas dos sistemas (cofre do Windows no PC; fora do Windows, cifrado com a chave do servidor). A senha nunca volta: só "definido".
+ * `servidor` no campo: vem da variável de ambiente do servidor (vence a gravada; a tela não deixa gravar por cima).
+ */
+export interface CampoCredencial { chave: string; rotulo: string; secreto: boolean; opcional: boolean; definido: boolean; valor?: string; servidor?: boolean }
+export interface CredencialSistema { id: string; rotulo: string; dica?: string; campos: CampoCredencial[]; completo: boolean; salvoEm: string | null }
+/** `cifra`: presente fora do Windows (AES-256-GCM com a chave local do servidor); ausente, é o DPAPI do Windows. */
+export interface Credenciais { arquivo: string; sistemas: CredencialSistema[]; cifra?: string }
 
 export const credenciais = () => chamar<Credenciais>("/api/credenciais")
 /** Senha vazia mantém a guardada; texto vazio apaga o campo. */
