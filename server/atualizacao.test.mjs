@@ -412,6 +412,14 @@ describe("orquestrador", () => {
     // a rodada "web" sem o SAP: o que roda na nuvem mesmo com a ponte (Zeev e Rainbow desde a rodada 4)
     const NA_NUVEM = ["zeev", "greendocs", "alocados", "engv10", "rainbow"]
 
+    it("pedido antigo da ponte não esconde a execução mais nova aqui (Rainbow saiu da ponte e rodou na nuvem)", async () => {
+      const antigo = { estado: "erro", inicio: "2020-01-01T00:00:00.000Z", fim: "2020-01-01T00:01:00.000Z", motivo: "Sem conexão com o PC", alertas: ["Sem conexão com o PC"] }
+      usarPonte({ desviar: () => false, estadosDasTarefas: () => ({ rainbow: antigo }), enfileirar: () => null, cancelar: () => false })
+      TAREFAS.rainbow.passos = curto(50)
+      iniciar("rainbow")
+      expect(await aguardar(() => estado().rainbow.estado === "ok")).toBe(true)
+    }, 15000)
+
     it("sem a chave gerada nada muda: a fonte roda aqui", async () => {
       const ponte = criarPonte(pastaPonte())
       usarPonte(ponte)

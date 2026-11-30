@@ -363,7 +363,10 @@ export function estado() {
     const def = definicao(k)
     const e = execucoes.get(k)
     const posicao = fila(filaDa(def)).indexOf(k) + 1
-    if (daPonte[k] && !(e && (e.estado === "rodando" || e.estado === "fila"))) {
+    // o pedido da ponte vale só se for mais novo que a execução daqui (fonte que saiu da ponte, como o Rainbow,
+    // ficava presa no erro antigo do pedido mesmo depois de rodar certo na nuvem)
+    const ponteMaisNova = daPonte[k] && (!e || (e.estado !== "rodando" && e.estado !== "fila" && String(daPonte[k].inicio ?? "") >= String(e.inicio ?? "")))
+    if (ponteMaisNova) {
       return [k, { rotulo: def.rotulo, trava: def.trava, ...daPonte[k], ...(duracoes.has(k) ? { ultimaDuracaoMs: duracoes.get(k) } : {}) }]
     }
     return [k, {
