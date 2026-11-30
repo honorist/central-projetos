@@ -94,6 +94,17 @@ export const SISTEMAS_COFRE = {
     ],
     dica: `Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, ${obterConfig().demandas.nome}, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.`,
   },
+  // ponte PC e nuvem (30/11/2026): só no PC (soPc); no servidor nem aparece
+  ponte: {
+    rotulo: "Ponte com a nuvem",
+    soPc: true,
+    campos: [
+      { chave: "url", rotulo: "Endereço da Central na nuvem", env: "CENTRAL_PONTE_URL" },
+      { chave: "chave", rotulo: "Chave da ponte", env: "CENTRAL_PONTE_CHAVE", secreto: true },
+      { chave: "topico", rotulo: "Tópico da campainha", env: "CENTRAL_PONTE_TOPICO", secreto: true },
+    ],
+    dica: "Gere a chave na Central da nuvem (Integrações > Ponte com o PC, só o master) e cole aqui o endereço dela (https://...), a chave e o tópico da campainha. Com os três guardados, este PC atende na hora o \"Atualizar\" clicado na nuvem (se estiver ligado) e manda para lá o resultado das coletas daqui. Sem clique, não conversa com a nuvem.",
+  },
   backup: {
     rotulo: "Backup do cofre",
     campos: [
@@ -225,8 +236,8 @@ const protecaoWindows = {
 }
 
 /** O sistema do cofre, só se for chave própria de SISTEMAS_COFRE (nada herdado do Object, como "constructor"). */
-const sistemaDe = id => (typeof id === "string" && Object.hasOwn(SISTEMAS_COFRE, id) ? SISTEMAS_COFRE[id] : null)
-const ehCompartilhado = id => !!sistemaDe(id)?.compartilhado
+const sistemaGeral = id => (typeof id === "string" && Object.hasOwn(SISTEMAS_COFRE, id) ? SISTEMAS_COFRE[id] : null)
+const ehCompartilhado = id => !!sistemaGeral(id)?.compartilhado
 
 // uma gravação de cada vez por arquivo (leitura, mudança e escrita juntas), também entre cofres diferentes no mesmo processo
 const travas = new Map()
@@ -254,6 +265,8 @@ export function criarCofre(arquivo = ARQ_COFRE, { compartilhado = ARQ_COMPARTILH
   // Windows: DPAPI, e os compartilhados (Groq) em texto na pasta de dados como sempre.
   // Fora dele: AES-256-GCM com a chave local do servidor para todos, e a variável de ambiente do campo, se houver, vence a gravada.
   const windows = plataforma === "win32"
+  // sistema só do PC (a ponte) não existe no cofre do servidor
+  const sistemaDe = id => { const d = sistemaGeral(id); return d && !(d.soPc && !windows) ? d : null }
   const protecao = windows ? protecaoWindows : protecaoChaveLocal(chave ?? caminhosCofre({ plataforma, env }).chave)
   const doAmbiente = c => !windows && !!env[c.env]
   const ehComp = id => windows && ehCompartilhado(id)
@@ -333,7 +346,7 @@ export function criarCofre(arquivo = ARQ_COFRE, { compartilhado = ARQ_COMPARTILH
     return {
       arquivo,
       ...(windows ? {} : { cifra: CIFRA }),
-      sistemas: Object.entries(SISTEMAS_COFRE).map(([id, d]) => {
+      sistemas: Object.entries(SISTEMAS_COFRE).filter(([id]) => sistemaDe(id)).map(([id, d]) => {
         const g = todos[id] ?? {}
         const campos = d.campos.map(c => {
           // campo da variável de ambiente (fora do Windows): a tela diz "definido pelo servidor" e não mostra valor nenhum
@@ -469,7 +482,8 @@ export function criarCofre(arquivo = ARQ_COFRE, { compartilhado = ARQ_COMPARTILH
     }
     // confere tudo antes de gravar qualquer coisa: um item estranho recusa o backup inteiro
     if (!dados || typeof dados !== "object" || Array.isArray(dados)) throw new Error("Conteúdo do backup inválido.")
-    const conferidos = Object.keys(dados).map(id => {
+    // backup do PC restaurado no servidor: o que é só do PC (a ponte) fica de fora, sem recusar o resto
+    const conferidos = Object.keys(dados).filter(id => !(sistemaGeral(id)?.soPc && !windows)).map(id => {
       const v = dados[id]
       const d = sistemaDe(id)
       if (!d || !v || typeof v !== "object" || Array.isArray(v) || d.campos.some(c => Object.hasOwn(v, c.chave) && typeof v[c.chave] !== "string")) {

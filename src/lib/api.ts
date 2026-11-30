@@ -130,7 +130,10 @@ export interface Execucao {
   /** andamento que o coletor informa ("PROGRESSO feito/total texto") */
   progresso?: { feito: number; total: number; texto: string }
   alertas?: string[]
-  estado: "parado" | "fila" | "rodando" | "ok" | "erro" | "interrompido" | "pulado"
+  /** "ponte": na nuvem, a fonte do PC virou pedido e espera a Central do PC (ou já roda lá) */
+  estado: "parado" | "fila" | "rodando" | "ok" | "erro" | "interrompido" | "pulado" | "ponte"
+  /** pedido da ponte (só com estado "ponte") */
+  ponte?: PonteExecucao
   /** por que foi pulada (falta pré-requisito neste PC, ex.: SAP GUI) */
   motivo?: string
   /** lugar na fila (1 = a próxima a começar) */
@@ -145,6 +148,46 @@ export interface Execucao {
 
 export function execucoes() {
   return chamar<Record<string, Execucao>>("/api/atualizar")
+}
+
+// --- Ponte PC e nuvem (30/11/2026): server/rotas/ponte.mjs ---------------------------
+export interface PonteExecucao {
+  situacao: "pendente" | "rodando"
+  pedidoEm: string
+  iniciadoEm?: string
+  pcVistoEm?: string | null
+}
+export interface PedidoPonte {
+  id: string
+  tarefa: string
+  rotulo?: string
+  situacao: "pendente" | "rodando" | "ok" | "erro" | "cancelado"
+  pedidoEm: string
+  iniciadoEm?: string
+  fimEm?: string
+  erro?: string
+}
+/** Na nuvem: chave, PC visto e pedidos. No PC: a situação do laço que atende a nuvem (a chave nunca vem). */
+export type EstadoPonte =
+  | { modo: "nuvem"; configurada: boolean; chaveCriadaEm: string | null; pcVistoEm: string | null; pedidos: PedidoPonte[] }
+  | {
+    modo: "pc"; configurada: boolean; url?: string | null; detalhe?: string
+    situacao: "sem-chave" | "conectada" | "fora-do-ar" | "chave-recusada" | "bloqueada" | "credencial-invalida"
+    /** assinatura da campainha (ntfy) */
+    campainha?: "desligada" | "ouvindo" | "caiu"
+    /** depois de tocar, pergunta à nuvem a cada 15 s até esta hora */
+    atentoAte?: string | null
+    ultimaConsultaEm?: string | null; ultimoContatoEm?: string | null; pedidos?: string[]
+    ultimoEnvio?: { fonte: string; tarefa: string; em: string; ok: boolean; erro?: string } | null
+  }
+
+export function estadoPonte() {
+  return chamar<EstadoPonte>("/api/ponte/estado")
+}
+
+/** Só o master, na nuvem: a chave e o tópico da campainha voltam só nesta resposta (os anteriores deixam de valer). */
+export function gerarChavePonte() {
+  return chamar<{ chave: string; topico: string }>("/api/ponte/chave", { method: "POST" })
 }
 
 export function dispararColeta(tarefa: string) {

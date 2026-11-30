@@ -289,6 +289,16 @@ const ARQ_EXECUCOES = path.join(TMP, "execucoes.json")
 // quem quer saber que uma fonte terminou bem (29/11/2026: organograma pelo GreenDocs, registrado no server.mjs)
 const aoTerminarOk = []
 export const quandoFonteTerminarOk = fn => { aoTerminarOk.push(fn) }
+// quem quer saber do fim de toda tarefa, boa ou não (30/11/2026: a ponte do PC conclui o pedido da nuvem)
+const aoTerminar = []
+export const quandoTarefaTerminar = fn => { aoTerminar.push(fn) }
+
+/**
+ * Ponte com o PC (30/11/2026), só na nuvem: { desviar(tarefa), enfileirar(tarefa, rotulo), cancelar(tarefa),
+ * estadosDasTarefas() } (server/ponte.mjs). Tarefa desviada vira pedido para o PC em vez de rodar aqui. null desliga.
+ */
+let ponte = null
+export const usarPonte = p => { ponte = p }
 
 export function historicoExecucoes() {
   try { return JSON.parse(fs.readFileSync(ARQ_EXECUCOES, "utf8")) } catch { return [] }
@@ -346,11 +356,16 @@ const filaDa = def => (process.env.CENTRAL_COLETA_SERIAL === "1" ? FILA_UNICA : 
 const ocupado = def => [...execucoes.entries()].some(([k, e]) => e.estado === "rodando" && filaDa(definicao(k) ?? {}) === filaDa(def))
 
 export function estado() {
-  const chaves = new Set([...FONTES, ...execucoes.keys()])
+  // pedido da ponte (nuvem): o mais recente de cada tarefa vale no lugar da execução local
+  const daPonte = ponte?.estadosDasTarefas() ?? {}
+  const chaves = new Set([...FONTES, ...execucoes.keys(), ...Object.keys(daPonte).filter(k => definicao(k))])
   return Object.fromEntries([...chaves].map(k => {
     const def = definicao(k)
     const e = execucoes.get(k)
     const posicao = fila(filaDa(def)).indexOf(k) + 1
+    if (daPonte[k] && !(e && (e.estado === "rodando" || e.estado === "fila"))) {
+      return [k, { rotulo: def.rotulo, trava: def.trava, ...daPonte[k], ...(duracoes.has(k) ? { ultimaDuracaoMs: duracoes.get(k) } : {}) }]
+    }
     return [k, {
       rotulo: def.rotulo, trava: def.trava,
       ...(e ? { estado: e.estado, inicio: e.inicio, fim: e.fim, codigo: e.codigo, log: e.log.slice(-4000), progresso: e.progresso, alertas: e.alertas, novaTentativaEm: e.novaTentativaEm, ...(e.motivo ? { motivo: e.motivo } : {}) } : { estado: "parado" }),
@@ -363,16 +378,32 @@ export function estado() {
 // rodada do "tudo": quando a última fonte termina, os alertas vão juntos para o rotina.json
 let rodada = null
 
-export function iniciar(tarefa) {
+/**
+ * semPonte (rodada da agenda da nuvem): as fontes do PC nem viram pedido nem rodam aqui. Decisão do usuário
+ * (30/11/2026): o PC só coleta quando ele clica no site.
+ */
+export function iniciar(tarefa, { semPonte = false } = {}) {
   if (tarefa === "tudo" || tarefa === "rapido" || tarefa === "web" || tarefa === "sap-rodada") {
-    // fora do Windows, sem SAP e Outlook; com CENTRAL_COLETA_SERIAL=1 todas entram na mesma fila (uma por vez)
-    const fontes = fontesDaRodada(tarefa)
+    // fora do Windows, sem SAP e Outlook; com CENTRAL_COLETA_SERIAL=1 todas entram na mesma fila (uma por vez).
+    // Com a ponte (nuvem): as fontes do PC que a rodada teria no Windows viram pedido; as outras rodam aqui
+    const doPc = ponte ? fontesDaRodada(tarefa, "win32").filter(f => ponte.desviar(f)) : []
+    const fontes = fontesDaRodada(tarefa).filter(f => !doPc.includes(f))
+    if (!semPonte) {
+      for (const f of doPc) {
+        // fila da ponte cheia: a fonte fica de fora desta rodada, o resto segue
+        try { ponte.enfileirar(f, definicao(f).rotulo) } catch (e) { logar("aviso", "coleta", `${f} não foi para o PC: ${e.message}`) }
+      }
+    }
     rodada = fontes.length ? { fontes: new Set(fontes), lista: fontes, inicio: new Date().toISOString() } : null
     fontes.forEach(f => iniciar(f))
     return estado()
   }
   const def = definicao(tarefa)
   if (!def) throw new Error(`Tarefa desconhecida: ${tarefa}`)
+  if (ponte?.desviar(tarefa)) {
+    ponte.enfileirar(tarefa, def.rotulo)
+    return estado()[tarefa]
+  }
   const atual = execucoes.get(tarefa)
   if (atual?.estado === "rodando" || atual?.estado === "fila") return estado()[tarefa]
   if (ocupado(def)) {
@@ -407,9 +438,12 @@ export async function interromper(tarefa) {
     naFila.forEach(tirarDaFila)
     const rodando = [...execucoes.values()].filter(e => e.estado === "rodando")
     rodada = null
+    // pedidos que o PC ainda não pegou também saem (o que já está no PC termina lá)
+    const pedidosTirados = ponte?.cancelar("tudo") ?? false
     await Promise.all(rodando.map(e => e.interromper?.()))
-    return naFila.length + rodando.length > 0
+    return naFila.length + rodando.length > 0 || pedidosTirados
   }
+  if (ponte?.cancelar(tarefa)) return true
   if (tirarDaFila(tarefa)) return true
   const e = execucoes.get(tarefa)
   if (e?.estado !== "rodando" || !e.interromper) return false
@@ -422,17 +456,21 @@ function seguirFila(trava) {
   if (prox) executar(prox, definicao(prox))
 }
 
+/** Linhas do rotina.json de uma tarefa (o rótulo na frente de cada alerta); [] se ela não rodou aqui. */
+export function alertasDaExecucao(f) {
+  const e = execucoes.get(f)
+  const def = definicao(f)
+  if (!e || !def) return []
+  return [...(e.estado === "erro" ? [`${def.rotulo}: a coleta falhou (veja o log em Integrações)`] : []),
+    ...(e.estado === "interrompido" ? [`${def.rotulo}: coleta interrompida por você; ficou o dado anterior`] : []),
+    ...(e.estado === "pulado" ? [`${def.rotulo}: pulada neste PC (${e.motivo ?? "sem pré-requisito"})`] : []),
+    ...e.alertas.map(a => `${def.rotulo}: ${a}`)]
+}
+
 function fecharRodada(tarefa) {
   if (!rodada?.fontes.delete(tarefa) || rodada.fontes.size) return
   // por fonte (revisão 29/11/2026): o gravar-snapshot troca só as fontes desta rodada no rotina.json
-  const porFonte = Object.fromEntries(rodada.lista.map(f => {
-    const e = execucoes.get(f)
-    if (!e) return [f, []]
-    return [f, [...(e.estado === "erro" ? [`${definicao(f).rotulo}: a coleta falhou (veja o log em Integrações)`] : []),
-      ...(e.estado === "interrompido" ? [`${definicao(f).rotulo}: coleta interrompida por você; ficou o dado anterior`] : []),
-      ...(e.estado === "pulado" ? [`${definicao(f).rotulo}: pulada neste PC (${e.motivo ?? "sem pré-requisito"})`] : []),
-      ...e.alertas.map(a => `${definicao(f).rotulo}: ${a}`)]]
-  }))
+  const porFonte = Object.fromEntries(rodada.lista.map(f => [f, alertasDaExecucao(f)]))
   rodada = null
   try {
     const arq = path.join(TMP, "rotina.json")
@@ -486,6 +524,8 @@ function executar(tarefa, def) {
     }
     seguirFila(filaDa(def))
     fecharRodada(tarefa)
+    const info = { estado: final, alertas: [...e.alertas], ...(e.motivo ? { motivo: e.motivo } : {}) }
+    for (const fn of aoTerminar) Promise.resolve().then(() => fn(tarefa, info)).catch(err => logar("erro", "coleta", `depois de ${tarefa}: ${err.message}`))
   }
   // parada pedida na tela: marca antes de matar, para o "close" do filho não virar "erro"
   e.interromper = async () => {

@@ -129,6 +129,22 @@ export async function gravarAtomico(arquivo, dados) {
 }
 
 /**
+ * Alertas por fonte no rotina.json (revisão 29/11/2026): com os dois PCs coletando (web num, SAP no outro), cada
+ * rodada troca só os alertas das fontes dela; antes a última rodada apagava os alertas da outra. Usado pelo
+ * gravar-snapshot e pela ponte com o PC (snapshot que chega do PC).
+ */
+export async function gravarRotinaPorFonte(raiz, novos) {
+  const arq = path.join(raiz, "integracoes", "rotina.json")
+  let antigo = null
+  try { antigo = JSON.parse((await fs.readFile(arq, "utf8")).replace(/^﻿/, "")) } catch { /* primeira vez */ }
+  const porFonte = { ...(antigo?.porFonte ?? {}), ...novos }
+  const ordem = [...FONTES.filter(f => f in porFonte), ...Object.keys(porFonte).filter(f => !FONTES.includes(f))]
+  const alertas = ordem.flatMap(f => porFonte[f] ?? [])
+  await gravarAtomico(arq, { executadaEm: new Date().toISOString(), porFonte, alertas })
+  return { porFonte, alertas }
+}
+
+/**
  * `vigiar`: liga o fs.watch da raiz (edições no lugar e gravações do outro PC) e uma releitura de
  * segurança a cada 5 min em segundo plano. O servidor liga; os testes não precisam.
  */
@@ -569,7 +585,8 @@ export function criarArmazem(raiz, { vigiar = false } = {}) {
     await gravarAtomico(path.join(dir, `${data}.json`), conteudo)
     await gravarAtomico(ultimo, conteudo)
     esquecerVersoes()
-    await podarSnapshots(fonte, data).catch(() => {}) // limpeza é extra: falhar não perde a gravação
+    // a poda conta os dias pela data deste servidor, nunca pela de quem grava (o PC pela ponte, o --data do script)
+    await podarSnapshots(fonte, hojeLocal()).catch(() => {}) // limpeza é extra: falhar não perde a gravação
     return { gravado: true }
   }
 

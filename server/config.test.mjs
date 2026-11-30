@@ -30,6 +30,16 @@ describe("lerConfig", () => {
     }
   })
 
+  it("ponte.ntfy (campainha da ponte): opcional, padrão https://ntfy.sh; https ou http só no próprio PC", () => {
+    expect(lerConfig(gravar(exemplo())).ponte.ntfy).toBe("https://ntfy.sh")
+    expect(lerConfig(gravar({ ...exemplo(), ponte: { ntfy: "https://campainha.exemplo.test/" } })).ponte.ntfy).toBe("https://campainha.exemplo.test")
+    expect(lerConfig(gravar({ ...exemplo(), ponte: { ntfy: "http://127.0.0.1:8080" } })).ponte.ntfy).toBe("http://127.0.0.1:8080")
+    for (const ruim of ["http://campainha.exemplo.test", "não é endereço", 42, ""]) {
+      expect(() => lerConfig(gravar({ ...exemplo(), ponte: { ntfy: ruim } })), String(ruim)).toThrow(/ponte\.ntfy/)
+    }
+    expect(() => lerConfig(gravar({ ...exemplo(), ponte: "x" }))).toThrow(/ponte/)
+  })
+
   it("campo obrigatório faltando: erro citando o campo", () => {
     const cfg = exemplo()
     delete cfg.empresa.sigla

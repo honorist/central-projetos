@@ -14,7 +14,7 @@ import { obterConfig } from "../config.mjs"
 
 let ultimoDiagnosticoVersoes = 0
 
-export function criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes }) {
+export function criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, aoMudarCredencial = () => {} }) {
   return async function rotasSistema(req, res, url, { a, b, c }) {
     if (a === "versoes" && req.method === "GET") {
       // é a rota mais chamada (a cada 10 s); quando demora, deixa no log quanto levou cada pasta
@@ -44,6 +44,7 @@ export function criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, c
           const { senha, arquivo } = await lerCorpo(req)
           const r = await cofre.importar(senha, arquivo)
           auditar("cofre-restaurado")
+          aoMudarCredencial(null) // o backup pode trazer qualquer sistema
           responder(res, 200, r)
           return true
         }
@@ -56,12 +57,14 @@ export function criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, c
         if (req.method === "PUT" && b) {
           const r = await cofre.salvar(b, (await lerCorpo(req)).valores)
           auditar("credencial-gravada", { sistema: b })
+          aoMudarCredencial(b)
           responder(res, 200, r)
           return true
         }
         if (req.method === "DELETE" && b) {
           const r = await cofre.apagar(b)
           auditar("credencial-apagada", { sistema: b })
+          aoMudarCredencial(b)
           responder(res, 200, r)
           return true
         }

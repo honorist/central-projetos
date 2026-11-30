@@ -104,6 +104,15 @@ export function lerConfig(caminho = process.env.CENTRAL_CONFIG ?? CAMINHO_PADRAO
   const permitidos = cfg.varredura.permitidos
   if (permitidos === undefined) cfg.varredura.permitidos = []
   else if (!Array.isArray(permitidos) || permitidos.some(p => typeof p !== "string")) throw new Error(`${caminho}: o campo varredura.permitidos precisa ser uma lista de textos`)
+  // opcional: endereço do serviço da campainha da ponte PC e nuvem (ntfy); https, ou http só no próprio PC (testes)
+  if (cfg.ponte !== undefined && (!cfg.ponte || typeof cfg.ponte !== "object" || Array.isArray(cfg.ponte))) throw new Error(`${caminho}: o campo ponte precisa ser um objeto`)
+  const ntfy = cfg.ponte?.ntfy ?? "https://ntfy.sh"
+  let urlNtfy = null
+  try { urlNtfy = typeof ntfy === "string" ? new URL(ntfy) : null } catch { /* fica null */ }
+  if (!urlNtfy || !(urlNtfy.protocol === "https:" || (urlNtfy.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(urlNtfy.hostname)))) {
+    throw new Error(`${caminho}: o campo ponte.ntfy precisa ser um endereço https://`)
+  }
+  cfg.ponte = { ...cfg.ponte, ntfy: ntfy.replace(/\/+$/, "") }
   cfg.mcps = Object.fromEntries(Object.entries(cfg.mcps).map(([k, p]) => [k, path.resolve(RAIZ_APP, String(p))]))
   cfg.marca = { ...cfg.marca, pasta: path.resolve(RAIZ_APP, cfg.marca.pasta) }
   return cfg

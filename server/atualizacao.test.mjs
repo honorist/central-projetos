@@ -2,7 +2,7 @@ import { spawn } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 
 // %TEMP% próprio: as durações gravadas pelo orquestrador não se misturam com as reais
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "central-teste-"))
@@ -13,7 +13,8 @@ process.env.CENTRAL_LOGS = path.join(tmp, "logs")
 process.env.CENTRAL_DADOS = path.join(tmp, "dados")
 process.env.CENTRAL_TEMPO_MAX_MIN = "0.1" // 6 s: tarefa que passa disso é encerrada
 process.env.CENTRAL_FORCAR_COLETORES = "1" // este PC pode não ter SAP GUI: os passos falsos do teste rodam mesmo assim
-const { AVULSAS, FONTES, TAREFAS, ambienteDoColetor, avisoPlataforma, definicao, descendentes, estado, fontesDaRodada, inicioDoProcesso, iniciar, interromper, lerLinhas, limparOrfaos, matarArvore, opcoesDoFilho, passosNaPlataforma, semPreRequisito, tabelaProc, tirarDaFila } = await import("./atualizacao.mjs")
+const { AVULSAS, FONTES, TAREFAS, alertasDaExecucao, ambienteDoColetor, avisoPlataforma, definicao, descendentes, estado, fontesDaRodada, inicioDoProcesso, iniciar, interromper, lerLinhas, limparOrfaos, matarArvore, opcoesDoFilho, passosNaPlataforma, quandoTarefaTerminar, semPreRequisito, tabelaProc, tirarDaFila, usarPonte } = await import("./atualizacao.mjs")
+const { criarPonte } = await import("./ponte.mjs")
 
 const espera = ms => new Promise(r => setTimeout(r, ms))
 /** espera a condição (abrir um processo node leva tempo variável neste PC) */
@@ -382,6 +383,97 @@ describe("orquestrador", () => {
     await espera(1500)
     expect(fs.existsSync(arq)).toBe(false)
   }, 20000)
+
+  it("quem ouve o fim de cada tarefa recebe o estado final e os alertas; alertasDaExecucao monta as linhas do rotina.json", async () => {
+    const vistos = []
+    quandoTarefaTerminar((tarefa, info) => vistos.push({ tarefa, ...info }))
+    TAREFAS.rainbow.passos = () => [{ cmd: process.execPath, args: ["-e", "console.log('ALERTA: portal fora do ar'); process.exit(1)"] }]
+    TAREFAS.engv10.passos = curto(50, "ALERTA: FAST sem nota")
+    iniciar("rainbow")
+    iniciar("engv10")
+    expect(await aguardar(() => vistos.some(v => v.tarefa === "rainbow") && vistos.some(v => v.tarefa === "engv10"), 15000)).toBe(true)
+    expect(vistos.find(v => v.tarefa === "rainbow")).toMatchObject({ estado: "erro", alertas: ["portal fora do ar"] })
+    expect(vistos.find(v => v.tarefa === "engv10")).toMatchObject({ estado: "ok", alertas: ["FAST sem nota"] })
+    expect(alertasDaExecucao("rainbow")).toEqual(["Rainbow: a coleta falhou (veja o log em Integrações)", "Rainbow: portal fora do ar"])
+    expect(alertasDaExecucao("engv10")).toEqual(["EngV10: FAST sem nota"])
+    expect(alertasDaExecucao("nunca-rodou")).toEqual([])
+  }, 20000)
+
+  describe("ponte com o PC: na nuvem, a fonte do PC vira pedido em vez de rodar", () => {
+    // campainha de mentira: nenhum teste toca o ntfy de verdade
+    const pastaPonte = () => ({ local: fs.mkdtempSync(path.join(tmp, "ponte-local-")), dados: path.join(tmp, "dados"), tocar: async () => {} })
+    afterEach(() => usarPonte(null))
+
+    it("sem a chave gerada nada muda: a fonte roda aqui", async () => {
+      const ponte = criarPonte(pastaPonte())
+      usarPonte(ponte)
+      TAREFAS.zeev.passos = curto(50)
+      iniciar("zeev")
+      expect(await aguardar(() => estado().zeev.estado === "ok")).toBe(true)
+      expect(ponte.estado().pedidos).toEqual([])
+    }, 15000)
+
+    it("com a chave: 'Atualizar SAP' vira um pedido só, a tela vê 'ponte' e nada roda aqui", async () => {
+      const ponte = criarPonte(pastaPonte())
+      await ponte.gerarChave()
+      usarPonte(ponte)
+      let rodou = false
+      TAREFAS.sap.passos = () => { rodou = true; return curto(50)() }
+      expect(iniciar("sap")).toMatchObject({ estado: "ponte", rotulo: "SAP", ponte: { situacao: "pendente" } })
+      expect(iniciar("sap").estado).toBe("ponte") // segundo clique
+      expect(iniciar("sap-rcs").estado).toBe("ponte")
+      expect(ponte.estado().pedidos.map(p => p.tarefa).sort()).toEqual(["sap", "sap-rcs"])
+      expect(estado().sap.estado).toBe("ponte")
+      await espera(300)
+      expect(rodou).toBe(false)
+      // tirar da fila cancela o pedido que o PC ainda não pegou
+      expect(await interromper("sap-rcs")).toBe(true)
+      expect(estado()["sap-rcs"]?.estado).not.toBe("ponte")
+      // o PC concluiu: o botão volta com ok
+      const p = ponte.proximo()
+      ponte.concluir(p.id, { ok: true })
+      expect(estado().sap.estado).toBe("ok")
+    }, 15000)
+
+    it("rodada da agenda da nuvem (semPonte): nada vai ao PC e as fontes do PC não rodam aqui", async () => {
+      const ponte = criarPonte(pastaPonte())
+      await ponte.gerarChave()
+      usarPonte(ponte)
+      const rodou = []
+      for (const f of FONTES) TAREFAS[f].passos = () => { rodou.push(f); return curto(50)() }
+      iniciar("web", { semPonte: true })
+      expect(ponte.estado().pedidos).toEqual([])
+      expect(await aguardar(() => ["greendocs", "alocados", "engv10"].every(f => estado()[f].estado === "ok"))).toBe(true)
+      expect(rodou.sort()).toEqual(["alocados", "engv10", "greendocs"])
+    }, 20000)
+
+    it("fila da ponte cheia: o clique recebe o erro com status 429; a rodada segue sem quebrar", async () => {
+      const ponte = criarPonte(pastaPonte())
+      await ponte.gerarChave()
+      usarPonte(ponte)
+      for (let i = 0; i < 30; i++) ponte.enfileirar(`rc:20000000${String(i).padStart(2, "0")}`)
+      expect(() => iniciar("sap")).toThrow(expect.objectContaining({ status: 429 }))
+      for (const f of FONTES) TAREFAS[f].passos = curto(50)
+      expect(() => iniciar("tudo")).not.toThrow()
+      expect(await aguardar(() => ["greendocs", "alocados", "engv10"].every(f => estado()[f].estado === "ok"))).toBe(true)
+      expect(await interromper("tudo")).toBe(true)
+    }, 20000)
+
+    it("a rodada da nuvem pelo botão enfileira as fontes do PC e roda as da web aqui", async () => {
+      const ponte = criarPonte(pastaPonte())
+      await ponte.gerarChave()
+      usarPonte(ponte)
+      for (const f of FONTES) TAREFAS[f].passos = curto(50)
+      iniciar("web")
+      const doPc = ["outlook", "demandas", "zeev", "rainbow"]
+      expect(ponte.estado().pedidos.map(p => p.tarefa).sort()).toEqual([...doPc].sort())
+      expect(await aguardar(() => ["greendocs", "alocados", "engv10"].every(f => estado()[f].estado === "ok"))).toBe(true)
+      for (const f of doPc) expect(estado()[f].estado, f).toBe("ponte")
+      // "Parar tudo" também tira os pedidos que o PC não pegou
+      expect(await interromper("tudo")).toBe(true)
+      for (const f of doPc) expect(estado()[f]?.estado, f).not.toBe("ponte")
+    }, 20000)
+  })
 
   it("coletor órfão de um servidor que caiu é encerrado ao subir", async () => {
     const orfao = spawn(process.execPath, ["-e", "setTimeout(()=>{}, 60000)"], { windowsHide: true })

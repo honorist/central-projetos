@@ -86,8 +86,11 @@ export function lerSessao(token, segredo, agoraMs) {
   }
 }
 
+/** Pasta local da Central, fora do OneDrive (CENTRAL_LOCAL; no Railway, no volume): segredos da sessão e da ponte. */
+export const pastaLocal = () => process.env.CENTRAL_LOCAL ?? path.join(process.env.LOCALAPPDATA ?? os.homedir(), "CentralProjetos")
+
 export function segredosLocais(dir) {
-  const pasta = dir ?? process.env.CENTRAL_LOCAL ?? path.join(process.env.LOCALAPPDATA ?? os.homedir(), "CentralProjetos")
+  const pasta = dir ?? pastaLocal()
   fs.mkdirSync(pasta, { recursive: true })
   const ler = nome => {
     const arq = path.join(pasta, nome)

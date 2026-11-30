@@ -14,7 +14,8 @@ let ultimo: Record<string, api.Execucao> = {}
 const ouvintes = new Set<(e: Record<string, api.Execucao>) => void>()
 let timer: ReturnType<typeof setTimeout> | null = null
 
-const ativa = (e?: api.Execucao) => e?.estado === "rodando" || e?.estado === "fila"
+// "ponte": na nuvem, pedido esperando a Central do PC (ou já rodando lá)
+const ativa = (e?: api.Execucao) => e?.estado === "rodando" || e?.estado === "fila" || e?.estado === "ponte"
 
 async function consultar() {
   timer = null
@@ -24,7 +25,8 @@ async function consultar() {
     ouvintes.forEach(f => f(ultimo))
     for (const [k, e] of Object.entries(ultimo)) {
       if (ativa(antes[k]) && !ativa(e) && e.estado !== "parado") {
-        if (e.estado === "ok") toast.success(`${e.rotulo}: concluída`)
+        if (e.estado === "ok") toast.success(`${e.rotulo}: concluída${antes[k]?.estado === "ponte" ? " no PC" : ""}`)
+        else if (e.estado === "erro" && antes[k]?.estado === "ponte") toast.error(`${e.rotulo}: ${e.motivo ?? "falhou no PC"}`)
         else if (e.estado === "interrompido") toast.info(`${e.rotulo}: interrompida; ficou o dado anterior`)
         else if (e.estado === "pulado") toast.warning(`${e.rotulo}: pulada neste PC${e.motivo ? ` (${e.motivo.split(":")[0]})` : ""}; ficou o dado anterior`)
         else toast.error(`${e.rotulo}: falhou. Veja o log em Integrações.`)
@@ -34,7 +36,10 @@ async function consultar() {
   } catch {
     /* servidor fora: o cabeçalho já avisa */
   }
-  timer = setTimeout(consultar, Object.values(ultimo).some(ativa) ? 3000 : 30000)
+  // rodando aqui ou chamando o PC (ele tem 60 s para pegar): a cada 3 s; coletando no PC (leva minutos): a cada 15 s
+  const valores = Object.values(ultimo)
+  const rapido = valores.some(e => e.estado === "rodando" || e.estado === "fila" || (e.estado === "ponte" && e.ponte?.situacao === "pendente"))
+  timer = setTimeout(consultar, rapido ? 3000 : valores.some(ativa) ? 15000 : 30000)
 }
 
 function reconsultar() {
@@ -57,6 +62,7 @@ export async function dispararAtualizacao(tarefa: string) {
     const ex = await api.dispararColeta(tarefa)
     if (tarefa === "tudo") toast.info("Atualizando todos os sistemas ao mesmo tempo; cada um aparece assim que terminar")
     else if (ex.estado === "fila") toast.info(`${ex.rotulo}: na fila (${ex.posicao}º), começa quando a atual terminar`)
+    else if (ex.estado === "ponte") toast.info(`${ex.rotulo}: chamando o PC; se ele estiver ligado, começa em segundos`)
     reconsultar()
   } catch (err) {
     toast.error((err as Error).message)

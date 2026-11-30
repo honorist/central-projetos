@@ -5,6 +5,8 @@ import { useEffect, useState } from "react"
 import { AlertTriangle, CheckCircle2, CircleStop, Clock, Loader2, RefreshCw, Square } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SISTEMAS, cancelarFila, dispararAtualizacao, interromperAtualizacao, useExecucoes } from "@/lib/execucoes"
+import type { PonteExecucao } from "@/lib/api"
+import { textoAguardandoPc } from "@/lib/ponte"
 import { cn } from "@/lib/utils"
 
 /**
@@ -46,6 +48,18 @@ export function BotaoAtualizar({ tarefa, rotulo, variante = "outline", compacto,
   const ex = useExecucoes()[tarefa]
   const rodando = ex?.estado === "rodando"
   const Icone = RefreshCw
+  // na nuvem, fonte do PC: a campainha tocou e o pedido espera a Central do PC (cancela enquanto ela não pegou)
+  if (ex?.estado === "ponte" && ex.ponte) {
+    const pendente = ex.ponte.situacao === "pendente"
+    return (
+      <Button size="sm" variant={variante} disabled={!pendente}
+        title={`${textoPonte(ex.ponte)}.${pendente ? " Clique para cancelar o pedido." : ""}`}
+        onClick={() => cancelarFila(tarefa)} className={cn("border-dashed text-[var(--selo-info-texto)]", compacto && "h-7 px-2")}>
+        {pendente ? <Clock className="size-4" /> : <Loader2 className="size-4 animate-spin" />}
+        {rotulo && <span>{pendente ? "Chamando o PC" : "Coletando no PC"}</span>}
+      </Button>
+    )
+  }
   if (ex?.estado === "fila") {
     return (
       <Button size="sm" variant={variante} title="Na fila, começa quando a coleta atual terminar. Clique para tirar da fila."
@@ -73,12 +87,13 @@ const DURACAO = (ms: number) => {
 }
 const TEMPO = (ini?: string, fim?: string | null) => (ini ? DURACAO((fim ? Date.parse(fim) : Date.now()) - Date.parse(ini)) : "")
 const ULTIMA = (ex?: { ultimaDuracaoMs?: number }) => (ex?.ultimaDuracaoMs ? ` · última levou ${DURACAO(ex.ultimaDuracaoMs)}` : "")
+const textoPonte = (p: PonteExecucao) => textoAguardandoPc(p, Date.now())
 
 /** Topo da Central: dispara todos os sistemas ao mesmo tempo e mostra o painel da rodada. */
 export function BotaoAtualizarTudo() {
   const ex = useExecucoes()
   const [aberto, setAberto] = useState(false)
-  const ativos = SISTEMAS.filter(f => ex[f]?.estado === "rodando" || ex[f]?.estado === "fila").length
+  const ativos = SISTEMAS.filter(f => ex[f]?.estado === "rodando" || ex[f]?.estado === "fila" || ex[f]?.estado === "ponte").length
   return (
     <div className="relative flex items-center">
       <Button size="sm" variant="ghost" title="Atualiza todos os sistemas ao mesmo tempo (SAP, Zeev, GreenDocs, Alocados, EngV10, Outlook)"
@@ -121,6 +136,7 @@ export function PainelAtualizacao() {
                 : e?.estado === "ok" ? <CheckCircle2 className="size-4 text-[var(--marca-verde-escuro)]" />
                   : e?.estado === "erro" ? <AlertTriangle className="size-4 text-destructive" />
                     : e?.estado === "fila" ? <Clock className="size-4 text-muted-foreground" />
+                      : e?.estado === "ponte" ? <Clock className="size-4 text-[var(--selo-info-texto)]" />
                       : e?.estado === "interrompido" ? <CircleStop className="size-4 text-muted-foreground" />
                         : e?.estado === "pulado" ? <AlertTriangle className="size-4 text-[var(--selo-aviso-texto-forte)]" /> : null}
             </span>
@@ -173,20 +189,23 @@ export function EstadoExecucao({ tarefa, curto }: { tarefa: string; curto?: bool
     if (curto) return null
     return <span className="text-xs text-muted-foreground">{ex?.ultimaDuracaoMs ? `última levou ${DURACAO(ex.ultimaDuracaoMs)}` : "sem execução nesta sessão"}</span>
   }
+  if (ex.estado === "ponte" && ex.ponte) {
+    return <span className={cn(curto ? "text-2xs" : "text-xs font-semibold", "text-[var(--selo-info-texto)]")}>{textoPonte(ex.ponte)}</span>
+  }
   if (curto) {
     return (
       <span className={cn("text-2xs", ex.estado === "erro" ? "text-destructive" : "text-muted-foreground")} title={ex.log?.slice(-600)}>
-        {ex.estado === "fila" ? `na fila (${ex.posicao}º)` : ex.estado === "rodando" ? `conferindo, ${TEMPO(ex.inicio)}${ULTIMA(ex)}` : ex.estado === "ok" ? "conferida agora" : ex.estado === "interrompido" ? "interrompida" : ex.estado === "pulado" ? "pulada neste PC" : "falhou (passe o mouse)"}
+        {ex.estado === "fila" ? `na fila (${ex.posicao}º)` : ex.estado === "rodando" ? `conferindo, ${TEMPO(ex.inicio)}${ULTIMA(ex)}` : ex.estado === "ok" ? "conferida agora" : ex.estado === "interrompido" ? "interrompida" : ex.estado === "pulado" ? "pulada neste PC" : ex.motivo ?? "falhou (passe o mouse)"}
       </span>
     )
   }
-  const cor = { fila: "text-muted-foreground", rodando: "text-[var(--selo-info-texto)]", ok: "text-[var(--marca-verde-escuro)]", erro: "text-destructive", interrompido: "text-muted-foreground", pulado: "text-[var(--selo-aviso-texto-forte)]", parado: "" }[ex.estado]
+  const cor = { fila: "text-muted-foreground", rodando: "text-[var(--selo-info-texto)]", ok: "text-[var(--marca-verde-escuro)]", erro: "text-destructive", interrompido: "text-muted-foreground", pulado: "text-[var(--selo-aviso-texto-forte)]", parado: "", ponte: "text-[var(--selo-info-texto)]" }[ex.estado]
   return (
     <span className="text-xs">
       <span className={cn("font-semibold", cor)}>
         {ex.estado === "fila" ? `na fila (${ex.posicao}º), começa quando a atual terminar` : ex.estado === "rodando" ? `rodando há ${TEMPO(ex.inicio)}${ULTIMA(ex)}`
           : ex.estado === "ok" ? `ok em ${TEMPO(ex.inicio, ex.fim)}` : ex.estado === "interrompido" ? `interrompida por você após ${TEMPO(ex.inicio, ex.fim)} (ficou o dado anterior)`
-            : ex.estado === "pulado" ? `pulada: ${ex.motivo ?? "falta pré-requisito neste PC"}` : `falhou${ULTIMA(ex)}`}
+            : ex.estado === "pulado" ? `pulada: ${ex.motivo ?? "falta pré-requisito neste PC"}` : ex.motivo ?? `falhou${ULTIMA(ex)}`}
       </span>
       {ex.log && (
         <button type="button" className="ml-2 text-muted-foreground underline" onClick={() => setVerLog(v => !v)}>{verLog ? "ocultar log" : "log"}</button>

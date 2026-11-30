@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import { Dias, Secao, Vazio } from "./comum"
 import { ir } from "@/lib/rota"
 import { BotaoAtualizar, EstadoExecucao, PainelAtualizacao } from "./Atualizar"
+import { SecaoPonte } from "./PontePainel"
 import { useLembrado } from "@/lib/lembrar"
 import { CalendarioLateral } from "./AgendaEmails"
 import { DuasColunas } from "./Colunas"
@@ -216,6 +217,7 @@ export function IntegracoesView() {
         </table>
         </div>
       </Secao>
+      <SecaoPonte />
       <div id="senhas" className="scroll-mt-4">
         <Secao titulo="Senhas dos sistemas">
           <SenhasSistemas />

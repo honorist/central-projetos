@@ -80,7 +80,8 @@ export function criarRotasIntegracoes({ DADOS, auditar, cofre, entrarGreendocs, 
         try {
           responder(res, 202, iniciarAtualizacao(b))
         } catch (e) {
-          responder(res, 409, { erro: e.message })
+          // fila da ponte cheia: 429 (ErroPonte); tarefa desconhecida: 409
+          responder(res, e.status === 429 ? 429 : 409, { erro: e.message })
         }
         return true
       }

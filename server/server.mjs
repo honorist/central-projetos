@@ -11,7 +11,7 @@ import { pipeline } from "node:stream/promises"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { comLimite, criarArmazem, ErroConflito, ErroValidacao } from "./armazem.mjs"
-import { avisoPlataforma, iniciar as iniciarTarefa, limparOrfaos, quandoFonteTerminarOk } from "./atualizacao.mjs"
+import { alertasDaExecucao, avisoPlataforma, iniciar as iniciarTarefa, limparOrfaos, quandoFonteTerminarOk, quandoTarefaTerminar, usarPonte } from "./atualizacao.mjs"
 import { iniciarAgenda, lerHorarios } from "./agenda.mjs"
 import { sincronizarEquipesGd } from "./equipe-greendocs.mjs"
 import { projetoAtivo as projetoAtivoGd } from "./projetos-ativos.mjs"
@@ -37,9 +37,12 @@ import { criarRotasProjetosArquivos } from "./rotas/projetos-arquivos.mjs"
 import { criarRotasReportsApps } from "./rotas/reports-apps.mjs"
 import { criarRotasColecoes } from "./rotas/colecoes.mjs"
 import { criarVigiaSessoes } from "./sessoes.mjs"
-import { criarAcesso, ErroAcesso, segredosLocais } from "./acesso.mjs"
+import { criarAcesso, ErroAcesso, pastaLocal, segredosLocais } from "./acesso.mjs"
 import { comUsuario } from "./acesso-contexto.mjs"
 import { criarRotasAcesso, lerCookieSessao, pedidoLocal, ROTAS_PUBLICAS, tokenConfere } from "./rotas/acesso.mjs"
+import { criarPonte } from "./ponte.mjs"
+import { criarPontePc } from "./ponte-pc.mjs"
+import { criarRotasPonte, ROTAS_PONTE_CHAVE } from "./rotas/ponte.mjs"
 import { arquivoMarca, configPublica, obterConfig } from "./config.mjs"
 import { ehLoopback, enderecoDeEscuta, hostsAceitos, lerHosts, origemPermitida, origensAceitas } from "./origem.mjs"
 
@@ -107,16 +110,37 @@ const desenhosGd = criarDesenhosGreendocs({ dados: DADOS, entrar: () => entrarGr
 
 const CONFIG_PUBLICA = configPublica(obterConfig())
 
+// ponte PC e nuvem (30/11/2026). Na nuvem (fora do Windows; CENTRAL_PONTE_NUVEM=1 força, para teste): fila de
+// pedidos e recebimento dos snapshots; com a chave gerada, as fontes do PC viram pedido em vez de rodar aqui.
+// No PC (Windows): o laço que atende os pedidos, ligado só com a url e a chave da ponte no cofre.
+const NUVEM = process.env.CENTRAL_PONTE_NUVEM === "1" || process.platform !== "win32"
+// campainha (30/11/2026, decisão do usuário: o PC só coleta quando ele clica no site): a nuvem toca o tópico
+// secreto no ntfy (ponte.ntfy da configuração) e o PC, que assina o tópico, vem buscar o pedido
+const NTFY = obterConfig().ponte.ntfy
+const ponte = NUVEM ? criarPonte({ local: pastaLocal(), dados: DADOS, armazem, ntfy: NTFY }) : null
+if (ponte) usarPonte(ponte)
+const pontePc = NUVEM ? null : criarPontePc({
+  ntfy: NTFY,
+  credenciais: () => cofre.ambiente("ponte"),
+  iniciar: iniciarTarefa,
+  // direto do disco: o gravar-snapshot acabou de gravar em outro processo
+  lerSnapshot: async fonte => { try { return JSON.parse((await fs.readFile(path.join(DADOS, "integracoes", fonte, "ultimo.json"), "utf8")).replace(/^﻿/, "")) } catch { return null } },
+  alertasDe: alertasDaExecucao,
+})
+if (pontePc) quandoTarefaTerminar((tarefa, info) => pontePc.aoTerminar(tarefa, info))
+
 const ROTEADORES = [
   // primeiro: /api/acesso nunca pode cair na rota genérica das coleções
   criarRotasAcesso({ acesso, auditar }),
+  criarRotasPonte({ ponte, pontePc, auditar }),
   // nomes e endereços que a tela mostra (config/central.json lida na subida), só com sessão
   async (req, res, _url, { a }) => {
     if (a !== "config" || req.method !== "GET") return false
     responder(res, 200, CONFIG_PUBLICA)
     return true
   },
-  criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes }),
+  // gravou ou apagou a url e a chave da ponte (PC): o laço lê o cofre de novo
+  criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, aoMudarCredencial: id => { if (pontePc && (id === "ponte" || id === null)) pontePc.recarregar().catch(() => {}) } }),
   criarRotasIntegracoes({ DADOS, auditar, cofre, entrarGreendocs, arquivoGreendocs, resumosFast, demandas }),
   criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd, quadros }),
   criarRotasReportsApps({ armazem, auditar, atas, fotosReport, anexosFel, anexosApp }),
@@ -246,6 +270,8 @@ function portao(req, res, url) {
   const [, , a, b] = url.pathname.split("/")
   const rotaAcesso = api && a === "acesso"
   if (rotaAcesso && ROTAS_PUBLICAS.has(b)) return null
+  // rotas da ponte que respondem pela chave (a rota confere): a sessão nunca vale nelas
+  if (api && a === "ponte" && ROTAS_PONTE_CHAVE.has(b)) return null
   if (!api && !PAGINA_PROTEGIDA.test(url.pathname)) return null
   const usuario = quemPede(req)
   if (!usuario) {
@@ -387,7 +413,7 @@ servidor.listen(PORTA, HOST, () => {
   const horarios = lerHorarios(process.env.CENTRAL_AGENDA)
   if (horarios.length) {
     // a última rodada fica no disco dos dados: vale depois que o servidor dorme e acorda (Railway App Sleeping)
-    iniciarAgenda({ horarios, arquivo: path.join(DADOS, "integracoes", "agenda.json"), rodar: () => { try { iniciarTarefa("web"); logar("info", "agenda", "rodada web iniciada (horário agendado perdido ou chegando)") } catch (e) { logar("aviso", "agenda", `rodada agendada não iniciou: ${e.message}`) } } })
+    iniciarAgenda({ horarios, arquivo: path.join(DADOS, "integracoes", "agenda.json"), rodar: () => { try { iniciarTarefa("web", { semPonte: true }); logar("info", "agenda", "rodada web iniciada (horário agendado perdido ou chegando)") } catch (e) { logar("aviso", "agenda", `rodada agendada não iniciou: ${e.message}`) } } })
     logar("info", "agenda", `coleta agendada no servidor: ${horarios.join(", ")}`)
   }
   // lixeira das coleções: o que foi excluído há mais de 90 dias sai (a de integrações tem a própria poda)
@@ -402,6 +428,8 @@ servidor.listen(PORTA, HOST, () => {
   if (aviso) logar("info", "servidor", aviso)
   iniciarOutlookAuto()
   pcs.vigiar()
+  // ponte com a nuvem (só no PC): assina a campainha; sem url, chave e tópico no cofre, nada acontece
+  pontePc?.ligar().catch(e => logar("aviso", "ponte", `não ligou: ${e.message}`))
   // a conferência de hora em hora da sessão do Zeev acordaria o servidor na nuvem (Railway App Sleeping, decisão do
   // usuário 30/11/2026: não acordar só para rotina); lá o Zeev vai pela ponte com o PC
   if (process.platform === "win32") sessoes.vigiar()

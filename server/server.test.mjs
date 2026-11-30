@@ -3,6 +3,7 @@
 // malformadas viram resposta de erro e não derrubam o processo (as quedas de 23/10/2026).
 import { spawn } from "node:child_process"
 import fs from "node:fs"
+import http from "node:http"
 import net from "node:net"
 import os from "node:os"
 import path from "node:path"
@@ -24,9 +25,23 @@ const esperar = (cond, ms = 20000) => new Promise((ok, falha) => {
   const t = setInterval(() => { if (cond()) { clearInterval(t); ok() } else if (Date.now() > fim) { clearInterval(t); falha(new Error(`tempo esgotado. saída: ${saida}`)) } }, 50)
 })
 
+// campainha da ponte de mentira (no lugar do ntfy): guarda o que a nuvem manda tocar
+const toques = []
+let ntfyFalso
+
 beforeAll(async () => {
+  ntfyFalso = http.createServer((req, res) => {
+    let corpo = ""
+    req.on("data", d => { corpo += d })
+    req.on("end", () => { toques.push({ metodo: req.method, url: req.url, corpo }); res.end("{}") })
+  })
+  await new Promise(ok => ntfyFalso.listen(0, "127.0.0.1", ok))
+  // a configuração de sempre, com a campainha apontando para o falso
+  const cfg = JSON.parse(fs.readFileSync(process.env.CENTRAL_CONFIG ?? path.resolve(import.meta.dirname, "..", "config", "central.json"), "utf8").replace(/^﻿/, ""))
+  const arqCfg = path.join(tmp, "central.json")
+  fs.writeFileSync(arqCfg, JSON.stringify({ ...cfg, ponte: { ntfy: `http://127.0.0.1:${ntfyFalso.address().port}` } }))
   filho = spawn(process.execPath, [path.resolve(import.meta.dirname, "server.mjs")], {
-    env: { ...process.env, PORT: "0", CENTRAL_DADOS: path.join(tmp, "dados"), CENTRAL_COFRE: path.join(tmp, "cred.json"), CENTRAL_LOGS: path.join(tmp, "logs"), CENTRAL_DIST: dist, CENTRAL_LOCAL: local, CENTRAL_OUTLOOK_AUTO_MIN: "0", TEMP: tmp, TMP: tmp },
+    env: { ...process.env, PORT: "0", CENTRAL_DADOS: path.join(tmp, "dados"), CENTRAL_COFRE: path.join(tmp, "cred.json"), CENTRAL_LOGS: path.join(tmp, "logs"), CENTRAL_DIST: dist, CENTRAL_LOCAL: local, CENTRAL_OUTLOOK_AUTO_MIN: "0", TEMP: tmp, TMP: tmp, CENTRAL_PONTE_NUVEM: "1", CENTRAL_CONFIG: arqCfg },
     windowsHide: true,
   })
   filho.stdout.on("data", d => { saida += d })
@@ -38,7 +53,7 @@ beforeAll(async () => {
   if (r.status !== 200) throw new Error(`criar-master deu ${r.status}: ${await r.text()}`)
   cookieMaster = cookieDe(r)
 }, 30000)
-afterAll(() => { filho?.kill() })
+afterAll(() => { filho?.kill(); ntfyFalso?.close() })
 
 const JSON_CENTRAL = { "Content-Type": "application/json", "X-Central": "1" }
 /** "central_sessao=<valor>" do Set-Cookie da resposta (vazio se não veio). */
@@ -273,5 +288,159 @@ describe("login e portão", () => {
     const r = await comCookie("", "POST", "/api/acesso/sair")
     expect(r.status).toBe(204)
     expect(r.headers.getSetCookie().find(c => c.startsWith("central_sessao="))).toMatch(/Max-Age=0/)
+  })
+})
+
+describe("ponte com o PC (nuvem: CENTRAL_PONTE_NUVEM=1)", () => {
+  let chave = ""
+  let topico = ""
+  const hoje = (() => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) })()
+  const comChave = (metodo, rota, corpo, valor = `Bearer ${chave}`, extra = {}) => fetch(`http://127.0.0.1:${porta}${rota}`, {
+    method: metodo, body: corpo === undefined ? undefined : typeof corpo === "string" ? corpo : JSON.stringify(corpo),
+    headers: { ...JSON_CENTRAL, ...(valor === null ? {} : { Authorization: valor }), ...extra },
+  })
+  const snapshotSap = { data: hoje, coletadoEm: new Date().toISOString(), ok: true, erro: null, peps: [], rcs: [], pedidos: [] }
+  const integracoes = path.join(tmp, "dados", "integracoes")
+  const esperarAte = async (cond, ms = 8000) => { const fim = Date.now() + ms; while (Date.now() < fim) { if (await cond()) return true; await new Promise(r => setTimeout(r, 100)) } return false }
+  const textoDosLogs = () => (fs.existsSync(path.join(tmp, "logs")) ? fs.readdirSync(path.join(tmp, "logs")).map(n => fs.readFileSync(path.join(tmp, "logs", n), "utf8")).join("") : "")
+
+  it("rotas da chave sem chave dão 401, antes mesmo de existir uma chave", async () => {
+    // endereço próprio (X-Forwarded-For): as tentativas erradas daqui não bloqueiam os outros testes
+    const de = { "X-Forwarded-For": "198.51.100.1" }
+    expect((await comChave("GET", "/api/ponte/pedido", undefined, null, de)).status).toBe(401)
+    expect((await comChave("POST", "/api/ponte/snapshot/sap", { snapshot: snapshotSap }, null, de)).status).toBe(401)
+    expect((await comChave("GET", "/api/ponte/pedido", undefined, "Bearer qualquer-coisa", de)).status).toBe(401)
+  })
+
+  it("só o master gera a chave e o tópico; voltam uma vez e não ficam no estado, na auditoria nem no log", async () => {
+    expect((await comCookie("", "POST", "/api/ponte/chave")).status).toBe(401)
+    const r = await comCookie(cookieMaster, "POST", "/api/ponte/chave")
+    expect(r.status).toBe(200)
+    expect(r.headers.get("cache-control")).toBe("no-store")
+    ;({ chave, topico } = await r.json())
+    expect(chave).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(topico).toMatch(/^[A-Za-z0-9_-]{32,}$/)
+    const estado = await (await comCookie(cookieMaster, "GET", "/api/ponte/estado")).text()
+    expect(JSON.parse(estado)).toMatchObject({ modo: "nuvem", configurada: true, pcVistoEm: null })
+    expect(estado).not.toContain(chave)
+    expect(estado).not.toContain(topico)
+    const auditoria = await (await comCookie(cookieMaster, "GET", "/api/auditoria")).text()
+    expect(auditoria).toContain("ponte-chave-gerada")
+    expect(auditoria).not.toContain(chave)
+    expect(auditoria).not.toContain(topico)
+    expect(textoDosLogs()).not.toContain(chave)
+    expect(textoDosLogs()).not.toContain(topico)
+    // no disco, fora o hash, nada
+    const local = path.join(tmp, "local")
+    for (const n of fs.readdirSync(local)) expect(fs.readFileSync(path.join(local, n), "utf8"), n).not.toContain(chave)
+  })
+
+  it("editor não gera chave", async () => {
+    const U = { email: "editor-ponte@teste.com", nome: "Editor da ponte", senha: "senha-inicial-3" }
+    expect((await comCookie(cookieMaster, "POST", "/api/acesso/usuarios", U)).status).toBe(201)
+    const entrou = await comCookie("", "POST", "/api/acesso/entrar", { email: U.email, senha: U.senha, continuar: false })
+    const trocou = await comCookie(cookieDe(entrou), "POST", "/api/acesso/minha-senha", { atual: U.senha, nova: "senha-nova-3a" })
+    const cookieEditor = cookieDe(trocou)
+    expect((await comCookie(cookieEditor, "POST", "/api/ponte/chave")).status).toBe(403)
+    expect((await comCookie(cookieEditor, "GET", "/api/ponte/estado")).status).toBe(200)
+  })
+
+  it("chave errada, com espaço, de outro esquema ou sessão no lugar da chave: 401 igual, com ou sem pedido na fila", async () => {
+    const de = { "X-Forwarded-For": "198.51.100.2" }
+    const ruins = [`Bearer ${chave.slice(1)}`, `Bearer  ${chave}`, `Bearer ${chave} x`, `Basic ${chave}`, chave, "Bearer ", ""]
+    const respostas = []
+    for (const v of ruins) {
+      const r = await comChave("GET", "/api/ponte/pedido", undefined, v, de)
+      respostas.push([r.status, await r.text()])
+    }
+    // sessão do master não abre as rotas da ponte
+    const comSessao = await comChave("GET", "/api/ponte/pedido", undefined, null, { ...de, Cookie: cookieMaster })
+    respostas.push([comSessao.status, await comSessao.text()])
+    expect((await comCookie(cookieMaster, "POST", "/api/atualizar/outlook")).status).toBe(202) // agora há pedido na fila
+    const depois = await comChave("GET", "/api/ponte/pedido", undefined, `Bearer ${chave.slice(1)}`, de)
+    respostas.push([depois.status, await depois.text()])
+    for (const [status, texto] of respostas) {
+      expect(status).toBe(401)
+      expect(texto).toBe(respostas[0][1])
+    }
+    expect((await comCookie(cookieMaster, "DELETE", "/api/atualizar/outlook")).status).toBe(200) // tira o pedido de volta
+  })
+
+  it("a chave não abre as rotas de usuário", async () => {
+    expect((await comChave("GET", "/api/projetos")).status).toBe(401)
+    expect((await comChave("GET", "/api/ponte/estado")).status).toBe(401)
+    expect((await comChave("POST", "/api/ponte/chave")).status).toBe(401)
+  })
+
+  it("'Atualizar SAP' na nuvem: um pedido só, toca a campainha uma vez, o PC pega, manda o snapshot e conclui", async () => {
+    toques.length = 0
+    const a = await (await comCookie(cookieMaster, "POST", "/api/atualizar/sap")).json()
+    expect(a).toMatchObject({ estado: "ponte", ponte: { situacao: "pendente" } })
+    expect((await (await comCookie(cookieMaster, "POST", "/api/atualizar/sap")).json()).estado).toBe("ponte")
+    expect(await esperarAte(async () => toques.length > 0)).toBe(true)
+    await new Promise(r => setTimeout(r, 200))
+    expect(toques).toEqual([{ metodo: "POST", url: `/${topico}`, corpo: "pedido" }])
+    const p = await comChave("GET", "/api/ponte/pedido")
+    expect(p.status).toBe(200)
+    const { pedido } = await p.json()
+    expect(pedido).toMatchObject({ tarefa: "sap" })
+    expect((await (await comChave("GET", "/api/ponte/pedido")).json()).pedido).toBeNull() // o segundo clique não criou outro
+    const s = await comChave("POST", "/api/ponte/snapshot/sap", { snapshot: snapshotSap, alertas: ["SAP: RC sem PEP"] })
+    expect(s.status).toBe(200)
+    expect(await (await comCookie(cookieMaster, "GET", "/api/integracoes/sap")).json()).toMatchObject({ data: hoje, peps: [] })
+    expect((await comChave("POST", `/api/ponte/pedido/${pedido.id}`, { ok: true })).status).toBe(200)
+    expect((await comChave("POST", "/api/ponte/pedido/nao-existe", { ok: true })).status).toBe(404)
+    expect((await (await comCookie(cookieMaster, "GET", "/api/atualizar")).json()).sap.estado).toBe("ok")
+    const estado = await (await comCookie(cookieMaster, "GET", "/api/ponte/estado")).json()
+    expect(estado.pcVistoEm).toEqual(expect.any(String))
+    expect(estado.pedidos[0]).toMatchObject({ tarefa: "sap", situacao: "ok" })
+  })
+
+  it("upload fora da lista, com .., JSON inválido ou enorme: recusado sem gravar nada", async () => {
+    const antes = fs.readdirSync(integracoes).sort()
+    expect((await comChave("POST", "/api/ponte/snapshot/greendocs", { snapshot: snapshotSap })).status).toBe(404)
+    expect((await comChave("POST", "/api/ponte/snapshot/..%2Fsap", { snapshot: snapshotSap })).status).toBe(404)
+    expect((await comChave("POST", "/api/ponte/snapshot/zeev", "{isso não é json")).status).toBe(400)
+    expect((await comChave("POST", "/api/ponte/snapshot/zeev", { snapshot: { ...snapshotSap, data: "ontem" } })).status).toBe(400)
+    expect((await comChave("POST", "/api/ponte/snapshot/zeev", { snapshot: { ...snapshotSap, data: "2099-12-31" } })).status).toBe(400)
+    const enorme = await comChave("POST", "/api/ponte/snapshot/zeev", JSON.stringify({ snapshot: { ...snapshotSap, lixo: "x".repeat(26 * 1024 * 1024) } }))
+    expect(enorme.status).toBe(413)
+    expect(fs.readdirSync(integracoes).sort()).toEqual(antes)
+    expect((await pedir("GET", "/api/versoes")).status).toBe(200) // segue no ar
+  }, 30000)
+
+  it("o laço do PC (fetch de verdade) atende o pedido de ponta a ponta", async () => {
+    const { criarPontePc } = await import("./ponte-pc.mjs")
+    const snapRainbow = { data: hoje, coletadoEm: new Date().toISOString(), ok: true, erro: null, dias: 30, contratos: [] }
+    const pc = criarPontePc({
+      credenciais: async () => ({ CENTRAL_PONTE_URL: `http://127.0.0.1:${porta}`, CENTRAL_PONTE_CHAVE: chave, CENTRAL_PONTE_TOPICO: topico }),
+      // a coleta "roda" e termina bem
+      iniciar: tarefa => { setTimeout(() => pc.aoTerminar(tarefa, { estado: "ok", alertas: [] }), 10) },
+      lerSnapshot: async () => snapRainbow, alertasDe: () => ["Rainbow: 1 documento vencido"], logar: () => {}, agendar: () => ({ cancelar: () => {} }),
+    })
+    expect((await comCookie(cookieMaster, "POST", "/api/atualizar/rainbow")).status).toBe(202)
+    await pc.consultar()
+    expect(await esperarAte(async () => (await (await comCookie(cookieMaster, "GET", "/api/atualizar")).json()).rainbow?.estado === "ok")).toBe(true)
+    expect(await (await comCookie(cookieMaster, "GET", "/api/integracoes/rainbow")).json()).toMatchObject({ dias: 30, contratos: [] })
+    const rotina = JSON.parse(fs.readFileSync(path.join(integracoes, "rotina.json"), "utf8"))
+    expect(rotina.porFonte.rainbow).toEqual(["Rainbow: 1 documento vencido"])
+    expect(pc.estado()).toMatchObject({ situacao: "conectada", ultimoEnvio: { fonte: "rainbow", ok: true } })
+  })
+
+  it("fila da ponte com 30 pedidos vivos: o próximo clique dá 429 'Muitos pedidos na fila'", async () => {
+    for (let i = 0; i < 30; i++) expect((await comCookie(cookieMaster, "POST", `/api/atualizar/rc:30000000${String(i).padStart(2, "0")}`)).status).toBe(202)
+    const r = await comCookie(cookieMaster, "POST", "/api/atualizar/outlook")
+    expect(r.status).toBe(429)
+    expect((await r.json()).erro).toBe("Muitos pedidos na fila")
+    expect((await comCookie(cookieMaster, "DELETE", "/api/atualizar/tudo")).status).toBe(200) // tira todos de volta
+  })
+
+  it("muitas tentativas erradas do mesmo endereço: 429 para a chave errada, mas a certa passa; outro endereço segue", async () => {
+    const de = { "X-Forwarded-For": "203.0.113.9" }
+    for (let i = 0; i < 10; i++) expect((await comChave("GET", "/api/ponte/pedido", undefined, "Bearer errada", de)).status).toBe(401)
+    expect((await comChave("GET", "/api/ponte/pedido", undefined, "Bearer errada", de)).status).toBe(429)
+    expect((await comChave("GET", "/api/ponte/pedido", undefined, `Bearer ${chave}`, de)).status).toBe(200)
+    expect((await comChave("GET", "/api/ponte/pedido", undefined, "Bearer errada", de)).status).toBe(429)
+    expect((await comChave("GET", "/api/ponte/pedido")).status).toBe(200)
   })
 })

@@ -97,6 +97,18 @@ describe("retenção dos snapshots", () => {
     expect((await fs.readdir(path.join(r, "_lixeira", "integracoes", "sap"))).some(n => n.startsWith("2026-01-10.json"))).toBe(true)
     await fs.rm(r, { recursive: true, force: true })
   })
+  it("a poda conta os dias pela data do servidor, nunca pela data de quem grava (ponte com o PC)", async () => {
+    const r = await fs.mkdtemp(path.join(os.tmpdir(), "central-poda-"))
+    const a = criarArmazem(r)
+    const dia = n => { const d = new Date(Date.now() + n * 86400000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
+    await a.gravarSnapshot("sap", dia(-2), { data: dia(-2) })
+    await a.gravarSnapshot("sap", dia(-1), { data: dia(-1) })
+    // uma data muito à frente faria os dias recentes parecerem velhos
+    await a.gravarSnapshot("sap", "2099-12-31", { data: "2099-12-31" })
+    expect(await a.historico("sap")).toEqual([dia(-2), dia(-1), "2099-12-31"])
+    expect(await fs.readdir(path.join(r, "integracoes", "sap"))).toEqual(expect.arrayContaining([`${dia(-2)}.json`, `${dia(-1)}.json`]))
+    await fs.rm(r, { recursive: true, force: true })
+  })
 })
 
 let raiz
@@ -334,6 +346,7 @@ describe("armazém JSON", () => {
 // 25/10/2026: a tela ficava em "Carregando" por 4+ s esperando o disco do OneDrive em rotas que já tinham cópia em memória.
 describe("memória primeiro: o disco lento não segura a resposta", () => {
   const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
+  const diaRelativo = n => { const d = new Date(Date.now() + n * 86400000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
 
   it("comLimite devolve a reserva no teto quando o disco não responde, conta a queda e não conta quando o disco respondeu", async () => {
     const antes = discoLento().lentoUltimos5min
@@ -351,10 +364,12 @@ describe("memória primeiro: o disco lento não segura a resposta", () => {
   })
 
   it("snapshot de data passada fica em memória (nunca muda); o de hoje é relido do disco", async () => {
-    await armazem.gravarSnapshot("sap", "2026-10-20", { data: "2026-10-20", ok: true, peps: [{ pep: "A" }], rcs: [] })
-    const s1 = await armazem.snapshot("sap", "2026-10-20")
-    await fs.rm(path.join(raiz, "integracoes", "sap", "2026-10-20.json"))
-    expect(await armazem.snapshot("sap", "2026-10-20")).toBe(s1)
+    // dia passado recente: a poda (pela data do servidor) ainda não compactou
+    const antes = diaRelativo(-2)
+    await armazem.gravarSnapshot("sap", antes, { data: antes, ok: true, peps: [{ pep: "A" }], rcs: [] })
+    const s1 = await armazem.snapshot("sap", antes)
+    await fs.rm(path.join(raiz, "integracoes", "sap", `${antes}.json`))
+    expect(await armazem.snapshot("sap", antes)).toBe(s1)
     const hoje = hojeLocal()
     await armazem.gravarSnapshot("sap", hoje, { data: hoje, ok: true, peps: [{ pep: "B" }], rcs: [] })
     expect((await armazem.snapshot("sap", hoje)).peps).toEqual([{ pep: "B" }])
@@ -377,13 +392,15 @@ describe("memória primeiro: o disco lento não segura a resposta", () => {
   })
 
   it("aquecer lê coleções, últimos, status e o snapshot anterior das fontes do painel 'O que mudou'", async () => {
-    await armazem.gravarSnapshot("zeev", "2026-10-22", { data: "2026-10-22", ok: true, solicitacoes: [1], tarefas: [] })
-    await armazem.gravarSnapshot("zeev", "2026-10-23", { data: "2026-10-23", ok: true, solicitacoes: [1, 2], tarefas: [] })
-    await armazem.gravarSnapshot("outlook", "2026-10-23", { data: "2026-10-23", ok: true, emails: [], agenda: [] })
+    // dias recentes: a poda (pela data do servidor) ainda não compactou
+    const [d1, d2] = [diaRelativo(-2), diaRelativo(-1)]
+    await armazem.gravarSnapshot("zeev", d1, { data: d1, ok: true, solicitacoes: [1], tarefas: [] })
+    await armazem.gravarSnapshot("zeev", d2, { data: d2, ok: true, solicitacoes: [1, 2], tarefas: [] })
+    await armazem.gravarSnapshot("outlook", d2, { data: d2, ok: true, emails: [], agenda: [] })
     const r = await armazem.aquecer()
     expect(r.anteriores).toBe(1) // só o Zeev tem anterior (o Outlook não entra no painel)
     expect(typeof r.ms).toBe("number")
-    await fs.rm(path.join(raiz, "integracoes", "zeev", "2026-10-22.json"))
-    expect((await armazem.snapshot("zeev", "2026-10-22")).solicitacoes).toEqual([1]) // já estava em memória
+    await fs.rm(path.join(raiz, "integracoes", "zeev", `${d1}.json`))
+    expect((await armazem.snapshot("zeev", d1)).solicitacoes).toEqual([1]) // já estava em memória
   })
 })

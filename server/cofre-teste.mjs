@@ -41,6 +41,9 @@ export async function testarCredencial(id, env) {
     const { testarGroq } = await import("./ia.mjs")
     return testarGroq(env)
   }
+  if (id === "ponte") {
+    return { ok: null, mensagem: "A ponte se confere sozinha: veja o quadro Ponte com a nuvem, aqui em Integrações." }
+  }
   if (id === "backup") {
     return env.COFRE_BACKUP_SENHA?.length >= 8
       ? { ok: true, mensagem: "Senha do backup guardada: a cópia semanal está ativa." }

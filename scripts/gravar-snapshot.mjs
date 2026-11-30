@@ -15,7 +15,7 @@ import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { criarArmazem, FONTES, gravarAtomico } from "../server/armazem.mjs"
+import { criarArmazem, FONTES, gravarAtomico, gravarRotinaPorFonte } from "../server/armazem.mjs"
 import { ptax } from "../server/series.mjs"
 import { foraDaColeta } from "./zeev-coletar.mjs"
 import { escaparRegex, obterConfig, primeiroNome, semAcento } from "../server/config.mjs"
@@ -263,14 +263,8 @@ async function main(argv) {
     const entrada = JSON.parse((await fs.readFile(resto[0], "utf8")).replace(/^﻿/, ""))
     const arq = path.join(DADOS, "integracoes", "rotina.json")
     if (entrada.porFonte) {
-      // por fonte (revisão 29/11/2026): com os dois PCs coletando (web num, SAP no outro), cada rodada
-      // troca só os alertas das fontes dela; antes a última rodada apagava os alertas da outra
-      let antigo = null
-      try { antigo = JSON.parse((await fs.readFile(arq, "utf8")).replace(/^﻿/, "")) } catch { /* primeira vez */ }
-      const porFonte = { ...(antigo?.porFonte ?? {}), ...entrada.porFonte }
-      const ordem = [...FONTES.filter(f => f in porFonte), ...Object.keys(porFonte).filter(f => !FONTES.includes(f))]
-      const alertas = ordem.flatMap(f => porFonte[f] ?? [])
-      await gravarAtomico(arq, { executadaEm: new Date().toISOString(), porFonte, alertas })
+      // por fonte: cada rodada troca só os alertas das fontes dela (veja gravarRotinaPorFonte)
+      const { alertas } = await gravarRotinaPorFonte(DADOS, entrada.porFonte)
       console.log(`rotina.json: ${Object.keys(entrada.porFonte).join(", ")} atualizados; ${alertas.length} alertas no total`)
       return
     }

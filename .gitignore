@@ -26,3 +26,6 @@ _lixeira/
 *.log
 .DS_Store
 Thumbs.db
+
+# configuração do Railway (fica local)
+.railway/

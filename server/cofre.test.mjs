@@ -41,6 +41,22 @@ describe.runIf(process.platform === "win32")("cofre de credenciais (DPAPI)", () 
     expect(await destino.ambiente("greendocs")).toEqual({ GD_EMAIL: "a@exemplo.com", GD_PASSWORD: "Sênha#1" })
   }, 30000)
 
+  it("ponte com a nuvem: url em texto, chave e tópico protegidos e nunca na tela; entram só no ambiente da ponte", async () => {
+    const cofre = criarCofre(path.join(tmp, "ponte.json"))
+    const chave = "b".repeat(43)
+    const topico = "c".repeat(43)
+    expect((await cofre.salvar("ponte", { url: "https://central.exemplo.test", chave })).sistemas.find(s => s.id === "ponte").completo).toBe(false) // falta o tópico
+    const r = await cofre.salvar("ponte", { topico })
+    const ponte = r.sistemas.find(s => s.id === "ponte")
+    expect(ponte).toMatchObject({ completo: true })
+    expect(ponte.campos.find(c => c.chave === "url").valor).toBe("https://central.exemplo.test")
+    expect(JSON.stringify(r)).not.toContain(chave)
+    expect(JSON.stringify(r)).not.toContain(topico)
+    expect(fs.readFileSync(path.join(tmp, "ponte.json"), "utf8")).not.toContain(chave)
+    expect(fs.readFileSync(path.join(tmp, "ponte.json"), "utf8")).not.toContain(topico)
+    expect(await cofre.ambiente("ponte")).toEqual({ CENTRAL_PONTE_URL: "https://central.exemplo.test", CENTRAL_PONTE_CHAVE: chave, CENTRAL_PONTE_TOPICO: topico })
+  }, 30000)
+
   it("senha que não abre (outro usuário/PC) vira erro claro", async () => {
     const arq = path.join(tmp, "estragado.json")
     fs.writeFileSync(arq, JSON.stringify({ versao: 1, sistemas: { zeev: { usuario: "x", senha: "00ff" } } }))
@@ -98,6 +114,12 @@ describe("fora do Windows (servidor Linux): cofre cifrado com a chave local do s
     await cofre.apagar("engv10")
     expect(await cofre.ambiente("engv10")).toEqual({})
     expect(await cofre.ambiente("outlook")).toEqual({})
+  })
+
+  it("a ponte com a nuvem é coisa do PC: no servidor ela nem aparece nem grava", async () => {
+    const { cofre } = novo()
+    expect((await cofre.resumo()).sistemas.map(s => s.id)).not.toContain("ponte")
+    await expect(cofre.salvar("ponte", { url: "https://x.test", chave: "c".repeat(43) })).rejects.toThrow(/sem credencial/)
   })
 
   it("IV único por segredo: a mesma senha gravada duas vezes sai diferente", async () => {
@@ -321,6 +343,19 @@ describe("fora do Windows (servidor Linux): cofre cifrado com a chave local do s
     await destino.cofre.importar("senha-do-backup", arquivo)
     expect(await destino.cofre.ambiente("greendocs")).toEqual({ GD_EMAIL: "a@exemplo.com", GD_PASSWORD: "Sênha#1" })
     expect(await destino.cofre.ambiente("zeev")).toEqual({ ZEEV_USER: "u1" }) // a senha do ambiente não foi no backup
+  })
+
+  it("backup do PC com a ponte restaura no servidor: a ponte fica de fora, o resto entra", async () => {
+    // backup no formato do exportar, feito à mão (o do PC sai do cofre do Windows)
+    const senha = "senha-do-backup"
+    const sal = crypto.randomBytes(16), iv = crypto.randomBytes(12)
+    const c = crypto.createCipheriv("aes-256-gcm", crypto.scryptSync(senha, sal, 32), iv)
+    const dados = Buffer.concat([c.update(JSON.stringify({ greendocs: { email: "a@exemplo.com", senha: "S1" }, ponte: { url: "https://x.test", chave: "d".repeat(43) } }), "utf8"), c.final()])
+    const arquivo = { tipo: "central-cofre", versao: 1, sal: sal.toString("base64"), iv: iv.toString("base64"), tag: c.getAuthTag().toString("base64"), dados: dados.toString("base64") }
+    const destino = novo()
+    await destino.cofre.importar(senha, arquivo)
+    expect(await destino.cofre.ambiente("greendocs")).toEqual({ GD_EMAIL: "a@exemplo.com", GD_PASSWORD: "S1" })
+    expect(fs.readFileSync(destino.arq, "utf8")).not.toContain("ponte")
   })
 
   it.skipIf(process.platform === "win32")("permissões: chave e arquivo só do dono (0600)", async () => {
