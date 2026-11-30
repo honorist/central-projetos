@@ -2,6 +2,7 @@
 // está com fornecedor, mostra quem segura mais e a idade por projeto, e põe tudo numa tabela só.
 
 import { pessoasDe } from "./cobranca"
+import { etapaEncerrada } from "./greendocs"
 import type { GdItem } from "./tipos"
 import { daEmpresa } from "@/lib/configPublica"
 
@@ -18,7 +19,7 @@ export const faixaIdade = (dias = 0): Faixa => (dias >= 30 ? "30+" : dias >= 15 
 export type Papel = "criando" | "verificando" | "outras"
 export const ROTULO_PAPEL: Record<Papel, string> = { criando: "Criando", verificando: "Verificando", outras: "Etapa sem grupo" }
 
-const normal = (t?: string) => (t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+const normal = (t?: string) => (t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 
 export function papelDaEtapa(etapa?: string): Papel {
   const e = normal(etapa)
@@ -27,8 +28,8 @@ export function papelDaEtapa(etapa?: string): Papel {
   return "outras"
 }
 
-/** Liberado: o fluxo terminou, não é pendência (30/11/2026). */
-export const etapaEncerrada = (etapa?: string) => /liberado/i.test(etapa ?? "")
+// mora no greendocs.ts (só tipos) para o vinculos.ts não entrar em ciclo de import
+export { etapaEncerrada } from "./greendocs"
 
 export interface LinhaDoc {
   d: GdItem; projeto?: string; projetoId?: string
@@ -45,14 +46,18 @@ export interface LinhaDoc {
 const comAEmpresa = (empresa?: string) => !empresa?.trim() || daEmpresa(empresa)
 
 /** Os documentos em aberto numa lista só: os comigo (bloco A) e os dos meus projetos; Liberado fica de fora. */
-export function linhasDocs(comigo: GdItem[], parados: { d: GdItem; p: { id: string; nome: string } }[]): LinhaDoc[] {
+export function linhasDocs(
+  comigo: GdItem[], parados: { d: GdItem; p: { id: string; nome: string } }[],
+  /** nome do GreenDocs -> nome da pessoa no cadastro (outrosNomes): apelidos viram uma pessoa só */
+  nomeDe: (nome: string) => string = n => n,
+): LinhaDoc[] {
   return [
     ...comigo.filter(d => !etapaEncerrada(d.etapa))
       .map(d => ({ d, comEmpresa: true, papel: papelDaEtapa(d.etapa), quens: ["Comigo"], equipe: [], faixa: faixaIdade(d.diasParado) })),
     ...parados.filter(({ d }) => !etapaEncerrada(d.etapa)).map(({ d, p }) => {
       const papel = papelDaEtapa(d.etapa)
-      const nomes = pessoasDe(d.comQuem)
       const criando = papel === "criando"
+      const nomes = criando ? pessoasDe(d.comQuem) : [...new Set(pessoasDe(d.comQuem).map(nomeDe))]
       return {
         d, projeto: p.nome, projetoId: p.id, comEmpresa: comAEmpresa(d.empresa), papel,
         quens: criando ? [d.empresa?.trim() || "Sem empresa"] : nomes.length ? nomes : ["Sem responsável"],

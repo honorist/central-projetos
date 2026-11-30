@@ -91,3 +91,16 @@ describe("Documentos: quem segura por papel", () => {
     ])
   })
 })
+
+describe("Documentos: apelidos do GreenDocs viram uma pessoa só (30/11/2026)", () => {
+  const p = { id: "p1", nome: "Proj" }
+  const nomeDe = (n: string) => (["Ana B. Lima", "ANA ADMIN"].includes(n) ? "Ana Beatriz Lima" : n)
+  const l = linhasDocs([], [
+    { d: d({ item: "V1", empresa: "EMPRESA", etapa: "[DOC] Análise CEDOC", comQuem: "Gabriel M, Ana B. Lima, ANA ADMIN", diasParado: 4 }), p },
+    { d: d({ item: "V2", empresa: "EMPRESA", etapa: "[DE] Aprovação Preliminar", comQuem: "ANA ADMIN", diasParado: 2 }), p },
+  ], nomeDe)
+  it("dois apelidos no mesmo documento contam uma vez", () => {
+    expect(l.map(x => x.quens)).toEqual([["Gabriel M", "Ana Beatriz Lima"], ["Ana Beatriz Lima"]])
+    expect(rankingSegura(l).map(r => [r.quem, r.n])).toEqual([["Ana Beatriz Lima", 2], ["Gabriel M", 1]])
+  })
+})

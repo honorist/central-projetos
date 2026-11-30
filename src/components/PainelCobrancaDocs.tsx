@@ -20,6 +20,7 @@ import { Kpi, Secao, Vazio } from "./comum"
 import { BotaoAtualizar } from "./Atualizar"
 import { DialogCobranca, DialogCobrancaProjeto } from "./Cobranca"
 import { rotulo } from "@/lib/configPublica"
+import { acharPessoa } from "@/lib/pessoas"
 
 const COR_FAIXA: Record<Faixa, string> = { "0-7": "bg-[#9BC53D]", "7-15": "bg-[#FFD24D]", "15-30": "bg-[#F29B8C]", "30+": "bg-[var(--selo-perigo-texto)]" }
 const corDias = (dias = 0) => (dias >= 30 ? "text-[var(--selo-perigo-texto)]" : dias >= 15 ? "text-[#C2410C]" : dias >= 7 ? "text-[#8A6100]" : "text-[var(--green-900)]")
@@ -27,11 +28,12 @@ const corDias = (dias = 0) => (dias >= 30 ? "text-[var(--selo-perigo-texto)]" : 
 type Lado = Exclude<Papel, "outras"> | "todos"
 
 export function PainelCobrancaDocs() {
-  const { projetos, snaps } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps })))
+  const { projetos, snaps, cadastro } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps, cadastro: s.pessoas })))
   const { meusDocs, docsAbertos } = useMemo(() => documentosDoUsuario(projetos, snaps.greendocs), [projetos, snaps.greendocs])
   const comigo = meusDocs.filter(d => d.bloco === "A")
   const termos = meusDocs.filter(d => d.bloco === "B")
-  const linhas = useMemo(() => linhasDocs(comigo, docsAbertos), [comigo, docsAbertos])
+  // apelidos do GreenDocs (outrosNomes no cadastro) viram uma pessoa só (30/11/2026)
+  const linhas = useMemo(() => linhasDocs(comigo, docsAbertos, n => acharPessoa(n, cadastro)?.nome ?? n), [comigo, docsAbertos, cadastro])
   const [ladoLembrado, setLado] = useLembrado<string>("docs-lado", "verificando")
   // valores antigos lembrados neste PC: "forn" era fornecedor (criando); "empresa" e o resto, verificando
   const lado: Lado = ladoLembrado === "criando" || ladoLembrado === "forn" ? "criando" : ladoLembrado === "todos" ? "todos" : "verificando"

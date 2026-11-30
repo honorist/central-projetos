@@ -238,3 +238,21 @@ describe("documentosDoUsuario: abertos sem mínimo de dias, Liberado fora", () =
     expect(r.docsParados.map(x => x.d.item)).toEqual(["N9"])
   })
 })
+
+describe("sugerirTarefas: Liberado não vira cobrança (30/11/2026)", () => {
+  it("doc Liberado parado não sugere 'Cobrar'", () => {
+    const gd = { data: "", coletadoEm: "", ok: true, itens: [
+      { item: "L1", bloco: "C" as const, projeto: "Proj L", etapa: "[DE] Liberado", comQuem: "?", diasParado: 9 },
+    ] } as Snapshots["greendocs"]
+    const s = sugerirTarefas([projeto({ greendocsProjetos: ["Proj L"] })], { ...snaps, greendocs: gd }, [])
+    expect(s.filter(x => x.chave.startsWith("gd:"))).toEqual([])
+  })
+})
+
+describe("vinculos não importa documentosPainel (ciclo vinculos > documentosPainel > cobranca > pessoas > vinculos)", () => {
+  it("etapaEncerrada vem do greendocs", async () => {
+    const { default: src } = await import("./vinculos.ts?raw")
+    expect(src).not.toMatch(/from "\.\/documentosPainel"/)
+    expect(src).toMatch(/etapaEncerrada } from "\.\/greendocs"/)
+  })
+})

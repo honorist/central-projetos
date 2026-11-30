@@ -6,7 +6,7 @@ import type {
 } from "./tipos"
 import { memoUltima } from "./memo"
 import { projetoAtivo } from "./projetoAtivo"
-import { etapaEncerrada } from "./documentosPainel"
+import { etapaEncerrada } from "./greendocs"
 
 /** "504-E.99.9.00001" -> "504E99900001" (mesmo formato do filtro da ME5A). */
 export function normalizarPep(pep: string | undefined): string {
@@ -308,7 +308,7 @@ export function sugerirTarefas(projetos: Projeto[], snaps: Snapshots, tarefas: T
   for (const p of projetos) {
     if (p.arquivado) continue
     for (const d of docsDoProjeto(p, snaps.greendocs)) {
-      if ((d.diasParado ?? 0) < DIAS_DOC_PARADO || !d.comQuem) continue
+      if ((d.diasParado ?? 0) < DIAS_DOC_PARADO || !d.comQuem || etapaEncerrada(d.etapa)) continue
       const chave = `gd:${d.item}:${d.rev ?? ""}:${d.etapa ?? ""}`
       if (usadas.has(chave)) continue
       out.push({

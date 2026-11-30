@@ -7,6 +7,7 @@ import { ETAPAS } from "./cabecalhoProjeto"
 import { memoUltima } from "./memo"
 import { projetoAtivo } from "./projetoAtivo"
 import { LIMITES_SAUDE, piorCor, saudeProjeto, type CorSaude, type SaudeProjeto } from "./saudeProjeto"
+import { etapaEncerrada } from "./greendocs"
 import { DIAS_DOC_PARADO, docsDoProjeto, financeiroDoProjeto, tarefaAtrasada, termosDoProjeto, zeevDoProjeto } from "./vinculos"
 import { emUsd, somaUsd } from "./format"
 import { curvaDoProjeto, previsaoEstouro } from "./sap-serie"
@@ -87,7 +88,7 @@ function saldoDepoisDasRcs(fin: ReturnType<typeof financeiroDoProjeto>, usdBrl?:
 }
 
 /** Documentos parados: não concluídos e parados há DIAS_DOC_PARADO dias ou mais (a mesma regra em toda tela, 29/11/2026). */
-export const docsParados = (docs: GdItem[]) => docs.filter(d => !d.concluido && (d.diasParado ?? 0) >= DIAS_DOC_PARADO)
+export const docsParados = (docs: GdItem[]) => docs.filter(d => !d.concluido && !etapaEncerrada(d.etapa) && (d.diasParado ?? 0) >= DIAS_DOC_PARADO)
 
 function termosDaLinha(termos: TermoProjeto[]): TermoLinha[] {
   return ETAPAS.map(({ sigla, nome, tipos }) => {

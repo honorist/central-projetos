@@ -148,3 +148,8 @@ describe("cor de 'saldo acaba em' igual ao semáforo (revisão 29/11)", () => {
     expect(saldoPerto(null, undefined)).toBe(false)
   })
 })
+describe("docsParados: Liberado não é pendência (30/11/2026)", () => {
+  it("tira o Liberado mesmo parado há 7+ dias", () => {
+    expect(docsParados([{ diasParado: 10, etapa: "[DE] Liberado" }, { diasParado: 10, etapa: "[DE] Emissão" }] as never)).toHaveLength(1)
+  })
+})
