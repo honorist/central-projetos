@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "concurrently -k -n api,web \"node server/server.mjs\" \"vite --open\"",
     "build": "tsc -b && vite build",
-    "start": "node server/server.mjs",
+    "start": "node --max-old-space-size=256 --max-semi-space-size=4 server/server.mjs",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
