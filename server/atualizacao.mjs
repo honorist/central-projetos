@@ -471,10 +471,21 @@ export function alertasDaExecucao(f) {
 }
 
 function fecharRodada(tarefa) {
-  if (!rodada?.fontes.delete(tarefa) || rodada.fontes.size) return
+  if (!rodada?.fontes.has(tarefa)) {
+    // coleta avulsa de uma fonte (30/11/2026): troca só os avisos dela; antes os da última rodada ficavam
+    // na tela "Não verificado" mesmo depois de a fonte rodar certo sozinha
+    if (FONTES.includes(tarefa)) gravarAlertasRotina({ [tarefa]: alertasDaExecucao(tarefa) })
+    return
+  }
+  rodada.fontes.delete(tarefa)
+  if (rodada.fontes.size) return
   // por fonte (revisão 29/11/2026): o gravar-snapshot troca só as fontes desta rodada no rotina.json
   const porFonte = Object.fromEntries(rodada.lista.map(f => [f, alertasDaExecucao(f)]))
   rodada = null
+  gravarAlertasRotina(porFonte)
+}
+
+function gravarAlertasRotina(porFonte) {
   try {
     const arq = path.join(TMP, "rotina.json")
     fs.writeFileSync(arq, JSON.stringify({ porFonte }, null, 1), "utf8")

@@ -376,6 +376,18 @@ describe("orquestrador", () => {
     expect(fs.existsSync(path.join(tmp, "dados", "integracoes", "rainbow", "ultimo.json"))).toBe(false)
   }, 20000)
 
+  it("coleta avulsa que deu certo limpa os avisos velhos da fonte no rotina.json (30/11)", async () => {
+    const arq = path.join(tmp, "dados", "integracoes", "rotina.json")
+    fs.mkdirSync(path.dirname(arq), { recursive: true })
+    fs.writeFileSync(arq, JSON.stringify({ porFonte: { zeev: ["Zeev: a coleta falhou"], rainbow: ["Rainbow: velho"] } }))
+    TAREFAS.zeev.passos = curto(50)
+    iniciar("zeev")
+    expect(await aguardar(() => estado().zeev.estado === "ok")).toBe(true)
+    const lido = () => { try { return JSON.parse(fs.readFileSync(arq, "utf8")) } catch { return null } }
+    expect(await aguardar(() => lido()?.porFonte?.zeev?.length === 0, 15000)).toBe(true)
+    expect(lido().porFonte.rainbow).toEqual(["Rainbow: velho"]) // a outra fonte fica como estava
+  }, 25000)
+
   it("rotina de pasta que falha depois do gravar-snapshot não pinta a fonte de vermelho (revisão 29/11)", async () => {
     const arq = path.join(tmp, "dados", "integracoes", "zeev", "falha.json")
     fs.rmSync(arq, { force: true })
