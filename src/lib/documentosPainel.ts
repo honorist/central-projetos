@@ -11,35 +11,68 @@ export const ROTULO_FAIXA: Record<Faixa, string> = { "0-7": "até 7 d", "7-15": 
 
 export const faixaIdade = (dias = 0): Faixa => (dias >= 30 ? "30+" : dias >= 15 ? "15-30" : dias >= 7 ? "7-15" : "0-7")
 
+/**
+ * Papel de quem segura o documento, pela etapa do GreenDocs (decisão do usuário, 30/11/2026):
+ * criando = a contratada emitindo; verificando = a empresa comentando/aprovando; outras = etapa sem grupo.
+ */
+export type Papel = "criando" | "verificando" | "outras"
+export const ROTULO_PAPEL: Record<Papel, string> = { criando: "Criando", verificando: "Verificando", outras: "Etapa sem grupo" }
+
+const normal = (t?: string) => (t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+
+export function papelDaEtapa(etapa?: string): Papel {
+  const e = normal(etapa)
+  if (/emissao|versao para fornecedor/.test(e)) return "criando"
+  if (/para comentarios|aprovacao|analise cedoc/.test(e)) return "verificando"
+  return "outras"
+}
+
+/** Liberado: o fluxo terminou, não é pendência (30/11/2026). */
+export const etapaEncerrada = (etapa?: string) => /liberado/i.test(etapa ?? "")
+
 export interface LinhaDoc {
   d: GdItem; projeto?: string; projetoId?: string
   /** está com alguém da empresa (empresa vazia ou a da configuração, ou comigo); senão, com fornecedor */
   comEmpresa: boolean
-  /** quem segura: na empresa a pessoa (a 1ª, se forem várias); no fornecedor a empresa */
-  quem: string
+  papel: Papel
+  /** quem segura: criando = a empresa; verificando/outras = todos os nomes do Com quem */
+  quens: string[]
+  /** criando: os nomes da equipe da contratada que estão no Com quem */
+  equipe: string[]
   faixa: Faixa
 }
 
 const comAEmpresa = (empresa?: string) => !empresa?.trim() || daEmpresa(empresa)
 
-/** Os documentos parados numa lista só: os comigo (bloco A) e os dos meus projetos. */
+/** Os documentos em aberto numa lista só: os comigo (bloco A) e os dos meus projetos; Liberado fica de fora. */
 export function linhasDocs(comigo: GdItem[], parados: { d: GdItem; p: { id: string; nome: string } }[]): LinhaDoc[] {
   return [
-    ...comigo.map(d => ({ d, comEmpresa: true, quem: "Comigo", faixa: faixaIdade(d.diasParado) })),
-    ...parados.map(({ d, p }) => {
-      const interno = comAEmpresa(d.empresa)
-      return { d, projeto: p.nome, projetoId: p.id, comEmpresa: interno, quem: interno ? pessoasDe(d.comQuem)[0] ?? "Sem responsável" : d.empresa!.trim(), faixa: faixaIdade(d.diasParado) }
+    ...comigo.filter(d => !etapaEncerrada(d.etapa))
+      .map(d => ({ d, comEmpresa: true, papel: papelDaEtapa(d.etapa), quens: ["Comigo"], equipe: [], faixa: faixaIdade(d.diasParado) })),
+    ...parados.filter(({ d }) => !etapaEncerrada(d.etapa)).map(({ d, p }) => {
+      const papel = papelDaEtapa(d.etapa)
+      const nomes = pessoasDe(d.comQuem)
+      const criando = papel === "criando"
+      return {
+        d, projeto: p.nome, projetoId: p.id, comEmpresa: comAEmpresa(d.empresa), papel,
+        quens: criando ? [d.empresa?.trim() || "Sem empresa"] : nomes.length ? nomes : ["Sem responsável"],
+        equipe: criando ? nomes : [],
+        faixa: faixaIdade(d.diasParado),
+      }
     }),
   ]
 }
 
-/** Quem segura mais documentos, com o mais antigo de cada um. */
+/** Quem segura mais documentos, com o mais antigo de cada um; um documento conta para cada nome. */
 export function rankingSegura(linhas: LinhaDoc[]) {
-  const m = new Map<string, { quem: string; n: number; maxDias: number; comEmpresa: boolean }>()
+  const m = new Map<string, { quem: string; n: number; maxDias: number; comEmpresa: boolean; papel: Papel; equipe: string[] }>()
   for (const l of linhas) {
-    const r = m.get(l.quem) ?? { quem: l.quem, n: 0, maxDias: 0, comEmpresa: l.comEmpresa }
-    r.n++; r.maxDias = Math.max(r.maxDias, l.d.diasParado ?? 0)
-    m.set(l.quem, r)
+    for (const quem of l.quens) {
+      const r = m.get(quem) ?? { quem, n: 0, maxDias: 0, comEmpresa: l.comEmpresa, papel: l.papel, equipe: [] }
+      r.n++; r.maxDias = Math.max(r.maxDias, l.d.diasParado ?? 0)
+      for (const p of l.equipe) if (!r.equipe.includes(p)) r.equipe.push(p)
+      m.set(quem, r)
+    }
   }
   return [...m.values()].sort((a, b) => b.n - a.n || b.maxDias - a.maxDias)
 }

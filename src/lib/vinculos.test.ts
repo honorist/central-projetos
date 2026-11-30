@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Projeto, Snapshots, Tarefa } from "./tipos"
 import {
-  alocadosDoProjeto, compromissosDoProjeto, diasEntre, docsDoProjeto, emailsDoProjeto, fastDoProjeto, financeiroDoProjeto, normalizarPep,
+  alocadosDoProjeto, compromissosDoProjeto, diasEntre, docsDoProjeto, documentosDoUsuario, emailsDoProjeto, fastDoProjeto, financeiroDoProjeto, normalizarPep,
   pepPertence, projetoDoAssunto, raizesDoProjeto, rcAberta, sugerirTarefas, tarefaAtrasada, termosDoProjeto, textoTemPep, valorUsdDaRc, zeevDoProjeto,
 } from "./vinculos"
 
@@ -223,5 +223,18 @@ describe("compromisso de pedido memorizado", () => {
     const f = financeiroDoProjeto(p, { ...sap!, liberacaoPedidos: {} })
     expect(f.foraDoSap).toEqual([])
     expect(f.compromisso).toBe(0)
+  })
+})
+
+describe("documentosDoUsuario: abertos sem mínimo de dias, Liberado fora", () => {
+  const gd = { data: "", coletadoEm: "", ok: true, itens: [
+    { item: "N5", bloco: "C" as const, projeto: "Proj X", etapa: "[DE] Para Comentários - Desenhos (Múltipla)", comQuem: "Toni", diasParado: 5 },
+    { item: "N9", bloco: "C" as const, projeto: "Proj X", etapa: "[DE] Emissão", comQuem: "Ana", diasParado: 9 },
+    { item: "L9", bloco: "C" as const, projeto: "Proj X", etapa: "[DE] Liberado", diasParado: 9 },
+  ] } as Snapshots["greendocs"]
+  const r = documentosDoUsuario([projeto({ greendocsProjetos: ["Proj X"] })], gd)
+  it("docsAbertos inclui o de 5 dias; docsParados não; Liberado em nenhum", () => {
+    expect(r.docsAbertos.map(x => x.d.item).sort()).toEqual(["N5", "N9"])
+    expect(r.docsParados.map(x => x.d.item)).toEqual(["N9"])
   })
 })

@@ -29,3 +29,4 @@ Thumbs.db
 
 # configuração do Railway (fica local)
 .railway/
+.superpowers/

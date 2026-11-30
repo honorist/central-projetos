@@ -6,6 +6,7 @@ import type {
 } from "./tipos"
 import { memoUltima } from "./memo"
 import { projetoAtivo } from "./projetoAtivo"
+import { etapaEncerrada } from "./documentosPainel"
 
 /** "504-E.99.9.00001" -> "504E99900001" (mesmo formato do filtro da ME5A). */
 export function normalizarPep(pep: string | undefined): string {
@@ -176,13 +177,16 @@ export function termosDoProjeto(p: Projeto, gd: Snapshots["greendocs"]): TermoPr
  */
 export const documentosDoUsuario = memoUltima(function documentosDoUsuario(projetos: Projeto[], gd: Snapshots["greendocs"]) {
   const meusDocs = (gd?.itens ?? [])
-    .filter(d => (d.bloco === "A" || d.bloco === "B") && !d.concluido)
+    .filter(d => (d.bloco === "A" || d.bloco === "B") && !d.concluido && !etapaEncerrada(d.etapa))
     .sort((a, b) => (a.bloco === b.bloco ? (b.diasParado ?? 0) - (a.diasParado ?? 0) : a.bloco === "A" ? -1 : 1))
   const jaListados = new Set(meusDocs.map(d => `${d.item}|${d.rev ?? ""}`))
-  const docsParados = projetos.filter(projetoAtivo).flatMap(p => docsDoProjeto(p, gd)
-    .filter(d => (d.diasParado ?? 0) >= DIAS_DOC_PARADO && !jaListados.has(`${d.item}|${d.rev ?? ""}`))
+  // todos os em aberto dos projetos ativos, sem mínimo de dias (Documentos, 30/11/2026: "o Toni não apareceu")
+  const dosProjetos = projetos.filter(projetoAtivo).flatMap(p => docsDoProjeto(p, gd)
+    .filter(d => !etapaEncerrada(d.etapa) && !jaListados.has(`${d.item}|${d.rev ?? ""}`))
     .map(d => ({ d, p })))
-  return { meusDocs, docsParados }
+  const docsAbertos = dosProjetos.filter(({ d }) => !d.concluido)
+  const docsParados = dosProjetos.filter(({ d }) => (d.diasParado ?? 0) >= DIAS_DOC_PARADO)
+  return { meusDocs, docsParados, docsAbertos }
 })
 
 export function alocadosDoProjeto(p: Projeto, al: Snapshots["alocados"]): AlocadoProjeto[] {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { faixaIdade, idadePorProjeto, linhasDocs, rankingSegura } from "./documentosPainel"
+import { etapaEncerrada, faixaIdade, idadePorProjeto, linhasDocs, papelDaEtapa, rankingSegura } from "./documentosPainel"
 import type { GdItem } from "./tipos"
 
 const d = (x: Partial<GdItem>): GdItem => ({ item: "X", ...x })
@@ -24,7 +24,7 @@ describe("Documentos: com quem está (empresa ou fornecedor)", () => {
     expect(l.map(x => [x.d.item, x.comEmpresa])).toEqual([["A1", true], ["999-K-FOR-0020-1", true], ["999-003-10011", true], ["T1", false], ["T2", false], ["A9", false]])
   })
   it("quem segura: na empresa a pessoa; no fornecedor a empresa", () => {
-    expect(l.map(x => x.quem)).toEqual(["Comigo", "Bruno Costa", "VITOR BASTOS", "FORNECEDOR A", "FORNECEDOR A", "FORNECEDOR B-ENGENHARIA"])
+    expect(l.map(x => x.quens)).toEqual([["Comigo"], ["Bruno Costa"], ["VITOR BASTOS"], ["Fulano", "Beltrano"], ["Fulano"], ["Sem responsável"]])
   })
   it("projeto de cada um (o comigo não tem)", () => {
     expect(l.map(x => x.projeto ?? "-")).toEqual(["-", "Medição de gás", "Queima de H2", "Queima de H2", "Queima de H2", "Queima de H2"])
@@ -33,9 +33,8 @@ describe("Documentos: com quem está (empresa ou fornecedor)", () => {
 
 describe("Documentos: quem segura mais", () => {
   it("por quantidade, com o mais antigo de cada um", () => {
-    expect(rankingSegura(linhasDocs(comigo, parados).filter(x => !x.comEmpresa))).toEqual([
-      { quem: "FORNECEDOR A", n: 2, maxDias: 181, comEmpresa: false },
-      { quem: "FORNECEDOR B-ENGENHARIA", n: 1, maxDias: 506, comEmpresa: false },
+    expect(rankingSegura(linhasDocs(comigo, parados).filter(x => !x.comEmpresa)).map(r => [r.quem, r.n, r.maxDias])).toEqual([
+      ["Fulano", 2, 181], ["Sem responsável", 1, 506], ["Beltrano", 1, 181],
     ])
   })
 })
@@ -45,6 +44,50 @@ describe("Documentos: idade por projeto", () => {
     expect(idadePorProjeto(linhasDocs(comigo, parados))).toEqual([
       { projeto: "Queima de H2", total: 4, faixas: { "0-7": 0, "7-15": 1, "15-30": 0, "30+": 3 } },
       { projeto: "Medição de gás", total: 1, faixas: { "0-7": 0, "7-15": 1, "15-30": 0, "30+": 0 } },
+    ])
+  })
+})
+
+describe("Documentos: papel pela etapa", () => {
+  it("criando, verificando e outras", () => {
+    expect([
+      "[DE] Emissão", "[DOC] Emissão", "[DE]Versão para Fornecedor - Primário", "[DOC] Versão para Fornecedor Primário", "[DE] Versao para fornecedor",
+      "[DE] Para Comentários - Desenhos (Múltipla)", "[DOC] Para Comentários - Documentos (Múltipla)", "[DE] Aprovação Preliminar",
+      "Aprovação Adicional Gerentes", "Aprovação Adicional Especialistas", "[DOC] Análise CEDOC",
+      "Etapa Nova Qualquer", undefined,
+    ].map(papelDaEtapa)).toEqual([
+      "criando", "criando", "criando", "criando", "criando",
+      "verificando", "verificando", "verificando", "verificando", "verificando", "verificando",
+      "outras", "outras",
+    ])
+  })
+  it("Liberado é encerrado", () => {
+    expect(["[DE] Liberado", "[DOC] Liberado", "[DE] Emissão"].map(etapaEncerrada)).toEqual([true, true, false])
+  })
+})
+
+describe("Documentos: quem segura por papel", () => {
+  const p = { id: "p1", nome: "Proj" }
+  const l = linhasDocs([], [
+    { d: d({ item: "V1", empresa: "EMPRESA", etapa: "[DOC] Análise CEDOC", comQuem: "Gabriel M, Vanessa T", diasParado: 9 }), p },
+    { d: d({ item: "C1", empresa: "CONTRATADA X", etapa: "[DE] Emissão", comQuem: "Edson S, Elaine C", diasParado: 30 }), p },
+    { d: d({ item: "C2", empresa: "", etapa: "[DE]Versão para Fornecedor - Primário", comQuem: "Fulano", diasParado: 8 }), p },
+    { d: d({ item: "L1", empresa: "EMPRESA", etapa: "[DE] Liberado", diasParado: 8 }), p },
+  ])
+  it("Liberado não entra", () => expect(l.map(x => x.d.item)).toEqual(["V1", "C1", "C2"]))
+  it("verificação: todos os nomes do Com quem; criação: a empresa (ou 'Sem empresa') com a equipe", () => {
+    expect(l.map(x => [x.papel, x.quens, x.equipe])).toEqual([
+      ["verificando", ["Gabriel M", "Vanessa T"], []],
+      ["criando", ["CONTRATADA X"], ["Edson S", "Elaine C"]],
+      ["criando", ["Sem empresa"], ["Fulano"]],
+    ])
+  })
+  it("ranking conta o documento para cada nome e junta a equipe da empresa", () => {
+    expect(rankingSegura(l).map(r => [r.quem, r.n, r.papel, r.equipe])).toEqual([
+      ["CONTRATADA X", 1, "criando", ["Edson S", "Elaine C"]],
+      ["Gabriel M", 1, "verificando", []],
+      ["Vanessa T", 1, "verificando", []],
+      ["Sem empresa", 1, "criando", ["Fulano"]],
     ])
   })
 })
