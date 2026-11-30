@@ -1,7 +1,7 @@
 // Estudos do EngV10 em que o usuário é consultor de engenharia: lista com
 // filtro por status e painel com os dados do site e atalho para o FAST.
 
-import { Fragment, useDeferredValue, useEffect, useMemo, useState } from "react"
+import { Fragment, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react"
 import { ArrowLeft, Copy, ExternalLink, Layers, Loader2, Search, Sparkles } from "lucide-react"
 import * as api from "@/lib/api"
 import { useLembrado } from "@/lib/lembrar"
@@ -11,12 +11,12 @@ import { Button } from "@/components/ui/button"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import type { Fast, OrcamentoFast } from "@/lib/tipos"
-import { data, formatValor } from "@/lib/format"
+import { data } from "@/lib/format"
 import { ir } from "@/lib/rota"
 import { abrirGestaoFel } from "@/lib/gestaoFel"
 import { cn } from "@/lib/utils"
 import { semEntidades } from "@/lib/texto"
-import { Pilula, Secao, Vazio } from "./comum"
+import { Pilula, Secao, ValorUsd, Vazio } from "./comum"
 import { TextoLegivel } from "./TextoLegivel"
 import { LinkProjeto } from "./Links"
 import { Trilha } from "./Trilha"
@@ -197,9 +197,16 @@ function ResumoApresentacao({ numero }: { numero: number }) {
   )
 }
 
-/** O orçamento do FAST como no portal EngV10: grupos com os itens, subtotal, contingência e total (R$ e US$). */
+/**
+ * O orçamento do FAST como no portal EngV10: grupos com os itens, subtotal, contingência e total.
+ * Na tela em US$ com o R$ do EngV10 no mouse (30/11/2026): pelo câmbio do próprio orçamento (o mesmo
+ * do "Total em US$" do portal); sem ele, pela PTAX do dia; sem nenhum, o R$ com o aviso "sem câmbio".
+ */
 function TabelaOrcamento({ o }: { o: OrcamentoFast }) {
-  const r = (v: number) => formatValor(v, "BRL")
+  const ptax = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
+  const taxa = o.cambioUsd && o.cambioUsd > 0 ? o.cambioUsd : ptax
+  const fonte = o.cambioUsd && o.cambioUsd > 0 ? "câmbio do orçamento" : "PTAX do dia"
+  const r = (v: number) => <ValorUsd valor={v} moeda="BRL" usdBrl={taxa} fonteTaxa={fonte} />
   const num = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })
   return (
     <div className="space-y-3">
@@ -232,8 +239,8 @@ function TabelaOrcamento({ o }: { o: OrcamentoFast }) {
             <tr><td colSpan={6} className="px-2 py-1 text-right">Subtotal</td><td className="px-2 text-right tabular-nums">{r(o.subtotal)}</td></tr>
             {o.contingencia > 0 && <tr><td colSpan={6} className="px-2 py-1 text-right">Contingência ({Math.round(o.contingenciaPct * 100)}%)</td><td className="px-2 text-right tabular-nums">{r(o.contingencia)}</td></tr>}
             {o.reservaRiscos > 0 && <tr><td colSpan={6} className="px-2 py-1 text-right">Reserva de riscos</td><td className="px-2 text-right tabular-nums">{r(o.reservaRiscos)}</td></tr>}
-            <tr className="font-bold"><td colSpan={6} className="px-2 py-1.5 text-right">Total</td><td className="px-2 text-right tabular-nums">{r(o.total)}</td></tr>
-            {o.totalUsd !== undefined && <tr className="text-muted-foreground"><td colSpan={6} className="px-2 pb-1.5 text-right">Total em US$ (câmbio do orçamento: R$ {num(o.cambioUsd ?? 0)})</td><td className="px-2 text-right tabular-nums">{formatValor(o.totalUsd, "USD")}</td></tr>}
+            <tr className="font-bold"><td colSpan={6} className="px-2 py-1.5 text-right">Total</td><td className="px-2 text-right tabular-nums">{o.totalUsd !== undefined ? <ValorUsd usd={o.totalUsd} brl={o.total} /> : r(o.total)}</td></tr>
+            {taxa !== undefined && <tr className="text-xs text-muted-foreground"><td colSpan={7} className="px-2 pb-1.5 text-right">Valores em US$ pelo {fonte}: US$ 1 = R$ {num(taxa)} · o R$ do EngV10 aparece ao passar o mouse</td></tr>}
           </tfoot>
         </table>
       </div>
@@ -333,13 +340,14 @@ function BusinessCase({ f }: { f: Fast }) {
 
 function DetalheFast({ f, projetoId }: { f: Fast; projetoId?: string }) {
   const campos = Object.entries(f.campos ?? {})
-  const resumo: [string, string][] = [
+  const ptax = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
+  const resumo: [string, ReactNode][] = [
     ["Gerente / responsável", f.responsavel ?? "-"],
     ["Seu papel", f.papelDoUsuario === "autor" ? "Consultor de engenharia" : (f.papelDoUsuario ?? "-")],
     ["Fase", f.fase ?? "-"],
     ["Aberto em", data(f.criadoEm)],
     ["Atualizado em", data(f.atualizadoEm)],
-    ["Orçamento no EngV10", f.orcamento?.valor ? formatValor(f.orcamento.valor, f.orcamento.moeda) : "sem orçamento"],
+    ["Orçamento no EngV10", f.orcamento?.valor ? <ValorUsd valor={f.orcamento.valor} moeda={f.orcamento.moeda ?? "BRL"} usdBrl={ptax} /> : "sem orçamento"],
   ]
   return (
     <div className="space-y-5">

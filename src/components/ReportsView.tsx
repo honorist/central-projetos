@@ -22,7 +22,7 @@ import { abrirGestaoFel, estudoDestaque, type EstudoDestaque } from "@/lib/gesta
 import { lerGestaoFel, mesesComReportFel, reportFelDoMes, type RegistroGestaoFel } from "@/lib/reportsGestaoFel"
 import { ccDaArea, cfeEstimado, dadosPptx, datasDoCronograma, faltando, faroisAutomaticos, itensDoCliente, mesAnterior, reportEmHtml, rotuloMes, sugestoesDoMes } from "@/lib/reportMensal"
 import { DialogEmail } from "./Cobranca"
-import { Secao, Vazio } from "./comum"
+import { Secao, ValorUsd, Vazio } from "./comum"
 import { projetoAtivo } from "@/lib/projetoAtivo"
 import { datasDivergentes, mesDoReport } from "@/lib/reportDatas"
 import { data } from "@/lib/format"
@@ -417,7 +417,10 @@ function EditorReport({ p, mes, crono, onFechar }: { p: Projeto; mes: string; cr
   const fisicoCrono = crono && (crono.realizado !== undefined || crono.previsto !== undefined)
     ? { previsto: crono.previsto, realizado: crono.realizado, dataStatus: crono.dataStatus, fonte: "cronograma" as const } : undefined
   const fisicoMostrado = manual ? r.fisico : fisicoCrono ?? r.fisico
+  // o placeholder do campo fica na moeda da carteira (é nela que se digita o CFE); o texto, em US$ com R$ no mouse (30/11/2026)
   const fmt = (n: number) => `${fin.moeda === "BRL" ? "R$" : "US$"} ${n.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`
+  const usdInteiro = (n: number) => `US$ ${n.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`
+  const din = (n: number) => <ValorUsd valor={n} moeda={fin.moeda ?? "USD"} usdBrl={snaps.sap?.cambio?.usdBrl} formatoUsd={usdInteiro} />
   const motivo = {
     prazo: auto.atraso === undefined ? "sem data de término" : auto.atraso <= 0 ? "no prazo" : `${auto.atraso} dias de atraso`,
     custo: auto.overRun === undefined ? "sem dado do SAP" : `over run ${(auto.overRun * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
@@ -626,7 +629,7 @@ function EditorReport({ p, mes, crono, onFechar }: { p: Projeto; mes: string; cr
               onChange={e => { const t = e.target.value.trim(); const n = Number(t.replace(/\./g, "").replace(",", ".")); setR({ ...r, cfe: t && Number.isFinite(n) ? n : undefined }) }} />
             <p className="text-2xs text-muted-foreground">
               {fin.temDados
-                ? <>Calculado do SAP: real {fmt(fin.real)} + compromisso {fmt(fin.compromisso)} (já inclui as RCs) = {fmt(est.comprometido)}; nunca abaixo do orçamento ({fmt(fin.budget)}). Digite só para corrigir.</>
+                ? <>Calculado do SAP: Realizado {din(fin.real)} + Compromissado {din(fin.compromisso)} (já inclui as RCs) = {din(est.comprometido)}; nunca abaixo do Orçamento ({din(fin.budget)}). Digite só para corrigir{fin.moeda === "BRL" ? ", em R$ (a moeda da carteira)" : ""}.</>
                 : "Sem dado do SAP para este PEP: digite o CFE."}
             </p>
           </div>

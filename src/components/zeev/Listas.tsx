@@ -11,7 +11,7 @@ import type { Snapshots, ZeevItem } from "@/lib/tipos"
 import { cadeia, filtrar, resumoOs, resumoRc, tempoTipicoEtapas, type FiltroSituacao, type GrupoZeev } from "@/lib/zeev"
 import { data } from "@/lib/format"
 import { useLembrado } from "@/lib/lembrar"
-import { Vazio } from "../comum"
+import { ValorReaisTexto, Vazio } from "../comum"
 import { VisoesSalvas } from "../VisoesSalvas"
 import { BotaoExportar } from "../BotaoExportar"
 import { CadeiaRc, EtapaAtual, Situacao } from "./comum"
@@ -110,7 +110,7 @@ function LinhaOs({ z, tipico, sap }: { z: ZeevItem; tipico: Tipico; sap: Snapsho
       </td>
       <td className={`${td} text-xs`}>{r.area && <p>{r.area}</p>}{r.cc && <p className="text-muted-foreground">{r.cc}</p>}{!r.area && !r.cc && "-"}</td>
       <td className={`${td} text-xs`}>{r.contratada || "-"}{r.contrato && <p className="text-muted-foreground">contrato {r.contrato}</p>}</td>
-      <td className={`${td} whitespace-nowrap tabular-nums`}>{r.estimativa || "-"}</td>
+      <td className={`${td} whitespace-nowrap tabular-nums`}><ValorReaisTexto texto={r.estimativa} usdBrl={sap?.cambio?.usdBrl} /></td>
       <td className={td}><EtapaAtual z={z} tipico={tipico} /></td>
       <td className={td}>{r.rc ? <CadeiaRc c={cadeia({ ...z, rc: r.rc }, sap)} compacto /> : <span className="text-xs text-muted-foreground">ainda sem RC</span>}</td>
     </>
@@ -128,7 +128,7 @@ function LinhaRc({ z, sap }: { z: ZeevItem; sap: Snapshots["sap"] }) {
         <Duas texto={r.oQue || z.titulo || ""} className="font-semibold" />
         <p className="text-xs text-muted-foreground">{[r.cc && `CC ${r.cc}`, z.pep].filter(Boolean).join(" · ")}</p>
       </td>
-      <td className={`${td} whitespace-nowrap tabular-nums`}>{r.total || "-"}</td>
+      <td className={`${td} whitespace-nowrap tabular-nums`}><ValorReaisTexto texto={r.total} usdBrl={sap?.cambio?.usdBrl} /></td>
       <td className={td}><CadeiaRc c={c} compacto /></td>
       <td className={td}><Situacao z={z} /></td>
       <td className={`${td} tabular-nums`}>{z.aberturaEm || "-"}</td>

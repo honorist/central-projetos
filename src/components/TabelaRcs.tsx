@@ -8,7 +8,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { type SapRc, type SnapshotSap } from "@/lib/tipos"
-import { hojeISO, rcAberta } from "@/lib/vinculos"
+import { hojeISO, parDaRc, rcAberta, valorUsdDaRc } from "@/lib/vinculos"
 import { useLembrado } from "@/lib/lembrar"
 import { alternar, ordenarPor, type Ordem } from "@/lib/ordenar"
 import { LinkPedido, LinkProjetoDoPep, LinkRc } from "./Links"
@@ -18,10 +18,9 @@ import { useHistoricoCobranca } from "@/lib/useHistoricoCobranca"
 import { useCentral } from "@/store/useCentral"
 import { DialogEmail } from "./Cobranca"
 import { HistoricoCobranca } from "./HistoricoCobranca"
-import { data, formatBRL, formatValor } from "@/lib/format"
+import { data } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { ThOrdenavel, Vazio,
-} from "./comum"
+import { ThOrdenavel, ValorUsd, Vazio } from "./comum"
 import { BotaoAtualizar, EstadoExecucao } from "./Atualizar"
 
 /** Status de processamento da RC na ME5A (coluna S). */
@@ -92,19 +91,21 @@ type ColunaRc = "rc" | "projeto" | "descricao" | "valorUsd" | "valor" | "statusM
 /** RCs com ordenação por coluna (lembrada); as eliminadas ficam sempre no fim. */
 export function TabelaRcs({ rcs, mostrarProjeto, projeto }: { rcs: RcLinha[]; mostrarProjeto?: boolean; projeto?: string }) {
   const [ordem, setOrdem] = useLembrado<Ordem<ColunaRc>>("rcs-ordem", { col: "rc", desc: false })
+  // valor em US$ com o R$ da ME5A no mouse (30/11/2026); RC só em R$ converte pela PTAX do dia
+  const cambio = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
   const ordenadas = useMemo(() => {
     const chave = (r: RcLinha, col: ColunaRc) =>
-      col === "liberacao" ? (r.pendentes?.length ? `1 ${r.pendentes.join(",")}` : "2 liberada") : col === "valorUsd" || col === "valor" ? r[col] ?? null : r[col] ?? null
+      col === "liberacao" ? (r.pendentes?.length ? `1 ${r.pendentes.join(",")}` : "2 liberada") : col === "valorUsd" ? valorUsdDaRc(r, cambio) ?? null : r[col] ?? null
     const vivas = ordenarPor(rcs.filter(r => !r.eliminada), ordem, chave)
     return [...vivas, ...ordenarPor(rcs.filter(r => r.eliminada), ordem, chave)]
-  }, [rcs, ordem])
+  }, [rcs, ordem, cambio])
   if (!rcs.length) return <Vazio>Nenhuma RC neste PEP.</Vazio>
   const th = (col: ColunaRc, rotulo: string, classe = "", desc = false) => <ThOrdenavel className={classe} ativo={ordem.col === col} desc={ordem.desc} onClick={() => setOrdem(alternar(ordem, col, desc))}>{rotulo}</ThOrdenavel>
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-left text-xs uppercase text-muted-foreground">
-          <tr>{th("rc", "RC", "py-1")}{mostrarProjeto && th("projeto", "Projeto")}{th("descricao", "Descrição")}{th("valorUsd", "Valor US$", "text-right", true)}{th("valor", "Valor R$", "text-right", true)}{th("statusMe5a", "Status")}{th("liberacao", "Liberação")}{th("criadaEm", "Criada", "", true)}{th("pedido", "Pedido")}{th("fornecedor", "Fornecedor")}<th className="w-28 text-right">Conferir</th></tr>
+          <tr>{th("rc", "RC", "py-1")}{mostrarProjeto && th("projeto", "Projeto")}{th("descricao", "Descrição")}{th("valorUsd", "Valor US$", "text-right", true)}{th("statusMe5a", "Status")}{th("liberacao", "Liberação")}{th("criadaEm", "Criada", "", true)}{th("pedido", "Pedido")}{th("fornecedor", "Fornecedor")}<th className="w-28 text-right">Conferir</th></tr>
         </thead>
         <tbody className="cp-cascata">
           {ordenadas.map(rc => (
@@ -115,11 +116,10 @@ export function TabelaRcs({ rcs, mostrarProjeto, projeto }: { rcs: RcLinha[]; mo
               </td>
               {mostrarProjeto && <td className="max-w-44 truncate text-xs font-semibold" title={rc.projeto}><LinkProjetoDoPep pep={rc.pep} sub="financeiro">{rc.projeto}</LinkProjetoDoPep></td>}
               <td className={cn("max-w-72 truncate", rc.eliminada && "line-through")} title={rc.descricao}>{rc.descricao}</td>
-              <td className="text-right tabular-nums font-semibold whitespace-nowrap" title={rc.valorUsdObs}>
-                {rc.valorUsd !== undefined ? formatValor(rc.valorUsd, "USD") : "-"}
-                {rc.valorUsdObs && <span className="ml-0.5 text-[#B98900]">*</span>}
+              <td className="text-right tabular-nums font-semibold whitespace-nowrap">
+                <ValorUsd {...parDaRc(rc, cambio)} usdBrl={cambio} />
+                {rc.valorUsdObs && <span className="ml-0.5 text-[#B98900]" title={rc.valorUsdObs}>*</span>}
               </td>
-              <td className="text-right tabular-nums text-xs text-muted-foreground">{formatBRL(rc.valor)}</td>
               <td className="whitespace-nowrap text-xs">
                 {rc.eliminada
                   ? <span className="rounded bg-[var(--selo-perigo-fundo)] px-1.5 py-0.5 font-bold text-[var(--selo-perigo-texto)]" title="Item marcado para eliminação na ME53N">eliminada</span>

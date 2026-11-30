@@ -32,7 +32,7 @@ export function SecaoPonte() {
   if (!estado) return null
   if (estado.modo === "nuvem") {
     return (
-      <Secao titulo="Ponte com o PC" acao={<span className="text-xs text-muted-foreground">SAP, Outlook, Zeev, Rainbow e demandas rodam no PC, só quando você clica</span>}>
+      <Secao titulo="Ponte com o PC" acao={<span className="text-xs text-muted-foreground">SAP, Outlook e demandas rodam no PC, só quando você clica</span>}>
         <PonteNuvem estado={estado} agora={agora} aoMudar={ler} />
       </Secao>
     )

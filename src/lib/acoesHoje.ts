@@ -7,8 +7,8 @@ import type { Descarte, GdItem, Pessoa, Projeto, Snapshots, Tarefa } from "./tip
 import { rcsDoHoje, zeevDoHoje } from "./hoje"
 import { emailsDe } from "./pessoas"
 import { linhaRetomando, type CobrancaAnterior } from "./cobranca"
-import { data, formatValor } from "./format"
-import { diasEntre, documentosDoUsuario, tarefaAtrasada } from "./vinculos"
+import { data, dinheiroUsd, textoUsd } from "./format"
+import { diasEntre, documentosDoUsuario, parDaRc, tarefaAtrasada } from "./vinculos"
 import { rotaDoc, rotaEmail, rotaRc, rotaZeev } from "./links"
 import { config, regexNomeSolto, regexPrimeiroNome } from "@/lib/configPublica"
 
@@ -35,7 +35,8 @@ export interface Acao {
   area: boolean
   /** dias parado na situação atual (To-do: dias de atraso) */
   dias?: number
-  valor?: { v: number; moeda: string }
+  /** valor da RC: US$ (do SAP ou pela PTAX do dia) e o R$ original; a tela mostra US$ com R$ no mouse (30/11/2026) */
+  valor?: { usd?: number; brl?: number }
   /** etapas de liberação da RC: feitas e que faltam */
   etapas?: { feitas: string[]; faltam: string[] }
   prazo?: string
@@ -73,14 +74,14 @@ export function acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes = [] }: 
     out.push({
       chave: `rc:${r.rc}:${r.item ?? ""}`, tipo: "rc", codigo: `RC ${r.rc}`, titulo: r.descricao || "sem descrição", projeto: r.projeto.nome,
       situacao: `esperando liberação${q.etapa ? ` ${q.etapa}` : ""}`, com: q.com, comVoce: false, area: q.area, dias: r.dias,
-      valor: r.valor !== undefined ? { v: r.valor, moeda: r.moeda ?? "BRL" } : undefined, etapas: { feitas: r.liberadas ?? [], faltam: r.pendentes ?? [] }, rota: rotaRc(r.rc),
+      valor: r.valor !== undefined ? parDaRc(r, snaps.sap?.cambio?.usdBrl) : undefined, etapas: { feitas: r.liberadas ?? [], faltam: r.pendentes ?? [] }, rota: rotaRc(r.rc),
     })
   }
   for (const r of rcs.semPedido) {
     out.push({
       chave: `rc:${r.rc}:${r.item ?? ""}`, tipo: "rc", codigo: `RC ${r.rc}`, titulo: r.descricao || "sem descrição", projeto: r.projeto.nome,
       situacao: `${r.emCotacao ? "em cotação" : "liberada"}, sem pedido`, com: "Suprimentos", comVoce: false, area: true, dias: r.dias,
-      valor: r.valor !== undefined ? { v: r.valor, moeda: r.moeda ?? "BRL" } : undefined, etapas: { feitas: r.liberadas ?? [], faltam: [] }, rota: rotaRc(r.rc),
+      valor: r.valor !== undefined ? parDaRc(r, snaps.sap?.cambio?.usdBrl) : undefined, etapas: { feitas: r.liberadas ?? [], faltam: [] }, rota: rotaRc(r.rc),
     })
   }
 
@@ -171,7 +172,7 @@ export function montarCobrancaAcoes(quem: string, acoes: Acao[], { area, cadastr
   const th = 'style="border:1px solid #BFC5BF;padding:4px 8px;background:#E8F0EA;text-align:left"'
   const td = 'style="border:1px solid #BFC5BF;padding:4px 8px;vertical-align:top"'
   const linhas = ordem.map(a => `<tr><td ${td}>${esc(NOME_TIPO[a.tipo])}</td><td ${td}><b>${esc(a.codigo)}</b></td><td ${td}>${esc(a.titulo)}</td><td ${td}>${esc(a.projeto ?? "")}</td>` +
-    `<td ${td}>${esc(a.situacao)}</td><td ${td} align="right">${a.valor ? esc(formatValor(a.valor.v, a.valor.moeda)) : ""}</td><td ${td} align="center">${esc(a.dias ?? "")}</td></tr>`).join("")
+    `<td ${td}>${esc(a.situacao)}</td><td ${td} align="right">${a.valor ? esc(textoUsd(dinheiroUsd(a.valor))) : ""}</td><td ${td} align="center">${esc(a.dias ?? "")}</td></tr>`).join("")
   const tabela = `<table style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:10pt"><tr><th ${th}>Sistema</th><th ${th}>Item</th><th ${th}>Descrição</th><th ${th}>Projeto</th><th ${th}>Situação</th><th ${th}>Valor</th><th ${th}>Dias parado</th></tr>${linhas}</table>`
   const par = (l: string) => (l ? `<p style="margin:0 0 8px">${esc(l)}</p>` : "")
   const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${abertura.map(par).join("")}${tabela}<br>${fechamento.map(par).join("")}</div>`

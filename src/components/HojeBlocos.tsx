@@ -5,13 +5,13 @@ import { ExternalLink } from "lucide-react"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import { rcsDoHoje, zeevDoHoje, type ZeevDoHoje } from "@/lib/hoje"
-import { hojeISO, tarefaAtrasada } from "@/lib/vinculos"
-import { data, formatValor } from "@/lib/format"
+import { hojeISO, parDaRc, tarefaAtrasada } from "@/lib/vinculos"
+import { data } from "@/lib/format"
 import { linkZeev } from "@/lib/zeev"
 import { ir } from "@/lib/rota"
 import { rotaRc, rotaZeev } from "@/lib/links"
 import { cn } from "@/lib/utils"
-import { Vazio } from "./comum"
+import { ValorUsd, Vazio } from "./comum"
 import { ListaTarefas, NovaTarefa } from "./TarefasView"
 
 const Sub = ({ children }: { children: React.ReactNode }) => (
@@ -45,7 +45,7 @@ export function BlocoRcs() {
         </span>
         <Etapas feitas={r.liberadas} faltam={r.pendentes} pedido={!esperandoLib} />
       </span>
-      <span className="whitespace-nowrap text-sm font-bold tabular-nums">{formatValor(r.valor, r.moeda ?? "BRL")}</span>
+      <ValorUsd className="whitespace-nowrap text-sm font-bold tabular-nums" {...parDaRc(r, snaps.sap?.cambio?.usdBrl)} usdBrl={snaps.sap?.cambio?.usdBrl} />
     </button>
   )
   return (

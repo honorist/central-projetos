@@ -10,10 +10,12 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import * as api from "@/lib/api"
 import { ir } from "@/lib/rota"
-import { data, formatValor } from "@/lib/format"
+import { data } from "@/lib/format"
+import { parDaRc } from "@/lib/vinculos"
+import { useCentral } from "@/store/useCentral"
 import { chaveNome } from "@/lib/rede"
 import type { LigacaoGrafo, NoGrafo, RefFolha, TipoNo } from "@/lib/mapaMental"
-import { Dias } from "./comum"
+import { Dias, ValorReaisTexto, ValorUsd } from "./comum"
 
 const COR: Record<TipoNo, string> = {
   projeto: "#A882FF", reuniao: "#4FC08D", pedido: "#F2994A", empresa: "#EB6F92", documento: "#56B6F2", pessoa: "#7AA2F7", tema: "#E0C14A",
@@ -339,9 +341,12 @@ function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode
   return <div><dt className="text-xs text-muted-foreground">{rotulo}</dt><dd className="font-medium">{children}</dd></div>
 }
 
-const valorPedido = (usd?: number, brl?: number) => (usd != null ? formatValor(usd, "USD") : brl != null ? formatValor(brl, "BRL") : undefined)
+/** US$ com o R$ no mouse (30/11/2026); só R$ converte pela PTAX do dia. Sem valor nenhum, o campo some. */
+const valorPedido = (usd: number | undefined, brl: number | undefined, usdBrl?: number) =>
+  usd != null || brl != null ? <ValorUsd usd={usd} brl={brl} usdBrl={usdBrl} /> : undefined
 
 export function DetalheItem({ item, aoFechar }: { item: RefFolha | null; aoFechar: () => void }) {
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
   if (!item || item.tipo === "reuniao" || item.tipo === "pessoa" || item.tipo === "tag" || item.tipo === "projeto") return null
   const docId = item.tipo === "doc" ? item.d.docId : item.tipo === "termo" ? item.t.docId : undefined
   const titulo = item.tipo === "pedido" ? `Pedido ${item.pedido.pedido}`
@@ -362,14 +367,14 @@ export function DetalheItem({ item, aoFechar }: { item: RefFolha | null; aoFecha
             <Campo rotulo="Fornecedor">{item.pedido.fornecedor}</Campo>
             <Campo rotulo="PEP">{item.pedido.pep}</Campo>
             <Campo rotulo="RCs">{item.pedido.rcs?.join(", ")}</Campo>
-            <Campo rotulo="Real">{valorPedido(item.pedido.realUsd, item.pedido.realBrl)}</Campo>
-            <Campo rotulo="Compromisso">{valorPedido(item.pedido.compromissoUsd, item.pedido.compromissoBrl)}</Campo>
+            <Campo rotulo="Realizado">{valorPedido(item.pedido.realUsd, item.pedido.realBrl, usdBrl)}</Campo>
+            <Campo rotulo="Compromissado">{valorPedido(item.pedido.compromissoUsd, item.pedido.compromissoBrl, usdBrl)}</Campo>
           </>}
           {item.tipo === "rc" && <>
             <Campo rotulo="Descrição">{item.rc.descricao}</Campo>
             <Campo rotulo="RC">{`${item.rc.rc}${item.rc.item ? ` item ${item.rc.item}` : ""}`}</Campo>
             <Campo rotulo="Fornecedor">{item.rc.fornecedor}</Campo>
-            <Campo rotulo="Valor">{item.rc.valorUsd != null ? formatValor(item.rc.valorUsd, "USD") : formatValor(item.rc.valor, item.rc.moeda)}</Campo>
+            <Campo rotulo="Valor">{(() => { const par = parDaRc(item.rc, usdBrl); return valorPedido(par.usd, par.brl, usdBrl) })()}</Campo>
             <Campo rotulo="Aguardando">{item.rc.aguardando ?? (item.rc.pendentes?.length ? item.rc.pendentes.join(", ") : undefined)}</Campo>
             <Campo rotulo="Liberadas">{item.rc.liberadas?.join(", ")}</Campo>
             <Campo rotulo="Criada em">{item.rc.criadaEm ? data(item.rc.criadaEm) : undefined}</Campo>
@@ -379,7 +384,7 @@ export function DetalheItem({ item, aoFechar }: { item: RefFolha | null; aoFecha
             <Campo rotulo="Empresa">{item.z.empresa}</Campo>
             <Campo rotulo="Etapa">{item.z.etapa}</Campo>
             <Campo rotulo="Com quem">{item.z.comQuem}</Campo>
-            <Campo rotulo="Estimativa">{item.z.estimativa}</Campo>
+            <Campo rotulo="Estimativa">{item.z.estimativa ? <ValorReaisTexto texto={item.z.estimativa} usdBrl={usdBrl} /> : undefined}</Campo>
             <Campo rotulo="Aberta em">{item.z.aberturaEm}</Campo>
           </>}
           {item.tipo === "doc" && <>

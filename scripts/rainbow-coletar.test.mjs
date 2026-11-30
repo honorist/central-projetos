@@ -1,5 +1,14 @@
+import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { chaveEmpresa, chavesComCodigos, chavesDosFornecedores, codigoRainbow, impressao, porChave, quemReler, ehPrincipal, empresasDoContrato, montarEmpresa, nivel, normalizarEmpresa, empresasPorPedido, listaCompleta } from "./rainbow-coletar.mjs"
+import { arquivoMapa, chaveEmpresa, chavesComCodigos, chavesDosFornecedores, codigoRainbow, impressao, porChave, quemReler, ehPrincipal, empresasDoContrato, montarEmpresa, nivel, normalizarEmpresa, empresasPorPedido, listaCompleta } from "./rainbow-coletar.mjs"
+
+describe("mapa de contratos do Rainbow (arquivo local, fora do OneDrive)", () => {
+  it("RAINBOW_MAPA vence; senão a pasta local da Central (CENTRAL_LOCAL no servidor), senão a do Windows", () => {
+    expect(arquivoMapa({ RAINBOW_MAPA: "/x/mapa.json", CENTRAL_LOCAL: "/data/local" })).toBe("/x/mapa.json")
+    expect(arquivoMapa({ CENTRAL_LOCAL: "/data/local" })).toBe(path.join("/data/local", "rainbow-contratos.json"))
+    expect(arquivoMapa({ LOCALAPPDATA: "pasta-local-do-windows" })).toBe(path.join("pasta-local-do-windows", "CentralProjetos", "rainbow-contratos.json"))
+  })
+})
 
 describe("codigoRainbow", () => {
   it("põe os zeros do Rainbow no número do SAP", () => {

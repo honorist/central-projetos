@@ -128,7 +128,13 @@ function fornecedorDoSap(contrato) {
 // (BindEmpresas, uma chamada) é o detector de mudança: relê os contratos de quem é nova ou mudou
 // (nome, cadastrados, ativos, situação do contrato), de quem já está num contrato acompanhado (sempre)
 // e, por segurança, até SEGURANCA_POR_RODADA das guardadas há mais de 14 dias, as mais velhas primeiro.
-const ARQ_MAPA = process.env.RAINBOW_MAPA ?? path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local"), "CentralProjetos", "rainbow-contratos.json")
+/** Mapa de contratos: RAINBOW_MAPA, ou a pasta local da Central (CENTRAL_LOCAL no servidor Linux), ou a do Windows. Exportado para teste. */
+export function arquivoMapa(env = process.env) {
+  if (env.RAINBOW_MAPA) return env.RAINBOW_MAPA
+  const local = env.CENTRAL_LOCAL ?? path.join(env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local"), "CentralProjetos")
+  return path.join(local, "rainbow-contratos.json")
+}
+const ARQ_MAPA = arquivoMapa()
 const VENCE_MS = 14 * 864e5
 const SEGURANCA_POR_RODADA = Number(process.env.RAINBOW_SEGURANCA ?? 200)
 

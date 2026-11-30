@@ -5,7 +5,7 @@ import type { Projeto, ZeevItem } from "@/lib/tipos"
 import { cn } from "@/lib/utils"
 import { useCentral } from "@/store/useCentral"
 import { BotaoAtualizar } from "../Atualizar"
-import { Dias, Secao, Vazio } from "../comum"
+import { Dias, Secao, ValorReaisTexto, Vazio } from "../comum"
 import { LinkRc } from "../Links"
 import { SeloColeta } from "../SeloColeta"
 
@@ -40,7 +40,7 @@ export function BlocoZeev({ p, zeev }: { p: Projeto; zeev: ZeevItem[] }) {
                   </td>
                   <td className="max-w-80 truncate" title={z.descritivo || z.titulo}>{(z.descritivo || z.titulo || "-").split("\n")[0]}</td>
                   <td className="max-w-40 truncate text-xs" title={z.empresa}>{z.empresa ?? "-"}</td>
-                  <td className="whitespace-nowrap text-right text-xs tabular-nums">{z.estimativa ?? "-"}</td>
+                  <td className="whitespace-nowrap text-right text-xs tabular-nums"><ValorReaisTexto texto={z.estimativa} usdBrl={snaps.sap?.cambio?.usdBrl} /></td>
                   <td className="max-w-48 truncate text-xs" title={z.etapa}>{z.aberta === false ? (z.situacao ?? "encerrada") : (z.etapa ?? "-")}</td>
                   <td className="text-xs font-semibold">{z.comQuem ?? "-"}</td>
                   <td className="text-center"><Dias dias={z.dias} /></td>

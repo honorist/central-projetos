@@ -8,12 +8,13 @@ import { useShallow } from "zustand/react/shallow"
 import { useSerieSap } from "@/lib/useSerieSap"
 import type { SapRc } from "@/lib/tipos"
 import { rcsParadas } from "@/lib/sap-serie"
-import { hojeISO } from "@/lib/vinculos"
-import { data, formatBRL, formatValor } from "@/lib/format"
+import { hojeISO, parDaRc } from "@/lib/vinculos"
+import { data } from "@/lib/format"
 import { projetoDoPep, rotaRc } from "@/lib/links"
 import { LinkPedido, LinkZeev } from "./Links"
 import { BotaoFixar, PainelLateral, SecaoPainel } from "./PainelLateral"
 import { SituacaoPedido } from "./SituacaoPedido"
+import { ValorUsd } from "./comum"
 
 export function PainelRc({ rc, onFechar }: { rc: SapRc & { projeto?: string }; onFechar: () => void }) {
   const { snaps } = useCentral(useShallow(s => ({ snaps: s.snaps })))
@@ -37,14 +38,13 @@ export function PainelRc({ rc, onFechar }: { rc: SapRc & { projeto?: string }; o
       <SecaoPainel titulo={`Itens (${itens.length || 1})`}>
         <div className="overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="text-left text-muted-foreground"><tr><th className="py-1">Item</th><th>Descrição</th><th className="text-right">US$</th><th className="text-right">R$</th><th>Liberação</th><th>Pedido</th></tr></thead>
+          <thead className="text-left text-muted-foreground"><tr><th className="py-1">Item</th><th>Descrição</th><th className="text-right">Valor US$</th><th>Liberação</th><th>Pedido</th></tr></thead>
           <tbody>
             {(itens.length ? itens : [rc]).map(i => (
               <tr key={`${i.rc}-${i.item}`} className="border-t align-top">
                 <td className="py-1 font-mono">{i.item ?? "-"}</td>
                 <td>{i.descricao}</td>
-                <td className="text-right tabular-nums">{i.valorUsd !== undefined ? formatValor(i.valorUsd, "USD") : "-"}</td>
-                <td className="text-right tabular-nums">{formatBRL(i.valor)}</td>
+                <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd {...parDaRc(i, snaps.sap?.cambio?.usdBrl)} usdBrl={snaps.sap?.cambio?.usdBrl} /></td>
                 <td>
                   {i.liberadas?.map(e => <span key={e} className="mr-1 rounded bg-[var(--green-100)] px-1 font-bold text-[var(--green-900)]">{e}</span>)}
                   {i.pendentes?.map(e => <span key={e} className="mr-1 rounded bg-[var(--selo-aviso-fundo)] px-1 font-bold text-[var(--selo-aviso-texto)]">{e}</span>)}
@@ -72,7 +72,7 @@ export function PainelRc({ rc, onFechar }: { rc: SapRc & { projeto?: string }; o
           <ul className="space-y-1">
             {pedidos.map(p => (
               <li key={p.pedido}>
-                <LinkPedido pedido={p.pedido} className="font-mono font-semibold" />{p.fornecedor && ` · ${p.fornecedor}`}{(p.compromissoUsd || p.realUsd) ? ` · ${formatValor((p.compromissoUsd ?? 0) + (p.realUsd ?? 0), "USD")}` : ""}
+                <LinkPedido pedido={p.pedido} className="font-mono font-semibold" />{p.fornecedor && ` · ${p.fornecedor}`}{(p.compromissoUsd || p.realUsd) ? <> · <ValorUsd valor={(p.compromissoUsd ?? 0) + (p.realUsd ?? 0)} moeda="USD" usdBrl={snaps.sap?.cambio?.usdBrl} /></> : ""}
                 <span className="ml-1"><SituacaoPedido pedido={p.pedido} status={snaps.sap?.statusPedidos?.[p.pedido]} /></span>
               </li>
             ))}

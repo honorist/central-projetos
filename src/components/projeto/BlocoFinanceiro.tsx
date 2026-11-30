@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import * as api from "@/lib/api"
-import { data, formatValor } from "@/lib/format"
+import { data, dinheiroNaMoeda, formatBRL, formatUSD, textoUsd } from "@/lib/format"
 import { useLembrado } from "@/lib/lembrar"
 import { alternar, ordenarPor, type Ordem } from "@/lib/ordenar"
-import { curvaDoProjeto, previsaoEstouro } from "@/lib/sap-serie"
+import { curvaDoProjeto, curvaEmUsd, previsaoEstouro } from "@/lib/sap-serie"
 import type { Projeto, SapPedido, SapRc } from "@/lib/tipos"
 import { useSerieSap } from "@/lib/useSerieSap"
 import { cn } from "@/lib/utils"
@@ -12,7 +12,7 @@ import { financeiroDoProjeto, valorUsdDaRc, type Financeiro } from "@/lib/vincul
 import { useCentral } from "@/store/useCentral"
 import { ArquivosPedido } from "../ArquivosPedido"
 import { BotaoAtualizar } from "../Atualizar"
-import { Barra, Kpi, Secao, ThOrdenavel, Vazio } from "../comum"
+import { Barra, KpiUsd, Secao, ThOrdenavel, ValorUsd, Vazio } from "../comum"
 import { LinkPedido, ListaLinks } from "../Links"
 import { SeloColeta } from "../SeloColeta"
 import { LiberacaoDoPedido, SituacaoPedido, VerificarTodosPedidos } from "../SituacaoPedido"
@@ -53,7 +53,10 @@ export function BlocoFinanceiro({ p, fin: finProp }: { p: Projeto; fin?: Finance
   if (!p.pep) return <Vazio acao={{ rotulo: "Preencher o PEP", onClick: () => irParaCampo("PEP") }}>Cadastre o PEP do projeto para ver budget, real, compromisso e RCs.</Vazio>
   if (!snaps.sap) return <Vazio acao={<BotaoAtualizar tarefa="sap" rotulo="Coletar o SAP agora" compacto />}>Ainda não há coleta do SAP.</Vazio>
   const emReal = fin.moeda === "BRL"
-  const fmt = emReal ? "brl" : "usd"
+  // tudo em US$ com o R$ no mouse (30/11/2026): carteira em R$ converte pela PTAX do dia
+  const moeda = fin.moeda ?? "USD"
+  const txt = (n: number) => textoUsd(dinheiroNaMoeda(n, moeda, cambio))
+  const curva = curvaEmUsd(serie, moeda, cambio)
   const moedaTxt = fin.moeda && fin.moeda !== "BRL" ? fin.moeda : "moeda não confirmada no SAP"
   const eliminadas = fin.rcs.filter(r => r.eliminada)
   const aguardando = fin.rcs.filter(r => !r.eliminada && !r.pedido)
@@ -65,20 +68,20 @@ export function BlocoFinanceiro({ p, fin: finProp }: { p: Projeto; fin?: Finance
         </p>
       )}
       <div className="cp-cascata grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi rotulo="Orçamento" valor={fin.budget} formato={fmt} detalhe={p.budget !== undefined ? "cadastrado na Central" : "do PEP no SAP"} />
-        <Kpi rotulo="Realizado" valor={fin.real} formato={fmt} />
-        <Kpi rotulo="Compromisso" valor={fin.compromisso} formato={fmt}
-          detalhe={fin.foraDoSap.length ? `inclui ${formatValor(fin.compromisso - fin.compromissoSap, fin.moeda ?? "USD")} do pedido ${fin.foraDoSap.map(x => x.pedido).join(", ")} · memorizado, ainda fora do SAP` : undefined} />
-        <Kpi rotulo="Saldo" valor={fin.saldo} formato={fmt} tom={fin.saldo < 0 ? "perigo" : "ok"} detalhe={`SAP de ${data(snaps.sap.data)}`} />
+        <KpiUsd rotulo="Orçamento" valor={fin.budget} moeda={moeda} usdBrl={cambio} detalhe={p.budget !== undefined ? "cadastrado na Central" : "do PEP no SAP"} />
+        <KpiUsd rotulo="Realizado" valor={fin.real} moeda={moeda} usdBrl={cambio} />
+        <KpiUsd rotulo="Compromissado" valor={fin.compromisso} moeda={moeda} usdBrl={cambio}
+          detalhe={fin.foraDoSap.length ? `inclui ${txt(fin.compromisso - fin.compromissoSap)} do pedido ${fin.foraDoSap.map(x => x.pedido).join(", ")} · memorizado, ainda fora do SAP` : undefined} />
+        <KpiUsd rotulo="Saldo" valor={fin.saldo} moeda={moeda} usdBrl={cambio} tom={fin.saldo < 0 ? "perigo" : "ok"} detalhe={`SAP de ${data(snaps.sap.data)}`} />
       </div>
       <Secao titulo="Consumo do orçamento" acao={<span className="flex items-center gap-2 text-xs text-muted-foreground">{Math.round(fin.consumoPct * 100)}% do orçamento <SeloColeta fonte="sap" /></span>}>
         <Barra altura="h-4" total={Math.max(fin.budget, fin.real + fin.compromisso)} fatias={[
-          { valor: fin.real, cor: "var(--marca-verde-escuro)", rotulo: `Realizado ${formatValor(fin.real, fin.moeda)}` },
-          { valor: fin.compromisso, cor: "var(--marca-lima)", rotulo: `Compromisso ${formatValor(fin.compromisso, fin.moeda)}` },
+          { valor: fin.real, cor: "var(--marca-verde-escuro)", rotulo: `Realizado ${txt(fin.real)}` },
+          { valor: fin.compromisso, cor: "var(--marca-lima)", rotulo: `Compromissado ${txt(fin.compromisso)}` },
         ]} />
         <div className="mt-2 flex gap-4 text-xs text-muted-foreground">
           <span><i className="mr-1 inline-block size-2.5 rounded-full bg-[var(--marca-verde-escuro)]" />Realizado</span>
-          <span><i className="mr-1 inline-block size-2.5 rounded-full bg-[var(--marca-lima)]" />Compromisso</span>
+          <span><i className="mr-1 inline-block size-2.5 rounded-full bg-[var(--marca-lima)]" />Compromissado</span>
           <span><i className="mr-1 inline-block size-2.5 rounded-full bg-[var(--neutral-200)]" />Saldo</span>
         </div>
       </Secao>
@@ -88,19 +91,19 @@ export function BlocoFinanceiro({ p, fin: finProp }: { p: Projeto; fin?: Finance
           {previsao && (
             <p className={cn("mb-3 rounded-lg px-3 py-2 text-sm", previsao.jaEstourou ? "bg-[var(--selo-perigo-fundo)] text-[var(--selo-perigo-texto)]" : previsao.data ? "bg-[var(--selo-aviso-fundo)] text-[var(--selo-aviso-texto-forte)]" : "bg-muted text-muted-foreground")}>
               {previsao.jaEstourou ? <><b>O saldo já está negativo.</b> </>
-                : previsao.data ? <>No ritmo dos últimos 60 dias ({formatValor(previsao.porDia * 30, fin.moeda)} por mês), <b>o saldo zera por volta de {data(previsao.data)}</b>{previsao.emDias !== undefined && ` (em ${previsao.emDias} dias)`}.</>
+                : previsao.data ? <>No ritmo dos últimos 60 dias (<ValorUsd valor={previsao.porDia * 30} moeda={moeda} usdBrl={cambio} /> por mês), <b>o saldo zera por volta de {data(previsao.data)}</b>{previsao.emDias !== undefined && ` (em ${previsao.emDias} dias)`}.</>
                   : <>Sem consumo novo nos últimos 60 dias: sem previsão de estouro.</>}
             </p>
           )}
           <div className="h-60">
             <ResponsiveContainer>
-              <ComposedChart data={serie} margin={{ left: 10, right: 10 }}>
+              <ComposedChart data={curva.pontos} margin={{ left: 10, right: 10 }}>
                 <CartesianGrid stroke="var(--neutral-200)" vertical={false} />
                 <XAxis dataKey="data" tickFormatter={d => data(d).slice(0, 5)} stroke="var(--neutral-500)" fontSize={11} />
-                <YAxis tickFormatter={v => `${(v / 1000).toLocaleString("pt-BR")} mil`} stroke="var(--neutral-500)" fontSize={11} width={70} />
-                <Tooltip formatter={v => formatValor(Number(v), fin.moeda)} labelFormatter={d => data(String(d))} />
+                <YAxis tickFormatter={v => `${curva.emUsd ? "US$" : "R$"} ${(v / 1000).toLocaleString("pt-BR")} mil`} stroke="var(--neutral-500)" fontSize={11} width={84} />
+                <Tooltip formatter={(v, _n, item) => rotuloCurva(Number(v), curva.emUsd, (item.payload as { cambio?: number } | undefined)?.cambio ?? cambio)} labelFormatter={d => data(String(d))} />
                 <Area type="monotone" dataKey="real" name="Realizado" stackId="1" stroke="var(--chart-3)" fill="var(--chart-3)" fillOpacity={0.5} animationDuration={900} />
-                <Area type="monotone" dataKey="compromisso" name="Compromisso" stackId="1" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.5} animationDuration={900} />
+                <Area type="monotone" dataKey="compromisso" name="Compromissado" stackId="1" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.5} animationDuration={900} />
                 <Line type="stepAfter" dataKey="budget" name="Orçamento" stroke="var(--selo-perigo-texto)" strokeDasharray="6 4" dot={false} />
               </ComposedChart>
             </ResponsiveContainer>
@@ -109,7 +112,7 @@ export function BlocoFinanceiro({ p, fin: finProp }: { p: Projeto; fin?: Finance
         </Secao>
       )}
       <Secao titulo={`Compras do projeto (${compras.length} pedidos)`} acao={<span className="text-xs text-muted-foreground">cada RC aprovada vira pedido; aqui aparece uma vez só</span>}>
-        <TabelaCompras compras={compras} moeda={fin.moeda ?? "USD"} cambio={cambio} p={p} arquivos={arquivos} />
+        <TabelaCompras compras={compras} cambio={cambio} p={p} arquivos={arquivos} />
       </Secao>
       <Secao titulo={`RCs aguardando pedido (${aguardando.length})`} acao={
         <span className="text-xs text-muted-foreground" title="RCs não eliminadas: quantas faltam em cada etapa de liberação, em cotação e já com pedido">
@@ -130,9 +133,9 @@ export function BlocoFinanceiro({ p, fin: finProp }: { p: Projeto; fin?: Finance
           <summary className="titulo-secao cursor-pointer text-xs">Por elemento PEP ({fin.peps.length})</summary>
           <div className="overflow-x-auto">
             <table className="mt-3 w-full text-sm">
-              <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="py-1">PEP</th><th>Descrição</th><th className="text-right">Orçamento</th><th className="text-right">Realizado</th><th className="text-right">Compromisso</th><th className="text-right" title="Coluna Disponível da S_ALR (orçamento menos disposto) de cada elemento">Disponível</th></tr></thead>
+              <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="py-1">PEP</th><th>Descrição</th><th className="text-right">Orçamento</th><th className="text-right">Realizado</th><th className="text-right">Compromissado</th><th className="text-right" title="Coluna Disponível da S_ALR (orçamento menos disposto) de cada elemento">Disponível</th></tr></thead>
               <tbody>{fin.peps.map(x => {
-                const v = (n?: number) => (n === undefined ? "-" : formatValor(n, fin.moeda ?? "USD"))
+                const v = (n?: number) => (n === undefined ? "-" : <ValorUsd valor={n} moeda={moeda} usdBrl={cambio} />)
                 const disponivel = x.disponivel ?? x.saldo
                 return (
                   <tr key={x.pep} className="border-t"><td className="py-1 font-mono text-xs">{x.pep}</td><td>{x.descricao}</td><td className="text-right tabular-nums">{v(x.budget)}</td><td className="text-right tabular-nums">{v(x.real)}</td><td className="text-right tabular-nums">{v(x.compromisso)}</td><td className={cn("text-right tabular-nums", disponivel !== undefined && disponivel < 0 && "font-semibold text-destructive")}>{v(disponivel)}</td></tr>
@@ -157,13 +160,15 @@ interface Compra {
   valorRcBrl?: number
   realUsd?: number
   compromissoUsd?: number
+  realBrl?: number
+  compromissoBrl?: number
 }
 
 /** Junta pedidos (partidas da S_ALR) e as RCs que viraram pedido: uma linha por pedido. */
 function montarCompras(pedidos: SapPedido[], rcs: SapRc[], cambio?: number): Compra[] {
   const m = new Map<string, Compra>()
   for (const pd of pedidos) {
-    m.set(pd.pedido, { pedido: pd.pedido, descricao: pd.descricao, fornecedor: pd.fornecedor, fornecedorCodigo: pd.fornecedorCodigo, rcs: [...(pd.rcs ?? [])], realUsd: pd.realUsd, compromissoUsd: pd.compromissoUsd })
+    m.set(pd.pedido, { pedido: pd.pedido, descricao: pd.descricao, fornecedor: pd.fornecedor, fornecedorCodigo: pd.fornecedorCodigo, rcs: [...(pd.rcs ?? [])], realUsd: pd.realUsd, compromissoUsd: pd.compromissoUsd, realBrl: pd.realBrl, compromissoBrl: pd.compromissoBrl })
   }
   for (const rc of rcs) {
     if (rc.eliminada || !rc.pedido) continue
@@ -174,7 +179,7 @@ function montarCompras(pedidos: SapPedido[], rcs: SapRc[], cambio?: number): Com
     // US$ do SAP só se bater com o R$; senão o R$ pela PTAX
     const usd = valorUsdDaRc(rc, cambio)
     if (usd !== undefined) c.valorRcUsd = (c.valorRcUsd ?? 0) + usd
-    if (rc.moeda === "BRL") c.valorRcBrl = (c.valorRcBrl ?? 0) + rc.valor
+    if (rc.moeda !== "USD") c.valorRcBrl = (c.valorRcBrl ?? 0) + rc.valor
     m.set(rc.pedido, c)
   }
   return [...m.values()].sort((a, b) => ((b.realUsd ?? 0) + (b.compromissoUsd ?? 0)) - ((a.realUsd ?? 0) + (a.compromissoUsd ?? 0)))
@@ -182,9 +187,8 @@ function montarCompras(pedidos: SapPedido[], rcs: SapRc[], cambio?: number): Com
 
 type ColunaCompra = "pedido" | "descricao" | "fornecedor" | "valorRcUsd" | "realUsd" | "compromissoUsd"
 
-/** Compras do projeto na moeda da carteira (os valores das partidas vêm em US$; a S_ALR dos PEPs é em USD), com ordenação por coluna. */
-function TabelaCompras({ compras, moeda, cambio, p, arquivos }: { compras: Compra[]; moeda: string; cambio?: number; p: Projeto; arquivos: api.ArquivoProjeto[] | null }) {
-  const simbolo = moeda === "BRL" ? "R$" : "US$"
+/** Compras do projeto em US$ com o R$ no mouse (as partidas da S_ALR vêm em US$; RC só em R$ vai pela PTAX), com ordenação por coluna. */
+function TabelaCompras({ compras, cambio, p, arquivos }: { compras: Compra[]; cambio?: number; p: Projeto; arquivos: api.ArquivoProjeto[] | null }) {
   const [ordem, setOrdem] = useLembrado<Ordem<ColunaCompra>>("compras-ordem", { col: "compromissoUsd", desc: true })
   const ordenadas = useMemo(() => ordenarPor(compras, ordem, (c, col) => (col === "pedido" ? c.pedido : col === "descricao" ? c.descricao : col === "fornecedor" ? c.fornecedor : c[col] ?? null)), [compras, ordem])
   // situação na ME23N: o SAP já tira do compromisso o não entregue do pedido encerrado com saldo
@@ -192,14 +196,14 @@ function TabelaCompras({ compras, moeda, cambio, p, arquivos }: { compras: Compr
   const liberacao = useCentral(s => s.snaps.sap?.liberacaoPedidos)
   if (!compras.length) return <Vazio>Nenhum pedido neste PEP ainda.</Vazio>
   // zero é zero (não "-"): "-" fica só para o que o SAP não informou
-  const v = (n?: number) => (n === undefined ? "-" : formatValor(n, moeda))
+  const v = (usd?: number, brl?: number) => (usd === undefined && brl === undefined ? "-" : <ValorUsd usd={usd} brl={brl} usdBrl={cambio} />)
   const soma = (k: "valorRcUsd" | "realUsd" | "compromissoUsd") => compras.reduce((s, c) => s + (c[k] ?? 0), 0)
   const th = (col: ColunaCompra, rotulo: string, classe = "", desc = false) => <ThOrdenavel className={classe} ativo={ordem.col === col} desc={ordem.desc} onClick={() => setOrdem(alternar(ordem, col, desc))}>{rotulo}</ThOrdenavel>
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-left text-xs uppercase text-muted-foreground">
-          <tr>{th("pedido", "Pedido", "py-1")}<th><span className="inline-flex items-center gap-1">Situação <VerificarTodosPedidos /></span></th>{th("descricao", "Descrição")}{th("fornecedor", "Fornecedor")}<th>RC</th>{p.pasta && <th title="Arquivos da pasta ligados ao pedido">Arquivos</th>}{th("valorRcUsd", `Valor da RC (${simbolo})`, "text-right", true)}{th("realUsd", `Realizado (${simbolo})`, "text-right", true)}{th("compromissoUsd", `Compromisso (${simbolo})`, "text-right", true)}</tr>
+          <tr>{th("pedido", "Pedido", "py-1")}<th><span className="inline-flex items-center gap-1">Situação <VerificarTodosPedidos /></span></th>{th("descricao", "Descrição")}{th("fornecedor", "Fornecedor")}<th>RC</th>{p.pasta && <th title="Arquivos da pasta ligados ao pedido">Arquivos</th>}{th("valorRcUsd", "Valor da RC (US$)", "text-right", true)}{th("realUsd", "Realizado (US$)", "text-right", true)}{th("compromissoUsd", "Compromissado (US$)", "text-right", true)}</tr>
         </thead>
         <tbody className="cp-cascata">
           {ordenadas.map(c => (
@@ -212,11 +216,9 @@ function TabelaCompras({ compras, moeda, cambio, p, arquivos }: { compras: Compr
               </td>
               <td className="font-mono text-xs">{c.rcs.length ? <ListaLinks tipo="rc" numeros={c.rcs} /> : <span className="text-muted-foreground" title="Pedido sem RC (compra direta)">sem RC</span>}</td>
               {p.pasta && <td>{arquivos ? <ArquivosPedido p={p} pedido={c.pedido} fornecedor={c.fornecedor} arquivos={arquivos} /> : <span className="text-xs text-muted-foreground">...</span>}</td>}
-              <td className="text-right tabular-nums text-xs text-muted-foreground" title={c.valorRcBrl !== undefined && moeda !== "BRL" ? `RC de ${formatValor(c.valorRcBrl, "BRL")}${cambio ? ` (PTAX R$ ${cambio.toLocaleString("pt-BR", { minimumFractionDigits: 4 })})` : ""}` : undefined}>
-                {v(c.valorRcUsd)}{c.valorRcBrl !== undefined && moeda !== "BRL" && <span className="block text-3xs">{formatValor(c.valorRcBrl, "BRL")}</span>}
-              </td>
-              <td className="text-right tabular-nums">{v(c.realUsd)}</td>
-              <td className="text-right tabular-nums font-semibold">{v(c.compromissoUsd)}</td>
+              <td className="text-right tabular-nums text-xs text-muted-foreground whitespace-nowrap">{v(c.valorRcUsd, c.valorRcBrl)}</td>
+              <td className="text-right tabular-nums whitespace-nowrap">{v(c.realUsd, c.realBrl)}</td>
+              <td className="text-right tabular-nums font-semibold whitespace-nowrap">{v(c.compromissoUsd, c.compromissoBrl)}</td>
             </tr>
           ))}
         </tbody>
@@ -231,4 +233,10 @@ function TabelaCompras({ compras, moeda, cambio, p, arquivos }: { compras: Compr
       </table>
     </div>
   )
+}
+
+/** Texto do mouse na curva: US$ com o R$ da PTAX do ponto; curva em R$ (sem câmbio) avisa. */
+function rotuloCurva(v: number, emUsd: boolean, taxa?: number) {
+  if (!emUsd) return `${formatBRL(v)} (sem câmbio)`
+  return taxa ? `${formatUSD(v)} (${formatBRL(v * taxa)})` : formatUSD(v)
 }

@@ -21,6 +21,24 @@ export function curvaDoProjeto(serie: DiaSap[], p: Projeto): PontoCurva[] {
 }
 
 /**
+ * A curva para o gráfico em US$ (30/11/2026): carteira ou contrato em R$ converte cada ponto pela PTAX
+ * daquela coleta (sem ela, a do dia). Se faltar câmbio em algum ponto, a curva fica em R$ (emUsd false),
+ * sem inventar taxa. Em US$ (ou sem moeda, a carteira do SAP) fica como está.
+ */
+export function curvaEmUsd(curva: PontoCurva[], moeda: string | undefined, cambioAtual?: number): { pontos: PontoCurva[]; emUsd: boolean } {
+  if (moeda !== "BRL") return { pontos: curva, emUsd: true }
+  const taxa = (c: PontoCurva) => (c.cambio && c.cambio > 0 ? c.cambio : cambioAtual && cambioAtual > 0 ? cambioAtual : undefined)
+  if (!curva.every(c => taxa(c))) return { pontos: curva, emUsd: false }
+  return {
+    pontos: curva.map(c => {
+      const t = taxa(c)!
+      return { ...c, budget: c.budget / t, real: c.real / t, compromisso: c.compromisso / t, saldo: c.saldo / t, cambio: t }
+    }),
+    emUsd: true,
+  }
+}
+
+/**
  * A curva de medição do contrato, um ponto por coleta, no mesmo formato da curva do projeto (então o
  * previsaoEstouro serve igual): budget = valor do contrato, real = medido, compromisso = falta medir.
  * Dias sem valor do contrato usam o valor mais recente conhecido (o Val.fixado só passou a vir em 28/10/2026).
@@ -31,7 +49,7 @@ export function curvaDoContrato(serie: DiaSap[], contrato: string, valorAtual?: 
     if (!c || !(c.totalPedidos > 0 || c.aFornecer > 0)) return []
     const budget = valorAtual ?? c.valor ?? 0
     const real = Math.round((c.totalPedidos - c.aFornecer) * 100) / 100
-    return [{ data: d.data, budget, real, compromisso: c.aFornecer, saldo: budget - c.totalPedidos }]
+    return [{ data: d.data, budget, real, compromisso: c.aFornecer, saldo: budget - c.totalPedidos, cambio: d.cambio?.usdBrl }]
   })
 }
 

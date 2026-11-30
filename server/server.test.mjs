@@ -400,10 +400,13 @@ describe("ponte com o PC (nuvem: CENTRAL_PONTE_NUVEM=1)", () => {
     const antes = fs.readdirSync(integracoes).sort()
     expect((await comChave("POST", "/api/ponte/snapshot/greendocs", { snapshot: snapshotSap })).status).toBe(404)
     expect((await comChave("POST", "/api/ponte/snapshot/..%2Fsap", { snapshot: snapshotSap })).status).toBe(404)
-    expect((await comChave("POST", "/api/ponte/snapshot/zeev", "{isso não é json")).status).toBe(400)
-    expect((await comChave("POST", "/api/ponte/snapshot/zeev", { snapshot: { ...snapshotSap, data: "ontem" } })).status).toBe(400)
-    expect((await comChave("POST", "/api/ponte/snapshot/zeev", { snapshot: { ...snapshotSap, data: "2099-12-31" } })).status).toBe(400)
-    const enorme = await comChave("POST", "/api/ponte/snapshot/zeev", JSON.stringify({ snapshot: { ...snapshotSap, lixo: "x".repeat(26 * 1024 * 1024) } }))
+    // Zeev e Rainbow rodam direto na nuvem: snapshot deles pela ponte também é recusado
+    expect((await comChave("POST", "/api/ponte/snapshot/zeev", { snapshot: snapshotSap })).status).toBe(404)
+    expect((await comChave("POST", "/api/ponte/snapshot/rainbow", { snapshot: snapshotSap })).status).toBe(404)
+    expect((await comChave("POST", "/api/ponte/snapshot/demandas", "{isso não é json")).status).toBe(400)
+    expect((await comChave("POST", "/api/ponte/snapshot/demandas", { snapshot: { ...snapshotSap, data: "ontem" } })).status).toBe(400)
+    expect((await comChave("POST", "/api/ponte/snapshot/demandas", { snapshot: { ...snapshotSap, data: "2099-12-31" } })).status).toBe(400)
+    const enorme = await comChave("POST", "/api/ponte/snapshot/demandas", JSON.stringify({ snapshot: { ...snapshotSap, lixo: "x".repeat(26 * 1024 * 1024) } }))
     expect(enorme.status).toBe(413)
     expect(fs.readdirSync(integracoes).sort()).toEqual(antes)
     expect((await pedir("GET", "/api/versoes")).status).toBe(200) // segue no ar
@@ -411,20 +414,20 @@ describe("ponte com o PC (nuvem: CENTRAL_PONTE_NUVEM=1)", () => {
 
   it("o laço do PC (fetch de verdade) atende o pedido de ponta a ponta", async () => {
     const { criarPontePc } = await import("./ponte-pc.mjs")
-    const snapRainbow = { data: hoje, coletadoEm: new Date().toISOString(), ok: true, erro: null, dias: 30, contratos: [] }
+    const snapDemandas = { data: hoje, coletadoEm: new Date().toISOString(), ok: true, erro: null, demandas: [], tipos: [], projetos: [], consultores: [] }
     const pc = criarPontePc({
       credenciais: async () => ({ CENTRAL_PONTE_URL: `http://127.0.0.1:${porta}`, CENTRAL_PONTE_CHAVE: chave, CENTRAL_PONTE_TOPICO: topico }),
       // a coleta "roda" e termina bem
       iniciar: tarefa => { setTimeout(() => pc.aoTerminar(tarefa, { estado: "ok", alertas: [] }), 10) },
-      lerSnapshot: async () => snapRainbow, alertasDe: () => ["Rainbow: 1 documento vencido"], logar: () => {}, agendar: () => ({ cancelar: () => {} }),
+      lerSnapshot: async () => snapDemandas, alertasDe: () => ["Demandas: 1 bloqueada"], logar: () => {}, agendar: () => ({ cancelar: () => {} }),
     })
-    expect((await comCookie(cookieMaster, "POST", "/api/atualizar/rainbow")).status).toBe(202)
+    expect((await comCookie(cookieMaster, "POST", "/api/atualizar/demandas")).status).toBe(202)
     await pc.consultar()
-    expect(await esperarAte(async () => (await (await comCookie(cookieMaster, "GET", "/api/atualizar")).json()).rainbow?.estado === "ok")).toBe(true)
-    expect(await (await comCookie(cookieMaster, "GET", "/api/integracoes/rainbow")).json()).toMatchObject({ dias: 30, contratos: [] })
+    expect(await esperarAte(async () => (await (await comCookie(cookieMaster, "GET", "/api/atualizar")).json()).demandas?.estado === "ok")).toBe(true)
+    expect(await (await comCookie(cookieMaster, "GET", "/api/integracoes/demandas")).json()).toMatchObject({ demandas: [], tipos: [] })
     const rotina = JSON.parse(fs.readFileSync(path.join(integracoes, "rotina.json"), "utf8"))
-    expect(rotina.porFonte.rainbow).toEqual(["Rainbow: 1 documento vencido"])
-    expect(pc.estado()).toMatchObject({ situacao: "conectada", ultimoEnvio: { fonte: "rainbow", ok: true } })
+    expect(rotina.porFonte.demandas).toEqual(["Demandas: 1 bloqueada"])
+    expect(pc.estado()).toMatchObject({ situacao: "conectada", ultimoEnvio: { fonte: "demandas", ok: true } })
   })
 
   it("fila da ponte com 30 pedidos vivos: o próximo clique dá 429 'Muitos pedidos na fila'", async () => {

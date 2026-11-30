@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ComSiglas } from "./Sigla"
-import { formatBRL, formatUSD } from "@/lib/format"
+import { dinheiroNaMoeda, dinheiroUsd, formatBRL, formatUSD, numeroDeReais, type DinheiroTela } from "@/lib/format"
 import { lerNumero, mostrarNumero } from "@/lib/numero"
 
 export function Secao({ titulo, acao, children, className }: {
@@ -53,12 +53,14 @@ export function Contador({ valor, formato = "numero", duracao = 900 }: {
   return <>{Math.round(atual).toLocaleString("pt-BR")}</>
 }
 
-export function Kpi({ rotulo, valor, formato, detalhe, tom = "padrao" }: {
+export function Kpi({ rotulo, valor, formato, detalhe, tom = "padrao", titulo }: {
   rotulo: string
   valor: number
   formato?: "numero" | "brl" | "usd" | "pct"
   detalhe?: ReactNode
   tom?: "padrao" | "alerta" | "perigo" | "ok"
+  /** texto do mouse sobre o número (ex.: o R$ de um valor em US$) */
+  titulo?: string
 }) {
   const cor = {
     padrao: "text-foreground",
@@ -69,7 +71,7 @@ export function Kpi({ rotulo, valor, formato, detalhe, tom = "padrao" }: {
   return (
     <div className="rounded-xl border bg-card p-4">
       <p className="sobretitulo">{rotulo}</p>
-      <p className={cn("mt-1 font-[var(--font-brand)] text-2xl font-extrabold tabular-nums", cor)}>
+      <p className={cn("mt-1 font-[var(--font-brand)] text-2xl font-extrabold tabular-nums", cor)} title={titulo}>
         <Contador valor={valor} formato={formato} />
       </p>
       {detalhe && <p className="mt-1 text-xs text-muted-foreground">{detalhe}</p>}
@@ -322,4 +324,55 @@ export function CampoLista({ valor, aoSalvar, placeholder, className }: {
       aoSalvar={t => aoSalvar(t.split(",").map(x => x.trim()).filter(Boolean))}
     />
   )
+}
+
+/**
+ * Dinheiro na tela (30/11/2026): sempre em US$, com o R$ só no mouse (title). Recebe o valor e a
+ * moeda (valor + moeda) ou o par já conhecido (usd/brl, ex.: RC com US$ do SAP e R$ da ME5A).
+ * Sem câmbio do dia, mostra o R$ com o aviso "sem câmbio" (nunca inventa taxa). Conta em lib/format.
+ */
+export function ValorUsd({ valor, moeda, usd, brl, usdBrl, formatoUsd, fonteTaxa, className }: {
+  valor?: number
+  moeda?: string
+  usd?: number
+  brl?: number
+  usdBrl?: number
+  formatoUsd?: (n: number) => string
+  /** nome do câmbio no title (padrão "PTAX do dia") */
+  fonteTaxa?: string
+  className?: string
+}) {
+  const d: DinheiroTela = valor !== undefined
+    ? dinheiroNaMoeda(valor, moeda, usdBrl, formatoUsd, fonteTaxa)
+    : dinheiroUsd({ usd, brl }, usdBrl, formatoUsd, fonteTaxa)
+  return (
+    <span className={className} title={d.titulo}>
+      {d.texto}
+      {d.semCambio && <span className="ml-1 rounded bg-[var(--selo-aviso-fundo)] px-1 text-3xs font-semibold whitespace-nowrap text-[var(--selo-aviso-texto-forte)]">sem câmbio</span>}
+    </span>
+  )
+}
+
+/** Kpi de dinheiro em US$ com o R$ no mouse; sem câmbio do dia, o R$ com o aviso "sem câmbio" (30/11/2026). */
+export function KpiUsd({ rotulo, valor, moeda, usdBrl, detalhe, tom }: {
+  rotulo: string
+  valor: number
+  moeda?: string
+  usdBrl?: number
+  detalhe?: ReactNode
+  tom?: "padrao" | "alerta" | "perigo" | "ok"
+}) {
+  const d = dinheiroNaMoeda(valor, moeda, usdBrl)
+  const aviso = d.semCambio ? <span className="font-semibold text-[var(--selo-aviso-texto-forte)]">sem câmbio do dia: valor em {moeda === "BRL" ? "R$" : moeda}</span> : null
+  return (
+    <Kpi rotulo={rotulo} valor={d.usd ?? valor} formato={d.usd !== null ? "usd" : moeda === "BRL" ? "brl" : "numero"} tom={tom} titulo={d.titulo}
+      detalhe={aviso || detalhe ? <>{aviso}{aviso && detalhe ? " · " : null}{detalhe}</> : undefined} />
+  )
+}
+
+/** Valor em R$ que veio como texto (formulário do Zeev) em US$ com o R$ no mouse; texto livre fica como veio. */
+export function ValorReaisTexto({ texto, usdBrl, className }: { texto?: string; usdBrl?: number; className?: string }) {
+  const n = numeroDeReais(texto)
+  if (n === undefined) return <span className={className}>{texto || "-"}</span>
+  return <ValorUsd className={className} valor={n} moeda="BRL" usdBrl={usdBrl} />
 }

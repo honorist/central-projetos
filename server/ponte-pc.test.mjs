@@ -111,7 +111,8 @@ describe("consulta e atendimento", () => {
   })
 
   it("pedido de tarefa fora da ponte ou de rodada: não roda nada e conclui com 'tarefa fora da ponte'", async () => {
-    for (const tarefa of ["tudo", "rapido", "web", "sap-rodada", "greendocs", "status", "qualquer"]) {
+    // Zeev e Rainbow rodam direto na nuvem: um pedido deles também é recusado no PC
+    for (const tarefa of ["tudo", "rapido", "web", "sap-rodada", "greendocs", "status", "zeev", "rainbow", "qualquer"]) {
       const rede = redeFalsa({ pedidos: [{ id: "px", tarefa }] })
       const { pc, iniciadas } = montar({ rede })
       await pc.consultar()
@@ -121,10 +122,10 @@ describe("consulta e atendimento", () => {
   })
 
   it("coleta que falha ou é pulada: não manda snapshot e conclui com a mensagem", async () => {
-    const rede = redeFalsa({ pedidos: [{ id: "p3", tarefa: "zeev" }, { id: "p4", tarefa: "sap" }] })
+    const rede = redeFalsa({ pedidos: [{ id: "p3", tarefa: "demandas" }, { id: "p4", tarefa: "sap" }] })
     const { pc } = montar({ rede })
     await pc.consultar()
-    await pc.aoTerminar("zeev", { estado: "erro", alertas: ["sessão vencida", "sem login"] })
+    await pc.aoTerminar("demandas", { estado: "erro", alertas: ["sessão vencida", "sem login"] })
     expect(rede.chamadas.map(c => c.url)).toEqual([`${URL_NUVEM}/api/ponte/pedido?rodando=`, `${URL_NUVEM}/api/ponte/pedido/p3`])
     expect(rede.chamadas[1].corpo).toEqual({ ok: false, erro: "sem login" })
     await pc.consultar()
@@ -143,6 +144,9 @@ describe("consulta e atendimento", () => {
     const { pc, rede, agendados } = montar()
     await pc.aoTerminar("outlook", { estado: "ok", alertas: [] })
     await pc.aoTerminar("greendocs", { estado: "ok", alertas: [] })
+    // Zeev e Rainbow a nuvem coleta sozinha: o PC não manda os dele
+    await pc.aoTerminar("zeev", { estado: "ok", alertas: [] })
+    await pc.aoTerminar("rainbow", { estado: "ok", alertas: [] })
     expect(rede.chamadas.map(c => c.url)).toEqual([`${URL_NUVEM}/api/ponte/snapshot/outlook`])
     expect(agendados).toEqual([])
   })
@@ -224,11 +228,11 @@ describe("campainha", () => {
   })
 
   it("uma campainha pega todos os pedidos da fila de uma vez (cada um na hora, não um a cada 15 s)", async () => {
-    const rede = redeFalsa({ pedidos: [{ id: "a", tarefa: "sap" }, { id: "b", tarefa: "zeev" }, { id: "c", tarefa: "outlook" }], linhasNtfy: [{ event: "message", message: "pedido" }] })
+    const rede = redeFalsa({ pedidos: [{ id: "a", tarefa: "sap" }, { id: "b", tarefa: "demandas" }, { id: "c", tarefa: "outlook" }], linhasNtfy: [{ event: "message", message: "pedido" }] })
     const { pc, iniciadas } = montar({ rede })
     await pc.ouvirUmaVez()
     await new Promise(r => setTimeout(r, 20))
-    expect(iniciadas).toEqual(["sap", "zeev", "outlook"])
+    expect(iniciadas).toEqual(["sap", "demandas", "outlook"])
   })
 
   it("assinatura que cai: reconecta com espera crescente e uma linha de log por mudança", async () => {

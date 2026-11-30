@@ -4,7 +4,8 @@
 
 import { useCentral } from "@/store/useCentral"
 import { dadosDoPedido } from "@/lib/links"
-import { data, formatValor } from "@/lib/format"
+import { data } from "@/lib/format"
+import { ValorUsd } from "./comum"
 import { PainelLateral, SecaoPainel } from "./PainelLateral"
 import { LiberacaoDoPedido, SituacaoPedido } from "./SituacaoPedido"
 import { LinkProjetoDoPep, LinkRc, LinkZeev } from "./Links"
@@ -14,8 +15,8 @@ export function PainelPedido({ pedido, onFechar }: { pedido: string; onFechar: (
   const zeevSnap = useCentral(s => s.snaps.zeev)
   const d = dadosDoPedido(sap, pedido)
   const zeev = (zeevSnap?.historico ?? zeevSnap?.solicitacoes ?? []).filter(z => z.rc && d.rcs.includes(z.rc))
-  const usd = (n?: number) => (n === undefined ? "-" : formatValor(n, "USD"))
-  const brl = (n?: number) => (n === undefined ? "-" : formatValor(n, "BRL"))
+  // tudo em US$ com o R$ no mouse (30/11/2026); valor só em R$ converte pela PTAX do dia
+  const usdBrl = sap?.cambio?.usdBrl
   const lib = d.liberacao
   return (
     <PainelLateral onFechar={onFechar}
@@ -38,15 +39,15 @@ export function PainelPedido({ pedido, onFechar }: { pedido: string; onFechar: (
         <SecaoPainel titulo="No PEP">
           <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Elemento PEP</th><th>Projeto</th><th>Descrição</th><th className="text-right">Realizado</th><th className="text-right">Compromisso</th></tr></thead>
+            <thead className="text-left text-muted-foreground"><tr><th className="py-1">Elemento PEP</th><th>Projeto</th><th>Descrição</th><th className="text-right">Realizado</th><th className="text-right">Compromissado</th></tr></thead>
             <tbody>
               {d.partidas.map(p => (
                 <tr key={p.pep ?? "-"} className="border-t align-top">
                   <td className="py-1 font-mono">{p.pep ?? "-"}</td>
                   <td className="font-semibold"><LinkProjetoDoPep pep={p.pep} sub="financeiro">{undefined}</LinkProjetoDoPep></td>
                   <td>{p.descricao ?? "-"}</td>
-                  <td className="text-right tabular-nums">{usd(p.realUsd)}<span className="block text-3xs text-muted-foreground">{brl(p.realBrl)}</span></td>
-                  <td className="text-right tabular-nums">{usd(p.compromissoUsd)}<span className="block text-3xs text-muted-foreground">{brl(p.compromissoBrl)}</span></td>
+                  <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd usd={p.realUsd} brl={p.realBrl} usdBrl={usdBrl} /></td>
+                  <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd usd={p.compromissoUsd} brl={p.compromissoBrl} usdBrl={usdBrl} /></td>
                 </tr>
               ))}
             </tbody>
@@ -70,8 +71,8 @@ export function PainelPedido({ pedido, onFechar }: { pedido: string; onFechar: (
               {d.status.itens.map(i => (
                 <tr key={i.item} className="border-t">
                   <td className="py-1 font-mono">{i.item}</td>
-                  <td className="text-right tabular-nums">{formatValor(i.valor, d.status?.moeda ?? "BRL")}</td>
-                  <td className="text-right tabular-nums">{formatValor(i.entregue, d.status?.moeda ?? "BRL")}</td>
+                  <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={i.valor} moeda={d.status?.moeda ?? "BRL"} usdBrl={usdBrl} /></td>
+                  <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={i.entregue} moeda={d.status?.moeda ?? "BRL"} usdBrl={usdBrl} /></td>
                   <td>{[i.eliminado && "eliminado", i.remessaFinal && "remessa final", i.faturaFinal && "fatura final"].filter(Boolean).join(" · ") || "-"}</td>
                 </tr>
               ))}
@@ -91,8 +92,8 @@ export function PainelPedido({ pedido, onFechar }: { pedido: string; onFechar: (
                   <td className="py-1 font-mono">{i.item}</td>
                   <td className="whitespace-nowrap">{i.data}</td>
                   <td>{i.texto}</td>
-                  <td className="text-right tabular-nums">{formatValor(i.valor, i.moeda)}</td>
-                  <td className="text-right tabular-nums">{formatValor(i.aFornecer, i.moeda)}</td>
+                  <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={i.valor} moeda={i.moeda ?? d.contrato?.moeda ?? "BRL"} usdBrl={usdBrl} /></td>
+                  <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={i.aFornecer} moeda={i.moeda ?? d.contrato?.moeda ?? "BRL"} usdBrl={usdBrl} /></td>
                 </tr>
               ))}
             </tbody>

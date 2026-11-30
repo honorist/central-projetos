@@ -1,5 +1,5 @@
 // Ponte PC e nuvem, lado da nuvem (30/11/2026). As fontes que só rodam no PC (SAP GUI, Outlook,
-// e as que dependem da sessão do PC: Zeev, Rainbow, demandas) viram um pedido numa fila em disco;
+// e a de demandas, que depende da sessão do PC) viram um pedido numa fila em disco;
 // a Central do PC, quando ligada, pega o pedido, roda a coleta de sempre e manda o ultimo.json
 // da fonte para cá, que grava pelo mesmo armazém do gravar-snapshot.
 // A chave da ponte é gerada aqui pelo master e mostrada uma vez; no disco fica só o sha256
@@ -14,8 +14,11 @@ import path from "node:path"
 import { FONTES, criarArmazem, gravarAtomico, gravarRotinaPorFonte } from "./armazem.mjs"
 import { logar as logarPadrao } from "./log.mjs"
 
-/** Fontes que vão pela ponte: as que não rodam fora do Windows ou dependem do PC. */
-export const FONTES_PONTE = ["sap", "outlook", "demandas", "zeev", "rainbow"]
+/**
+ * Fontes que vão pela ponte: as que não rodam fora do Windows ou dependem do PC. Zeev e Rainbow rodam direto
+ * na nuvem (decisão do usuário, rodada 4 da ponte), com o Chromium do servidor (CENTRAL_CHROMIUM).
+ */
+export const FONTES_PONTE = ["sap", "outlook", "demandas"]
 export const PRAZO_PEDIDO_MS = 2 * 3600000
 export const PRAZO_PEGAR_MS = 60000
 export const LIMITE_PEDIDOS_VIVOS = 30

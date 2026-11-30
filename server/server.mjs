@@ -431,7 +431,7 @@ servidor.listen(PORTA, HOST, () => {
   // ponte com a nuvem (só no PC): assina a campainha; sem url, chave e tópico no cofre, nada acontece
   pontePc?.ligar().catch(e => logar("aviso", "ponte", `não ligou: ${e.message}`))
   // a conferência de hora em hora da sessão do Zeev acordaria o servidor na nuvem (Railway App Sleeping, decisão do
-  // usuário 30/11/2026: não acordar só para rotina); lá o Zeev vai pela ponte com o PC
+  // usuário 30/11/2026: não acordar só para rotina); lá o Zeev roda direto quando alguém clica ou na agenda
   if (process.platform === "win32") sessoes.vigiar()
   // backup do cofre: confere ao subir e a cada 6 h (só grava se o último tiver mais de 7 dias)
   const backup = () => backupSemanal(cofre).then(arq => arq && auditar("cofre-backup-automatico", { arquivo: path.basename(arq) })).catch(e => logar("aviso", "cofre", `backup automático falhou: ${e.message}`))

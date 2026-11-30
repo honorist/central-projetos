@@ -121,6 +121,12 @@ export const FAIXA_CAMBIO = { min: 3.5, max: 7 }
  * senão o R$ pela PTAX do dia. Uma RC antiga veio com US$ errado (R$ 632 mil "valendo" US$ 521 mil)
  * e fazia as compras passarem do orçamento do projeto. undefined = sem como converter.
  */
+/** A RC para a tela em US$ com R$ no mouse (30/11/2026): US$ (SAP ou PTAX) e o R$ original da ME5A. */
+export function parDaRc(rc: Pick<SapRc, "valor" | "moeda" | "valorUsd">, cambio?: number): { usd?: number; brl?: number } {
+  const usd = valorUsdDaRc(rc, cambio)
+  return { ...(usd !== undefined ? { usd } : {}), ...(rc.moeda !== "USD" ? { brl: rc.valor } : {}) }
+}
+
 export function valorUsdDaRc(rc: Pick<SapRc, "valor" | "moeda" | "valorUsd">, cambio?: number): number | undefined {
   if (rc.moeda === "USD") return rc.valor
   const razao = rc.valorUsd ? rc.valor / rc.valorUsd : NaN

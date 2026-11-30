@@ -10,10 +10,11 @@ import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import type { Projeto, ZeevEtapa, ZeevItem, ZeevTabela } from "@/lib/tipos"
 import { cadeia, etapaAtual, grupoDe, linhasRepetidas, linkZeev, numeroBR, partesEtapa, resumoOs, resumoRc } from "@/lib/zeev"
-import { financeiroDoProjeto, hojeISO, zeevDoProjeto } from "@/lib/vinculos"
+import { financeiroDoProjeto, hojeISO, parDaRc, zeevDoProjeto } from "@/lib/vinculos"
 import { montarCobrancaZeev, type Cobranca } from "@/lib/cobranca"
 import { useHistoricoCobranca } from "@/lib/useHistoricoCobranca"
-import { data, dataHora, formatValor } from "@/lib/format"
+import { data, dataHora, dinheiroUsd, textoUsd } from "@/lib/format"
+import { ValorReaisTexto, ValorUsd } from "../comum"
 import { ir } from "@/lib/rota"
 import { cn } from "@/lib/utils"
 import { BotaoFixar, PainelLateral, SecaoPainel as Secao } from "../PainelLateral"
@@ -102,7 +103,7 @@ export function PainelZeev({ z, onFechar }: { z: ZeevItem; onFechar: () => void 
         <Secao titulo="No SAP">
           <CadeiaRc c={c} />
           {c.itensRc.length > 0 && (
-            <Tabela colunas={["Item", "Descrição", "Valor", "Liberação"]} linhas={c.itensRc.map(i => [i.item ?? "", i.descricao ?? "", i.valorUsd ? formatValor(i.valorUsd, "USD") : formatValor(i.valor, i.moeda), i.eliminada ? "eliminada" : i.pedido ? `pedido ${i.pedido}` : i.aguardando ? `aguardando ${i.aguardando}` : i.pendentes?.length ? `pendente ${i.pendentes.join(", ")}` : "liberada"])} />
+            <Tabela colunas={["Item", "Descrição", "Valor", "Liberação"]} linhas={c.itensRc.map(i => [i.item ?? "", i.descricao ?? "", textoUsd(dinheiroUsd(parDaRc(i, snaps.sap?.cambio?.usdBrl), snaps.sap?.cambio?.usdBrl)), i.eliminada ? "eliminada" : i.pedido ? `pedido ${i.pedido}` : i.aguardando ? `aguardando ${i.aguardando}` : i.pendentes?.length ? `pendente ${i.pendentes.join(", ")}` : "liberada"])} />
           )}
         </Secao>
       )}
@@ -185,13 +186,14 @@ function Campos({ itens }: { itens: [string, ReactNode][] }) {
 
 function ResumoOs({ z }: { z: ZeevItem }) {
   const r = resumoOs(z)
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
   return (
     <Secao titulo="Ordem de serviço">
       <Campos itens={[
         ["Serviço a executar", r.servico], ["Projeto", r.projeto !== r.servico ? r.projeto : ""],
         ["Área de execução", r.area], ["Centro de custo", r.cc], ["PEP", z.pep ?? ""],
         ["Contratada", r.contratada], ["Contrato", r.contrato],
-        ["Estimativa", r.estimativa], ["Valor da proposta", r.proposta],
+        ["Estimativa", r.estimativa && <ValorReaisTexto texto={r.estimativa} usdBrl={usdBrl} />], ["Valor da proposta", r.proposta && <ValorReaisTexto texto={r.proposta} usdBrl={usdBrl} />],
         ["RC gerada", r.rc], ["Pedido", r.pedido],
       ]} />
     </Secao>
@@ -200,11 +202,12 @@ function ResumoOs({ z }: { z: ZeevItem }) {
 
 function ResumoRc({ z }: { z: ZeevItem }) {
   const r = resumoRc(z)
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
   return (
     <Secao titulo="Requisição de compra">
       <Campos itens={[
         ["Do que se trata", z.justificativa || r.oQue], ["Itens", z.tabelas?.length ? "" : z.itens ?? ""],
-        ["Tipo", r.tipo], ["Total", r.total], ["Centro de custo", r.cc], ["PEP", z.pep ?? ""],
+        ["Tipo", r.tipo], ["Total", r.total && <ValorReaisTexto texto={r.total} usdBrl={usdBrl} />], ["Centro de custo", r.cc], ["PEP", z.pep ?? ""],
         ["Comprador", r.comprador], ["Período do serviço", r.periodo], ["RC no SAP", z.rc ?? ""],
       ]} />
     </Secao>
@@ -240,6 +243,7 @@ function Tabela({ colunas, linhas, destacar }: { colunas: string[]; linhas: stri
 
 /** Tabela do formulário com a soma da coluna de total e o aviso de linhas repetidas. */
 function TabelaZeev({ t }: { t: ZeevTabela }) {
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
   const iTotal = t.colunas.findLastIndex(c => /total/i.test(c.rotulo))
   const soma = iTotal >= 0 ? t.linhas.reduce((s, l) => s + (Number((l[iTotal] ?? "").replace(/\./g, "").replace(",", ".")) || 0), 0) : 0
   const repetidas = linhasRepetidas(t.linhas)
@@ -251,7 +255,7 @@ function TabelaZeev({ t }: { t: ZeevTabela }) {
         </p>
       )}
       <Tabela colunas={t.colunas.map(c => c.rotulo)} linhas={t.linhas} destacar={repetidas} />
-      <p className="mt-1 text-xs text-muted-foreground">{t.linhas.length} {t.linhas.length === 1 ? "linha" : "linhas"}{soma > 0 && <> · soma de {t.colunas[iTotal].rotulo}: <span className="font-semibold text-foreground">R$ {soma.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></>}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{t.linhas.length} {t.linhas.length === 1 ? "linha" : "linhas"}{soma > 0 && <> · soma de {t.colunas[iTotal].rotulo}: <ValorUsd className="font-semibold text-foreground" valor={soma} moeda="BRL" usdBrl={usdBrl} /></>}</p>
     </>
   )
 }

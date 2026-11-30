@@ -23,22 +23,30 @@ import { LinkPedido, LinkRc, LinkZeev } from "../Links"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Barra, Carregando, Kpi, Secao, Vazio } from "../comum"
+import { Barra, Carregando, KpiUsd, Secao, ValorUsd, Vazio } from "../comum"
+import { dinheiroNaMoeda, textoUsd } from "@/lib/format"
 import { VisoesSalvas } from "../VisoesSalvas"
 import { BotaoExportar } from "../BotaoExportar"
 import type { ColunaExport } from "@/lib/exportar"
 
-type PedidoExport = ReturnType<typeof porPedido>[number] & { contrato: string; fornecedor?: string }
-const COLUNAS_PEDIDOS: ColunaExport<PedidoExport>[] = [
-  { titulo: "Contrato", valor: p => p.contrato }, { titulo: "Fornecedor", valor: p => p.fornecedor }, { titulo: "Pedido", valor: p => p.pedido },
-  { titulo: "Data", valor: p => p.data }, { titulo: "RC", valor: p => p.rc }, { titulo: "Descrição", valor: p => p.textoRc || p.descricao },
-  { titulo: "Valor (R$)", valor: p => p.valor }, { titulo: "Compromissado (R$)", valor: p => p.compromissado }, { titulo: "Realizado (R$)", valor: p => p.realizado },
-  { titulo: "Eliminado", valor: p => p.eliminado },
-  { titulo: "Situação (SAP)", valor: p => p.situacao ?? "não conferido" }, { titulo: "Devolvido ao contrato (R$)", valor: p => p.sobra || undefined },
-]
-
-const valor = (n: number | undefined, moeda = "BRL") =>
-  n === undefined ? "-" : `${moeda === "USD" ? "US$" : "R$"} ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+type PedidoExport = ReturnType<typeof porPedido>[number] & { contrato: string; fornecedor?: string; moeda: string }
+/**
+ * Colunas do CSV em US$ (30/11/2026): contrato em R$ vai pela PTAX do dia, com a taxa numa coluna.
+ * Sem câmbio do dia não há como converter: as colunas saem em R$ e o título diz isso (nunca inventa taxa).
+ */
+function colunasPedidos(usdBrl?: number): ColunaExport<PedidoExport>[] {
+  const taxa = usdBrl && usdBrl > 0 ? usdBrl : undefined
+  const un = taxa ? "US$" : "R$, sem câmbio do dia"
+  const din = (n: number, moeda: string) => (moeda === "BRL" && taxa ? Math.round((n / taxa) * 100) / 100 : n)
+  return [
+    { titulo: "Contrato", valor: p => p.contrato }, { titulo: "Fornecedor", valor: p => p.fornecedor }, { titulo: "Pedido", valor: p => p.pedido },
+    { titulo: "Data", valor: p => p.data }, { titulo: "RC", valor: p => p.rc }, { titulo: "Descrição", valor: p => p.textoRc || p.descricao },
+    { titulo: `Valor (${un})`, valor: p => din(p.valor, p.moeda) }, { titulo: `Compromissado (${un})`, valor: p => din(p.compromissado, p.moeda) }, { titulo: `Realizado (${un})`, valor: p => din(p.realizado, p.moeda) },
+    { titulo: "Eliminado", valor: p => p.eliminado },
+    { titulo: "Situação (SAP)", valor: p => p.situacao ?? "não conferido" }, { titulo: `Devolvido ao contrato (${un})`, valor: p => (p.sobra ? din(p.sobra, p.moeda) : undefined) },
+    ...(taxa ? [{ titulo: "PTAX do dia (R$ por US$)", valor: () => taxa }] : []),
+  ]
+}
 const r2 = (n: number) => Math.round(n * 100) / 100
 const lerNumero = (s: string) => { const t = s.trim(); if (!t) return undefined; const n = Number(/,/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t); return Number.isFinite(n) && n > 0 ? n : undefined }
 
@@ -91,6 +99,8 @@ export function ContratosView({ contratos = [], rainbow }: { contratos?: SapCont
   const [escolher, setEscolher] = useState(false)
   const [busca, setBusca] = useState("")
   const [soComSaldo, setSoComSaldo] = useState(false)
+  // valores em US$ com o R$ no mouse (30/11/2026): contrato em R$ converte pela PTAX do dia
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
   useEffect(() => { api.contratosAcompanhados().then(r => setLista(r.lista)).catch(e => { toast.error(`Contratos escolhidos não carregaram: ${e.message}`); setLista(null) }) }, [])
 
   const salvar = async (nova: api.ContratoAcompanhado[]) => {
@@ -127,17 +137,17 @@ export function ContratosView({ contratos = [], rainbow }: { contratos?: SapCont
           Só com saldo a medir
         </label>
         <VisoesSalvas tela="contratos" atual={{ busca, soComSaldo }} aplicar={v => { setBusca(v.busca); setSoComSaldo(v.soComSaldo) }} />
-        <BotaoExportar nome="Pedidos dos contratos" colunas={COLUNAS_PEDIDOS}
-          linhas={comDados.flatMap(({ c }) => porPedido(c.itens).filter(p => passaFiltro(p, busca, soComSaldo)).map(p => ({ ...p, contrato: c.contrato, fornecedor: c.fornecedor })))} />
+        <BotaoExportar nome="Pedidos dos contratos" colunas={colunasPedidos(usdBrl)}
+          linhas={comDados.flatMap(({ c }) => porPedido(c.itens).filter(p => passaFiltro(p, busca, soComSaldo)).map(p => ({ ...p, contrato: c.contrato, fornecedor: c.fornecedor, moeda: c.moeda ?? "BRL" })))} />
       </div>
 
       {comDados.length > 0 && (
         <div className="cp-cascata grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <Kpi rotulo="Valor dos contratos" valor={soma(n => n.valorContrato)} formato="brl" />
-          <Kpi rotulo="Compromissado" valor={soma(n => n.compromissado)} formato="brl" />
-          <Kpi rotulo="Realizado" valor={soma(n => n.realizado)} formato="brl" />
-          <Kpi rotulo="Compromissado + realizado" valor={soma(n => n.compromissado + n.realizado)} formato="brl" />
-          <Kpi rotulo="Saldo" valor={soma(n => n.saldo)} formato="brl" tom={soma(n => n.saldo) < 0 ? "perigo" : "ok"} />
+          <KpiUsd rotulo="Valor dos contratos" valor={soma(n => n.valorContrato)} moeda="BRL" usdBrl={usdBrl} />
+          <KpiUsd rotulo="Compromissado" valor={soma(n => n.compromissado)} moeda="BRL" usdBrl={usdBrl} />
+          <KpiUsd rotulo="Realizado" valor={soma(n => n.realizado)} moeda="BRL" usdBrl={usdBrl} />
+          <KpiUsd rotulo="Compromissado + realizado" valor={soma(n => n.compromissado + n.realizado)} moeda="BRL" usdBrl={usdBrl} />
+          <KpiUsd rotulo="Saldo" valor={soma(n => n.saldo)} moeda="BRL" usdBrl={usdBrl} tom={soma(n => n.saldo) < 0 ? "perigo" : "ok"} />
         </div>
       )}
       {!escolhidos.length && <Vazio>Nenhum contrato escolhido. Clique em "Escolher contratos".</Vazio>}
@@ -212,8 +222,14 @@ function Contrato({ c, n, rc, busca, soComSaldo, valorDigitado, mudarValor }: {
   const { dados: serie } = useSerieSap(useCentral(s => s.snaps.sap?.coletadoEm) ?? "")
   const statusPedidos = useCentral(s => s.snaps.sap?.statusPedidos)
   const curva = useMemo(() => curvaDoContrato(serie, c.contrato, n.valorContrato), [serie, c.contrato, n.valorContrato])
-  const alerta = useMemo(() => alertaContrato(c, { curva, digitado: valorDigitado }), [c, curva, valorDigitado])
   const moeda = c.moeda ?? "BRL"
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
+  // na tela em US$ com o R$ no mouse; o rascunho do aditivo segue em R$, a moeda do contrato (30/11/2026)
+  const alerta = useMemo(() => alertaContrato(c, { curva, digitado: valorDigitado, emUsd: true, usdBrl }), [c, curva, valorDigitado, usdBrl])
+  const alertaEmail = useMemo(() => alertaContrato(c, { curva, digitado: valorDigitado }), [c, curva, valorDigitado])
+  // US$ com o R$ no mouse (30/11/2026); sem câmbio do dia, o R$ com o aviso
+  const valor = (n: number | undefined, m = moeda) => (n === undefined ? "-" : <ValorUsd valor={n} moeda={m} usdBrl={usdBrl} />)
+  const valorTexto = (n: number) => textoUsd(dinheiroNaMoeda(n, moeda, usdBrl))
   const baixo = n.pct !== undefined && n.pct < 0.15
   const todos = porPedido(c.itens)
   const filtrando = !!busca || soComSaldo
@@ -239,7 +255,7 @@ function Contrato({ c, n, rc, busca, soComSaldo, valorDigitado, mudarValor }: {
         <div className={cn("mt-2 flex flex-wrap items-start gap-2 rounded-lg px-3 py-2 text-xs", alerta.nivel === "vermelho" ? "bg-[var(--selo-perigo-fundo)] text-[var(--selo-perigo-texto)]" : "bg-[var(--selo-aviso-fundo)] text-[var(--selo-aviso-texto-forte)]")}>
           <ul className="min-w-60 flex-1 list-disc pl-4">{alerta.motivos.map(m => <li key={m}>{m}</li>)}</ul>
           <Button size="sm" variant="outline" className="h-7 bg-card text-xs text-foreground" title="Rascunho no Outlook pedindo o aditivo (nada é enviado)"
-            onClick={() => setAditivo(montarPedidoAditivo({ fornecedor: c.fornecedor || `Fornecedor ${c.fornecedorCodigo}`, contrato: c.contrato, valor: n.valorContrato, totalPedidos: c.totalPedidos, aMedir: c.aFornecer, validadeFim: c.validadeFim, motivos: alerta.motivos }))}>
+            onClick={() => setAditivo(montarPedidoAditivo({ fornecedor: c.fornecedor || `Fornecedor ${c.fornecedorCodigo}`, contrato: c.contrato, valor: n.valorContrato, totalPedidos: c.totalPedidos, aMedir: c.aFornecer, validadeFim: c.validadeFim, motivos: (alertaEmail ?? alerta).motivos }))}>
             <Mail className="size-3.5" />Rascunho do aditivo
           </Button>
         </div>
@@ -285,7 +301,7 @@ function Contrato({ c, n, rc, busca, soComSaldo, valorDigitado, mudarValor }: {
       </dl>
       <details className="mt-2 rounded-lg border px-3 py-2">
         <summary className="cursor-pointer text-xs font-semibold">Curva de medição</summary>
-        <div className="mt-2"><CurvaContrato curva={curva} moeda={moeda} /></div>
+        <div className="mt-2"><CurvaContrato curva={curva} moeda={moeda} usdBrl={usdBrl} /></div>
       </details>
       <p className="mt-1 text-2xs text-muted-foreground">
         {c.pedidos} pedido(s){c.os.length > 0 && <> · OS no Zeev: {c.os.slice().reverse().map((o, i) => <span key={o}>{i > 0 && ", "}<LinkZeev id={o} /></span>)}</>}
@@ -296,7 +312,7 @@ function Contrato({ c, n, rc, busca, soComSaldo, valorDigitado, mudarValor }: {
         <button type="button" className="flex items-center gap-1 text-sm font-semibold hover:text-primary" onClick={() => setAberto(a => !a)}>
           {aberto ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
           {filtrando
-            ? `Pedidos${soComSaldo ? " com saldo a medir" : ""}${busca ? ` com "${busca}"` : ""} (${pedidos.length} de ${todos.length}${soComSaldo ? ` · ${valor(r2(pedidos.reduce((s, p) => s + p.compromissado, 0)), moeda)} a medir` : ""})`
+            ? `Pedidos${soComSaldo ? " com saldo a medir" : ""}${busca ? ` com "${busca}"` : ""} (${pedidos.length} de ${todos.length}${soComSaldo ? ` · ${valorTexto(r2(pedidos.reduce((s, p) => s + p.compromissado, 0)))} a medir` : ""})`
             : `Todos os pedidos (${todos.length})`}
         </button>
         {(aberto || filtrando) && comSaldo.length > 0 && (
@@ -343,7 +359,7 @@ function Contrato({ c, n, rc, busca, soComSaldo, valorDigitado, mudarValor }: {
                     {p.rc && <p className="text-2xs text-muted-foreground"><LinkRc rc={p.rc}>RC {p.rc}</LinkRc></p>}
                     {p.itens.length > 1 && (
                       <ul className="mt-0.5 text-2xs text-muted-foreground">
-                        {p.itens.map(i => <li key={i.item} className={cn(i.eliminado && "line-through")}>{i.texto} · {valor(i.valor, i.moeda)}</li>)}
+                        {p.itens.map(i => <li key={i.item} className={cn(i.eliminado && "line-through")}>{i.texto} · {valor(i.valor, i.moeda || moeda)}</li>)}
                       </ul>
                     )}
                   </td>

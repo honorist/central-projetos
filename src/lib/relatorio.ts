@@ -4,7 +4,7 @@
 import type { DiaSap, Projeto, Snapshots, StatusPendente, StatusPessoa, Tarefa } from "./tipos"
 import { DIAS_DOC_PARADO, diasEntre, docsDoProjeto, financeiroDoProjeto, pepPertence, zeevDoProjeto } from "./vinculos"
 import { curvaDoProjeto } from "./sap-serie"
-import { formatValor } from "./format"
+import { dinheiroNaMoeda, textoUsd } from "./format"
 import { projetoAtivo } from "./projetoAtivo"
 
 export interface SecaoRelatorio { projeto: Projeto; andou: string[]; pendente: string[]; vence: string[] }
@@ -20,7 +20,7 @@ export function relatorioSemanal(projetos: Projeto[], snaps: Snapshots, tarefas:
     const fin = financeiroDoProjeto(p, snaps.sap)
     const minhas = tarefas.filter(t => t.projetoId === p.id && !t.descartada)
     const zeev = zeevDoProjeto(p, snaps.zeev, fin.rcs)
-    const sapDaSemana = semanaPassada ? sapNaSemana(p, fin, semanaPassada) : { andou: [], pendente: [] }
+    const sapDaSemana = semanaPassada ? sapNaSemana(p, fin, semanaPassada, snaps.sap?.cambio?.usdBrl) : { andou: [], pendente: [] }
     const andou = [
       ...minhas.filter(t => t.status === "Feito" && dentro(t.concluidaEm, -7, 0)).map(t => `Tarefa concluída: ${t.titulo}`),
       ...zeev.flatMap(z => (z.etapasZeev ?? []).filter(e => dentro(e.fim, -7, 0)).map(e => `Zeev #${z.id}: ${e.etapa} (${e.resultado ?? "concluída"})`)),
@@ -78,7 +78,7 @@ export function pautaSegunda(pessoas: StatusPessoa[]): PessoaPauta[] {
 const comDesc = (d?: string) => (d ? `: ${d}` : "")
 
 /** O que o SAP andou na semana (comparando com o SAP de 7 dias atrás) e as RCs liberadas esperando pedido desde então. */
-function sapNaSemana(p: Projeto, fin: ReturnType<typeof financeiroDoProjeto>, antes: DiaSap) {
+function sapNaSemana(p: Projeto, fin: ReturnType<typeof financeiroDoProjeto>, antes: DiaSap, usdBrl?: number) {
   const velhas = new Map(antes.rcs.filter(r => pepPertence(r.pep, p)).map(r => [r.rc, r]))
   const andou: string[] = [], pendente: string[] = []
   const desde = `${antes.data.slice(8, 10)}/${antes.data.slice(5, 7)}` // a coleta do SAP usada na comparação (pode ser mais de 7 dias)
@@ -96,6 +96,6 @@ function sapNaSemana(p: Projeto, fin: ReturnType<typeof financeiroDoProjeto>, an
   const pepsAgora = new Set(fin.peps.map(x => x.pep)), pepsAntes = new Set(antes.peps.filter(x => pepPertence(x.pep, p)).map(x => x.pep))
   const mesmosPeps = pepsAgora.size > 0 && pepsAgora.size === pepsAntes.size && [...pepsAgora].every(x => pepsAntes.has(x))
   const realAntes = curvaDoProjeto([antes], p)[0]?.real
-  if (fin.temDados && mesmosPeps && realAntes !== undefined && fin.real - realAntes > 0) andou.push(`Realizado lançado desde ${desde}: ${formatValor(fin.real - realAntes, fin.moeda ?? "USD")}`)
+  if (fin.temDados && mesmosPeps && realAntes !== undefined && fin.real - realAntes > 0) andou.push(`Realizado lançado desde ${desde}: ${textoUsd(dinheiroNaMoeda(fin.real - realAntes, fin.moeda ?? "USD", usdBrl))}`)
   return { andou, pendente }
 }

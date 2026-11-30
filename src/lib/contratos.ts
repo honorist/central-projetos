@@ -4,6 +4,7 @@
 import type { SapContrato } from "./tipos"
 import { previsaoEstouro, type PontoCurva } from "./sap-serie"
 import { diasEntre, hojeISO } from "./vinculos"
+import { dinheiroNaMoeda, textoUsd } from "./format"
 
 /** Saldo abaixo disto (fração do valor): amarelo; a metade disto: vermelho. Validade a menos de X dias. */
 export const LIMITES_CONTRATO = { saldoPct: 0.1, validadeDias: 60, validadeUrgente: 30, previsaoDias: 90 }
@@ -17,16 +18,21 @@ const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", curren
 /** O valor que vale para o contrato: o Val.fixado do SAP; senão o digitado; senão o limite da OS do Zeev. */
 export const valorDoContrato = (c: SapContrato, digitado?: number) => c.valorFixado ?? digitado ?? c.limite
 
-export function alertaContrato(c: SapContrato, { curva = [], digitado, hoje = hojeISO() }: { curva?: PontoCurva[]; digitado?: number; hoje?: string } = {}): AlertaContrato | null {
+/**
+ * emUsd (30/11/2026): na tela os valores saem em US$ pela PTAX do dia (usdBrl; sem ela, o R$ com "sem câmbio").
+ * Sem emUsd o texto fica em R$, a moeda do contrato (é o que vai no rascunho do aditivo para o fornecedor).
+ */
+export function alertaContrato(c: SapContrato, { curva = [], digitado, hoje = hojeISO(), emUsd = false, usdBrl }: { curva?: PontoCurva[]; digitado?: number; hoje?: string; emUsd?: boolean; usdBrl?: number } = {}): AlertaContrato | null {
   const L = LIMITES_CONTRATO
+  const dinheiro = (v: number) => (emUsd ? textoUsd(dinheiroNaMoeda(v, c.moeda ?? "BRL", usdBrl)) : brl(v))
   const motivos: string[] = []
   let vermelho = false
   const valor = valorDoContrato(c, digitado)
   if (valor !== undefined && valor > 0) {
     const saldo = valor - c.totalPedidos
     const pct = saldo / valor
-    if (saldo < 0) { motivos.push(`Pedidos passaram do valor do contrato em ${brl(-saldo)}`); vermelho = true }
-    else if (pct <= L.saldoPct) { motivos.push(`Saldo de ${brl(saldo)} (${Math.round(pct * 100)}% do contrato)`); vermelho ||= pct <= L.saldoPct / 2 }
+    if (saldo < 0) { motivos.push(`Pedidos passaram do valor do contrato em ${dinheiro(-saldo)}`); vermelho = true }
+    else if (pct <= L.saldoPct) { motivos.push(`Saldo de ${dinheiro(saldo)} (${Math.round(pct * 100)}% do contrato)`); vermelho ||= pct <= L.saldoPct / 2 }
   }
   const fim = isoDeBR(c.validadeFim)
   if (fim) {

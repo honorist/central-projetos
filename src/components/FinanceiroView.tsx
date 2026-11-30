@@ -5,9 +5,9 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import { diasEntre, financeiroDoProjeto, hojeISO } from "@/lib/vinculos"
-import { data, emUsd, formatBRL, formatValor, somaUsd } from "@/lib/format"
+import { data, emUsd, formatBRL, somaUsd } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { Barra, Kpi, Secao, Vazio } from "./comum"
+import { Barra, Kpi, Secao, ValorUsd, Vazio } from "./comum"
 import { ir } from "@/lib/rota"
 import { rotaProjeto } from "@/lib/links"
 import { Elo } from "./Links"
@@ -41,7 +41,8 @@ export function FinanceiroView() {
   }
   const tot = { budget: somas.budget.usd, real: somas.real.usd, compromisso: somas.compromisso.usd, saldo: somas.saldo.usd }
   const foraDaSoma = linhas.filter(({ f }) => emUsd(1, f.moeda ?? "USD", usdBrl) === null).map(({ p }) => p.nome)
-  const emReais = (s: ReturnType<typeof somaUsd>) => (s.brl ? `${formatBRL(s.brl)} pela PTAX` : undefined)
+  // o R$ só no mouse (30/11/2026)
+  const emReais = (s: ReturnType<typeof somaUsd>) => (s.brl ? `${formatBRL(s.brl)} pela PTAX do dia` : undefined)
   const abertas = linhas.flatMap(({ p, f }) => f.rcsAbertas.map(r => ({ ...r, projeto: p.nome })))
   const hoje = hojeISO()
   const aging = [
@@ -68,11 +69,11 @@ export function FinanceiroView() {
         </TabsContent>
         <TabsContent value="carteira" className="space-y-4">
       <div className="cp-cascata grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi rotulo="Orçamento da carteira" valor={tot.budget} formato="usd" detalhe={foraDaSoma.length ? `sem câmbio do dia: fora da soma ${foraDaSoma.join(", ")}` : emReais(somas.budget)} />
-        <Kpi rotulo="Realizado" valor={tot.real} formato="usd" detalhe={foraDaSoma.length ? "sem câmbio do dia: soma parcial" : emReais(somas.real)} />
-        <Kpi rotulo="Compromissado" valor={tot.compromisso} formato="usd" detalhe={foraDaSoma.length ? "sem câmbio do dia: soma parcial" : emReais(somas.compromisso)} />
-        <Kpi rotulo="Saldo" valor={tot.saldo} formato="usd" tom={tot.saldo < 0 ? "perigo" : "ok"}
-          detalhe={`${emReais(somas.saldo) ? `${emReais(somas.saldo)} · ` : ""}SAP de ${data(snaps.sap.data)}${snaps.sap.cambio ? ` · US$ 1 = R$ ${snaps.sap.cambio.usdBrl.toLocaleString("pt-BR", { minimumFractionDigits: 4 })} (PTAX ${data(snaps.sap.cambio.data)})` : ""}`} />
+        <Kpi rotulo="Orçamento da carteira" valor={tot.budget} formato="usd" titulo={emReais(somas.budget)} detalhe={foraDaSoma.length ? `sem câmbio do dia: fora da soma ${foraDaSoma.join(", ")}` : undefined} />
+        <Kpi rotulo="Realizado" valor={tot.real} formato="usd" titulo={emReais(somas.real)} detalhe={foraDaSoma.length ? "sem câmbio do dia: soma parcial" : undefined} />
+        <Kpi rotulo="Compromissado" valor={tot.compromisso} formato="usd" titulo={emReais(somas.compromisso)} detalhe={foraDaSoma.length ? "sem câmbio do dia: soma parcial" : undefined} />
+        <Kpi rotulo="Saldo" valor={tot.saldo} formato="usd" tom={tot.saldo < 0 ? "perigo" : "ok"} titulo={emReais(somas.saldo)}
+          detalhe={`SAP de ${data(snaps.sap.data)}${snaps.sap.cambio ? ` · US$ 1 = R$ ${snaps.sap.cambio.usdBrl.toLocaleString("pt-BR", { minimumFractionDigits: 4 })} (PTAX ${data(snaps.sap.cambio.data)})` : ""}`} />
       </div>
       <Secao titulo="Carteira por projeto" acao={
         <div className="flex items-center gap-2">
@@ -99,11 +100,11 @@ export function FinanceiroView() {
               <tr key={p.id} className="border-t">
                 <td className="py-1"><button type="button" className="font-semibold hover:text-primary hover:underline" onClick={() => ir(`/projeto/${p.id}`)}>{p.nome}</button></td>
                 <td className="font-mono text-xs">{p.pep}</td>
-                <td className="text-right tabular-nums">{formatValor(f.budget, f.moeda)}</td>
-                <td className="text-right tabular-nums">{formatValor(f.real, f.moeda)}</td>
-                <td className="text-right tabular-nums">{formatValor(f.compromisso, f.moeda)}</td>
+                <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={f.budget} moeda={f.moeda} usdBrl={usdBrl} /></td>
+                <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={f.real} moeda={f.moeda} usdBrl={usdBrl} /></td>
+                <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={f.compromisso} moeda={f.moeda} usdBrl={usdBrl} /></td>
                 <td className={cn("text-right tabular-nums font-semibold", f.temDados && f.saldo < 0 && "text-destructive")}>
-                  {f.temDados ? formatValor(f.saldo, f.moeda) : <span className="font-normal text-muted-foreground" title="PEP sem dado na última coleta do SAP">sem coleta</span>}
+                  {f.temDados ? <ValorUsd valor={f.saldo} moeda={f.moeda} usdBrl={usdBrl} /> : <span className="font-normal text-muted-foreground" title="PEP sem dado na última coleta do SAP">sem coleta</span>}
                 </td>
                 <td><Barra total={Math.max(f.budget, f.real + f.compromisso)} fatias={[{ valor: f.real, cor: "var(--marca-verde-escuro)" }, { valor: f.compromisso, cor: "var(--marca-lima)" }]} /></td>
                 <td className="text-center">{f.rcsAbertas.length ? <Elo rota={rotaProjeto(p.id, "financeiro")} title="Ver as RCs no Financeiro do projeto">{f.rcsAbertas.length}</Elo> : "-"}</td>

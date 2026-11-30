@@ -29,12 +29,12 @@ import { Elo, LinkFast } from "./Links"
 import { rotaOs } from "@/lib/links"
 import { Trilha } from "./Trilha"
 import { NomePessoa } from "./NomePessoa"
-import { data, dataHora, formatValor } from "@/lib/format"
+import { data, dataHora, dinheiroNaMoeda, textoUsd } from "@/lib/format"
 import { barraDinheiro, barraPrazo, situacaoTermos } from "@/lib/cabecalhoProjeto"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
 import {
-  CampoData, CampoLista, CampoNumero, CampoOpcao, CampoTexto, Carregando, Dias, Kpi, Pilula, Secao, Vazio,
+  CampoData, CampoLista, CampoNumero, CampoOpcao, CampoTexto, Carregando, Dias, Kpi, KpiUsd, Pilula, Secao, ValorUsd, Vazio,
 } from "./comum"
 import { ir } from "@/lib/rota"
 import { demandasDoProjeto } from "@/lib/demandas"
@@ -298,6 +298,9 @@ function BarrasProjeto({ p, fin }: { p: Projeto; fin: Financeiro }) {
   const prazo = barraPrazo(p.inicio, p.fim, hojeISO())
   const din = fin.temDados ? barraDinheiro(fin) : null
   const moeda = fin.moeda || "USD"
+  // US$ com o R$ no mouse (30/11/2026)
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
+  const txt = (n: number) => textoUsd(dinheiroNaMoeda(n, moeda, usdBrl))
   return (
     <div className="w-72 space-y-2 text-xs">
       <div>
@@ -309,13 +312,13 @@ function BarrasProjeto({ p, fin }: { p: Projeto; fin: Financeiro }) {
         {prazo && <p className={cn("mt-0.5 text-right text-2xs", prazo.atrasado ? "text-destructive" : "text-muted-foreground")}>{prazo.atrasado ? `atrasado ${-prazo.faltam} d` : `faltam ${prazo.faltam} d`}</p>}
       </div>
       <div>
-        <p className="flex justify-between gap-2"><span className="text-muted-foreground">Orçamento {fin.budget ? formatValor(fin.budget, moeda) : "-"}</span>
-          {din && <span className={cn("font-semibold tabular-nums", din.estourou ? "text-destructive" : "text-[var(--marca-verde-escuro)]")}>saldo {formatValor(fin.saldo, moeda)}</span>}</p>
+        <p className="flex justify-between gap-2"><span className="text-muted-foreground">Orçamento {fin.budget ? <ValorUsd valor={fin.budget} moeda={moeda} usdBrl={usdBrl} /> : "-"}</span>
+          {din && <span className={cn("font-semibold tabular-nums", din.estourou ? "text-destructive" : "text-[var(--marca-verde-escuro)]")}>Saldo <ValorUsd valor={fin.saldo} moeda={moeda} usdBrl={usdBrl} /></span>}</p>
         <div className="mt-1 flex h-1.5 overflow-hidden rounded-full bg-secondary"
-          title={din ? `Realizado ${formatValor(fin.real, moeda)} (${din.realPct}%) · compromisso ${formatValor(fin.compromisso, moeda)} (${din.comprPct}%)` : "Sem dados do SAP"}>
+          title={din ? `Realizado ${txt(fin.real)} (${din.realPct}%) · Compromissado ${txt(fin.compromisso)} (${din.comprPct}%)` : "Sem dados do SAP"}>
           {din && <><div className="h-full bg-[var(--marca-verde-escuro)]" style={{ width: `${din.realPct}%` }} /><div className="h-full bg-[var(--marca-lima)]" style={{ width: `${din.comprPct}%` }} /></>}
         </div>
-        {din && <p className="mt-0.5 text-right text-2xs text-muted-foreground">realizado {din.realPct}% · compromisso {din.comprPct}%</p>}
+        {din && <p className="mt-0.5 text-right text-2xs text-muted-foreground">Realizado {din.realPct}% · Compromissado {din.comprPct}%</p>}
       </div>
     </div>
   )
@@ -465,17 +468,18 @@ function Resumo({ p, fin, docs, muda, irPara }: { p: Projeto; fin: Financeiro; d
   const abertas = tarefas.filter(t => t.projetoId === p.id && t.status !== "Feito" && !t.descartada)
   // checklist do próximo gate (o que a Central confere sozinha + o que é marcado à mão)
   const gate = useMemo(() => gateDoProjeto(p, { termos: termosDoProjeto(p, snaps.greendocs), orcamento: fin.budget }), [p, snaps.greendocs, fin.budget])
-  // valores sempre em dólar (a carteira do SAP é em USD); real só se o SAP disser BRL
-  const fmt = fin.moeda === "BRL" ? "brl" : "usd"
+  // sempre em US$ com o R$ no mouse (30/11/2026): carteira em R$ converte pela PTAX do dia
+  const moeda = fin.moeda ?? "USD"
+  const usdBrl = snaps.sap?.cambio?.usdBrl
   const pct = (v: number) => (fin.budget > 0 ? Math.round((v / fin.budget) * 100) : 0)
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-4">
         <div className="cp-cascata grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <Kpi rotulo="Orçamento" valor={fin.budget} formato={fmt} />
-          <Kpi rotulo="Realizado" valor={fin.temDados ? fin.real : 0} formato={fmt} detalhe={fin.temDados ? `${pct(fin.real)}% do orçamento` : "sem coleta do SAP"} />
-          <Kpi rotulo="Compromisso" valor={fin.temDados ? fin.compromisso : 0} formato={fmt} detalhe={fin.temDados ? `${pct(fin.compromisso)}% do orçamento` : "sem coleta do SAP"} />
-          <Kpi rotulo="Saldo" valor={fin.temDados ? fin.saldo : 0} formato={fmt} tom={!fin.temDados ? "padrao" : fin.saldo < 0 ? "perigo" : "ok"} detalhe={fin.temDados ? undefined : "aguarda coleta do SAP"} />
+          <KpiUsd rotulo="Orçamento" valor={fin.budget} moeda={moeda} usdBrl={usdBrl} />
+          <KpiUsd rotulo="Realizado" valor={fin.temDados ? fin.real : 0} moeda={moeda} usdBrl={usdBrl} detalhe={fin.temDados ? `${pct(fin.real)}% do orçamento` : "sem coleta do SAP"} />
+          <KpiUsd rotulo="Compromissado" valor={fin.temDados ? fin.compromisso : 0} moeda={moeda} usdBrl={usdBrl} detalhe={fin.temDados ? `${pct(fin.compromisso)}% do orçamento` : "sem coleta do SAP"} />
+          <KpiUsd rotulo="Saldo" valor={fin.temDados ? fin.saldo : 0} moeda={moeda} usdBrl={usdBrl} tom={!fin.temDados ? "padrao" : fin.saldo < 0 ? "perigo" : "ok"} detalhe={fin.temDados ? undefined : "aguarda coleta do SAP"} />
           <Kpi rotulo="Docs parados 7+ dias" valor={docsParados(docs).length} tom={docs.some(d => (d.diasParado ?? 0) >= 15) ? "perigo" : "padrao"} detalhe={`${docs.length} pendentes no total`} />
         </div>
         {fin.temDados && <FisicoFinanceiroProjeto p={p} fin={{ orcamento: fin.budget, realizado: fin.real, compromisso: fin.compromisso }} />}
@@ -492,7 +496,7 @@ function Resumo({ p, fin, docs, muda, irPara }: { p: Projeto; fin: Financeiro; d
             <p className="text-sm"><b>{fast.titulo}</b></p>
             <p className="mt-1 text-sm text-muted-foreground">{[fast.status, fast.fase, fast.responsavel, fast.area].filter(Boolean).join(" · ")}</p>
             <p className="mt-1 text-sm">
-              Orçamento no EngV10: <b>{fast.orcamento?.valor ? formatValor(fast.orcamento.valor, fast.orcamento.moeda) : "sem orçamento"}</b>
+              Orçamento no EngV10: <b>{fast.orcamento?.valor ? <ValorUsd valor={fast.orcamento.valor} moeda={fast.orcamento.moeda ?? "BRL"} usdBrl={snaps.sap?.cambio?.usdBrl} /> : "sem orçamento"}</b>
               {fast.orcamento?.status && <span className="text-muted-foreground"> ({fast.orcamento.status})</span>}
               {fast.nota !== undefined && <> · GUT <b>{fast.nota}</b></>}
               {" · "}Business case: {fast.businessCase ? <>{fast.businessCase.secoes.length} seções{fast.businessCase.status && ` · ${fast.businessCase.status}`}</> : "não cadastrado"}

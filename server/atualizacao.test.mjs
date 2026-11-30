@@ -201,6 +201,12 @@ describe("orquestrador", () => {
     expect(ambienteDoColetor(base, extra, "win32")).toEqual({ ...base, ...extra })
   })
 
+  it("na nuvem o Rainbow recebe só as senhas dele e o Chromium do servidor; as do Zeev, SAP e da ponte saem", () => {
+    const base = { PATH: "/usr/bin", CENTRAL_CHROMIUM: "/usr/bin/chromium", ZEEV_USER: "c", ZEEV_PASS: "d", SAP_USER: "s", SAP_PASSWORD: "p", RAINBOW_USER: "r", RAINBOW_PASS: "q", CENTRAL_PONTE_CHAVE: "k" }
+    const extra = { RAINBOW_USER: "r", RAINBOW_PASS: "q" }
+    expect(ambienteDoColetor(base, extra, "linux")).toEqual({ PATH: "/usr/bin", CENTRAL_CHROMIUM: "/usr/bin/chromium", RAINBOW_USER: "r", RAINBOW_PASS: "q" })
+  })
+
   it("sistemas diferentes rodam juntos; o mesmo sistema (RC avulsa no SAP) espera na fila", async () => {
     TAREFAS.sap.passos = curto(2500, "PROGRESSO 1/2 carteira")
     TAREFAS.zeev.passos = curto(50)
@@ -403,6 +409,8 @@ describe("orquestrador", () => {
     // campainha de mentira: nenhum teste toca o ntfy de verdade
     const pastaPonte = () => ({ local: fs.mkdtempSync(path.join(tmp, "ponte-local-")), dados: path.join(tmp, "dados"), tocar: async () => {} })
     afterEach(() => usarPonte(null))
+    // a rodada "web" sem o SAP: o que roda na nuvem mesmo com a ponte (Zeev e Rainbow desde a rodada 4)
+    const NA_NUVEM = ["zeev", "greendocs", "alocados", "engv10", "rainbow"]
 
     it("sem a chave gerada nada muda: a fonte roda aqui", async () => {
       const ponte = criarPonte(pastaPonte())
@@ -435,7 +443,7 @@ describe("orquestrador", () => {
       expect(estado().sap.estado).toBe("ok")
     }, 15000)
 
-    it("rodada da agenda da nuvem (semPonte): nada vai ao PC e as fontes do PC não rodam aqui", async () => {
+    it("rodada da agenda da nuvem (semPonte): nada vai ao PC, as fontes do PC não rodam aqui e Zeev e Rainbow rodam direto", async () => {
       const ponte = criarPonte(pastaPonte())
       await ponte.gerarChave()
       usarPonte(ponte)
@@ -443,9 +451,21 @@ describe("orquestrador", () => {
       for (const f of FONTES) TAREFAS[f].passos = () => { rodou.push(f); return curto(50)() }
       iniciar("web", { semPonte: true })
       expect(ponte.estado().pedidos).toEqual([])
-      expect(await aguardar(() => ["greendocs", "alocados", "engv10"].every(f => estado()[f].estado === "ok"))).toBe(true)
-      expect(rodou.sort()).toEqual(["alocados", "engv10", "greendocs"])
+      expect(await aguardar(() => NA_NUVEM.every(f => estado()[f].estado === "ok"))).toBe(true)
+      expect(rodou.sort()).toEqual([...NA_NUVEM].sort())
     }, 20000)
+
+    it("com a chave, 'Atualizar' do Zeev e do Rainbow roda direto aqui, sem pedido ao PC", async () => {
+      const ponte = criarPonte(pastaPonte())
+      await ponte.gerarChave()
+      usarPonte(ponte)
+      TAREFAS.zeev.passos = curto(50)
+      TAREFAS.rainbow.passos = curto(50)
+      expect(iniciar("zeev").estado).not.toBe("ponte")
+      expect(iniciar("rainbow").estado).not.toBe("ponte")
+      expect(await aguardar(() => estado().zeev.estado === "ok" && estado().rainbow.estado === "ok")).toBe(true)
+      expect(ponte.estado().pedidos).toEqual([])
+    }, 15000)
 
     it("fila da ponte cheia: o clique recebe o erro com status 429; a rodada segue sem quebrar", async () => {
       const ponte = criarPonte(pastaPonte())
@@ -465,9 +485,9 @@ describe("orquestrador", () => {
       usarPonte(ponte)
       for (const f of FONTES) TAREFAS[f].passos = curto(50)
       iniciar("web")
-      const doPc = ["outlook", "demandas", "zeev", "rainbow"]
+      const doPc = ["outlook", "demandas"]
       expect(ponte.estado().pedidos.map(p => p.tarefa).sort()).toEqual([...doPc].sort())
-      expect(await aguardar(() => ["greendocs", "alocados", "engv10"].every(f => estado()[f].estado === "ok"))).toBe(true)
+      expect(await aguardar(() => NA_NUVEM.every(f => estado()[f].estado === "ok"))).toBe(true)
       for (const f of doPc) expect(estado()[f].estado, f).toBe("ponte")
       // "Parar tudo" também tira os pedidos que o PC não pegou
       expect(await interromper("tudo")).toBe(true)

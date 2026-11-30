@@ -31,14 +31,21 @@ const diaLocal = (dias = 0) => { const d = new Date(Date.now() + dias * 86400000
 const espera = ms => new Promise(r => setTimeout(r, ms))
 
 describe("fontes que vão pela ponte", () => {
-  it("SAP e as partes dele, Outlook, Zeev, Rainbow e demandas; as da web ficam na nuvem", () => {
-    expect(FONTES_PONTE).toEqual(["sap", "outlook", "demandas", "zeev", "rainbow"])
-    for (const t of ["sap", "sap-rcs", "sap-budget", "sap-projeto:p_1", "rc:1012345678", "pedido:4500000001", "outlook", "zeev", "rainbow", "demandas"]) expect(ehDaPonte(t), t).toBe(true)
+  it("SAP e as partes dele, Outlook e demandas; as outras rodam na nuvem", () => {
+    expect(FONTES_PONTE).toEqual(["sap", "outlook", "demandas"])
+    for (const t of ["sap", "sap-rcs", "sap-budget", "sap-projeto:p_1", "rc:1012345678", "pedido:4500000001", "outlook", "demandas"]) expect(ehDaPonte(t), t).toBe(true)
     for (const t of ["greendocs", "alocados", "engv10", "status", "gd-projeto:p_1", "tudo", "web", "rapido", "sap-rodada", "", undefined]) expect(ehDaPonte(t), String(t)).toBe(false)
     expect(fonteDaTarefa("sap-rcs")).toBe("sap")
     expect(fonteDaTarefa("rc:1012345678")).toBe("sap")
-    expect(fonteDaTarefa("zeev")).toBe("zeev")
+    expect(fonteDaTarefa("demandas")).toBe("demandas")
     expect(fonteDaTarefa("greendocs")).toBeNull()
+  })
+
+  it("Zeev e Rainbow rodam direto na nuvem (decisão do usuário): não são tarefa da ponte", () => {
+    for (const t of ["zeev", "rainbow"]) {
+      expect(ehDaPonte(t), t).toBe(false)
+      expect(fonteDaTarefa(t), t).toBeNull()
+    }
   })
 })
 
@@ -96,7 +103,7 @@ describe("campainha (ntfy)", () => {
     ponte.enfileirar("sap")
     await espera(10)
     expect(c.toques).toEqual([`https://ntfy.exemplo.test/${topico}`])
-    ponte.enfileirar("zeev")
+    ponte.enfileirar("demandas")
     await espera(10)
     expect(c.toques).toHaveLength(2)
   })
@@ -130,7 +137,7 @@ describe("campainha (ntfy)", () => {
     const ponte = criarPonte({ ...pastas(), tocar: campainha({ falhar: true }).tocar, logar: (n, o, m) => logs.push(m) })
     const { topico } = await ponte.gerarChave()
     expect(ponte.enfileirar("sap").situacao).toBe("pendente")
-    ponte.enfileirar("zeev")
+    ponte.enfileirar("demandas")
     ponte.enfileirar("outlook")
     await espera(20)
     expect(logs.filter(l => /campainha/.test(l))).toHaveLength(1)
@@ -166,12 +173,12 @@ describe("fila de pedidos", () => {
     expect(ponte.estado().pcVistoEm).toBeNull()
     ponte.enfileirar("sap")
     agora.passar(1000)
-    ponte.enfileirar("zeev")
+    ponte.enfileirar("demandas")
     agora.passar(1000)
     const p = ponte.proximo()
     expect(p).toEqual({ id: expect.any(String), tarefa: "sap" })
     expect(ponte.estado().pcVistoEm).toBe(new Date(agora()).toISOString())
-    expect(ponte.proximo().tarefa).toBe("zeev")
+    expect(ponte.proximo().tarefa).toBe("demandas")
     expect(ponte.proximo()).toBeNull()
     expect(ponte.estado().pedidos.map(x => x.situacao)).toEqual(["rodando", "rodando"])
   })
@@ -179,7 +186,7 @@ describe("fila de pedidos", () => {
   it("concluir: ok ou erro com mensagem; id desconhecido devolve null", () => {
     const ponte = nova({ agora: relogio() })
     ponte.enfileirar("sap")
-    ponte.enfileirar("zeev")
+    ponte.enfileirar("demandas")
     const a = ponte.proximo()
     const b = ponte.proximo()
     expect(ponte.concluir(a.id, { ok: true }).situacao).toBe("ok")
@@ -239,28 +246,28 @@ describe("fila de pedidos", () => {
     const agora = relogio()
     const ponte = nova({ agora })
     const sap = ponte.enfileirar("sap")
-    const zeev = ponte.enfileirar("zeev")
+    const demandas = ponte.enfileirar("demandas")
     ponte.proximo([])
     ponte.proximo([sap.id])
     agora.passar(5 * 60000)
-    ponte.proximo([zeev.id]) // reiniciou: o sap sumiu, o zeev ele ainda roda
+    ponte.proximo([demandas.id]) // reiniciou: o sap sumiu, o demandas ele ainda roda
     const porTarefa = Object.fromEntries(ponte.estado().pedidos.map(x => [x.tarefa, x]))
     expect(porTarefa.sap).toMatchObject({ situacao: "erro", erro: PC_PAROU })
-    expect(porTarefa.zeev.situacao).toBe("rodando")
+    expect(porTarefa.demandas.situacao).toBe("rodando")
     // consulta sem a lista (uso interno, sem o PC dizer nada) não derruba ninguém
     agora.passar(60000)
     ponte.proximo()
-    expect(ponte.estado().pedidos.find(x => x.tarefa === "zeev").situacao).toBe("rodando")
+    expect(ponte.estado().pedidos.find(x => x.tarefa === "demandas").situacao).toBe("rodando")
   })
 
   it("cancelar tira o pendente; o que já está no PC não", () => {
     const ponte = nova({ agora: relogio() })
     ponte.enfileirar("sap")
-    ponte.enfileirar("zeev")
+    ponte.enfileirar("demandas")
     ponte.proximo() // sap foi para o PC
     expect(ponte.cancelar("sap")).toBe(false)
-    expect(ponte.cancelar("zeev")).toBe(true)
-    expect(ponte.cancelar("zeev")).toBe(false)
+    expect(ponte.cancelar("demandas")).toBe(true)
+    expect(ponte.cancelar("demandas")).toBe(false)
     expect(ponte.proximo()).toBeNull()
   })
 
@@ -278,7 +285,7 @@ describe("fila de pedidos", () => {
     const agora = relogio()
     const ponte = nova({ agora })
     ponte.enfileirar("sap")
-    ponte.enfileirar("zeev")
+    ponte.enfileirar("demandas")
     ponte.enfileirar("outlook")
     expect(ponte.estadosDasTarefas().sap).toMatchObject({ estado: "ponte", ponte: { situacao: "pendente", pcVistoEm: null } })
     const s = ponte.proximo()
@@ -289,7 +296,7 @@ describe("fila de pedidos", () => {
     ponte.cancelar("outlook")
     const e = ponte.estadosDasTarefas()
     expect(e.sap).toMatchObject({ estado: "ok", inicio: expect.any(String), fim: expect.any(String) })
-    expect(e.zeev).toMatchObject({ estado: "erro", motivo: "sem login", alertas: ["sem login"] })
+    expect(e.demandas).toMatchObject({ estado: "erro", motivo: "sem login", alertas: ["sem login"] })
     expect(e.outlook).toBeUndefined() // cancelado: volta ao estado normal do botão
   })
 })
@@ -301,16 +308,16 @@ describe("recebimento do snapshot", () => {
     const { local, dados } = pastas()
     const ponte = criarPonte({ local, dados, tocar: campainha().tocar })
     fs.mkdirSync(path.join(dados, "integracoes"), { recursive: true })
-    fs.writeFileSync(path.join(dados, "integracoes", "rotina.json"), JSON.stringify({ porFonte: { greendocs: ["GreenDocs: lento"], zeev: ["Zeev: velho"] } }))
+    fs.writeFileSync(path.join(dados, "integracoes", "rotina.json"), JSON.stringify({ porFonte: { greendocs: ["GreenDocs: lento"], demandas: ["Demandas: velho"] } }))
     const snap = snapshot()
-    const r = await ponte.receberSnapshot("zeev", { snapshot: snap, alertas: ["Zeev: sem login"] })
+    const r = await ponte.receberSnapshot("demandas", { snapshot: snap, alertas: ["Demandas: sem login"] })
     expect(r.gravado).toBe(true)
-    const ultimo = JSON.parse(fs.readFileSync(path.join(dados, "integracoes", "zeev", "ultimo.json"), "utf8"))
+    const ultimo = JSON.parse(fs.readFileSync(path.join(dados, "integracoes", "demandas", "ultimo.json"), "utf8"))
     expect(ultimo).toEqual(snap)
-    expect(fs.existsSync(path.join(dados, "integracoes", "zeev", `${snap.data}.json`))).toBe(true)
+    expect(fs.existsSync(path.join(dados, "integracoes", "demandas", `${snap.data}.json`))).toBe(true)
     const rotina = JSON.parse(fs.readFileSync(path.join(dados, "integracoes", "rotina.json"), "utf8"))
-    expect(rotina.porFonte).toEqual({ greendocs: ["GreenDocs: lento"], zeev: ["Zeev: sem login"] })
-    expect(rotina.alertas).toEqual(["Zeev: sem login", "GreenDocs: lento"])
+    expect(rotina.porFonte).toEqual({ greendocs: ["GreenDocs: lento"], demandas: ["Demandas: sem login"] })
+    expect(rotina.alertas).toEqual(["GreenDocs: lento", "Demandas: sem login"]) // na ordem das fontes
     expect(ponte.estado().pcVistoEm).not.toBeNull()
   })
 
@@ -324,10 +331,10 @@ describe("recebimento do snapshot", () => {
   it("data só de verdade e perto de hoje (de 2 dias atrás a amanhã, no fuso do servidor)", async () => {
     const ponte = nova()
     for (const d of [diaLocal(-2), diaLocal(-1), diaLocal(), diaLocal(1)]) {
-      await expect(ponte.receberSnapshot("zeev", { snapshot: { ...snapshot(), data: d } }), d).resolves.toMatchObject({ gravado: expect.any(Boolean) })
+      await expect(ponte.receberSnapshot("demandas", { snapshot: { ...snapshot(), data: d } }), d).resolves.toMatchObject({ gravado: expect.any(Boolean) })
     }
     for (const d of [diaLocal(-3), diaLocal(2), "2099-12-31", "1999-01-01", "2026-02-30", "2026-13-01", "2026-00-10", "2026-11-31"]) {
-      await expect(ponte.receberSnapshot("zeev", { snapshot: { ...snapshot(), data: d } }), d).rejects.toMatchObject({ status: 400 })
+      await expect(ponte.receberSnapshot("demandas", { snapshot: { ...snapshot(), data: d } }), d).rejects.toMatchObject({ status: 400 })
     }
   })
 
@@ -338,18 +345,18 @@ describe("recebimento do snapshot", () => {
     const ruins = [
       ["greendocs", { snapshot: snap }],
       ["..", { snapshot: snap }],
-      ["../zeev", { snapshot: snap }],
-      ["zeev/..", { snapshot: snap }],
+      ["../demandas", { snapshot: snap }],
+      ["demandas/..", { snapshot: snap }],
       ["constructor", { snapshot: snap }],
-      ["zeev", null],
-      ["zeev", []],
-      ["zeev", {}],
-      ["zeev", { snapshot: [] }],
-      ["zeev", { snapshot: "texto" }],
-      ["zeev", { snapshot: { ...snap, data: "../../x" } }],
-      ["zeev", { snapshot: { ...snap, data: undefined } }],
-      ["zeev", { snapshot: snap, alertas: "texto" }],
-      ["zeev", { snapshot: snap, alertas: [1, 2] }],
+      ["demandas", null],
+      ["demandas", []],
+      ["demandas", {}],
+      ["demandas", { snapshot: [] }],
+      ["demandas", { snapshot: "texto" }],
+      ["demandas", { snapshot: { ...snap, data: "../../x" } }],
+      ["demandas", { snapshot: { ...snap, data: undefined } }],
+      ["demandas", { snapshot: snap, alertas: "texto" }],
+      ["demandas", { snapshot: snap, alertas: [1, 2] }],
     ]
     for (const [fonte, corpo] of ruins) {
       await expect(ponte.receberSnapshot(fonte, corpo), `${fonte} ${JSON.stringify(corpo)?.slice(0, 60)}`).rejects.toMatchObject({ status: expect.any(Number) })
@@ -361,27 +368,27 @@ describe("recebimento do snapshot", () => {
     const { local, dados } = pastas()
     const ponte = criarPonte({ local, dados, tocar: campainha().tocar })
     const atual = { ...snapshot(), data: diaLocal() }
-    await ponte.receberSnapshot("zeev", { snapshot: atual })
-    const arq = path.join(dados, "integracoes", "zeev", "ultimo.json")
+    await ponte.receberSnapshot("demandas", { snapshot: atual })
+    const arq = path.join(dados, "integracoes", "demandas", "ultimo.json")
     const antes = fs.readFileSync(arq, "utf8")
-    await expect(ponte.receberSnapshot("zeev", { snapshot: { ...atual, data: diaLocal(-1), solicitacoes: [] } })).rejects.toMatchObject({ status: 409 })
+    await expect(ponte.receberSnapshot("demandas", { snapshot: { ...atual, data: diaLocal(-1), solicitacoes: [] } })).rejects.toMatchObject({ status: 409 })
     expect(fs.readFileSync(arq, "utf8")).toBe(antes)
-    expect(fs.existsSync(path.join(dados, "integracoes", "zeev", `${diaLocal(-1)}.json`))).toBe(false)
-    await expect(ponte.receberSnapshot("zeev", { snapshot: { ...atual, solicitacoes: [] } })).resolves.toMatchObject({ gravado: true })
-    await expect(ponte.receberSnapshot("zeev", { snapshot: { ...atual, data: diaLocal(1) } })).resolves.toMatchObject({ gravado: true })
+    expect(fs.existsSync(path.join(dados, "integracoes", "demandas", `${diaLocal(-1)}.json`))).toBe(false)
+    await expect(ponte.receberSnapshot("demandas", { snapshot: { ...atual, solicitacoes: [] } })).resolves.toMatchObject({ gravado: true })
+    await expect(ponte.receberSnapshot("demandas", { snapshot: { ...atual, data: diaLocal(1) } })).resolves.toMatchObject({ gravado: true })
   })
 
   it("concluir com erro numa fonte grava a falha dela (fica vermelha na nuvem, o ultimo.json fica)", async () => {
     const { local, dados } = pastas()
     const ponte = criarPonte({ local, dados, tocar: campainha().tocar })
     const snap = snapshot()
-    await ponte.receberSnapshot("zeev", { snapshot: snap })
-    ponte.enfileirar("zeev")
+    await ponte.receberSnapshot("demandas", { snapshot: snap })
+    ponte.enfileirar("demandas")
     const p = ponte.proximo()
     ponte.concluir(p.id, { ok: false, erro: "sem login" })
     await ponte.gravado()
-    const falha = JSON.parse(fs.readFileSync(path.join(dados, "integracoes", "zeev", "falha.json"), "utf8"))
+    const falha = JSON.parse(fs.readFileSync(path.join(dados, "integracoes", "demandas", "falha.json"), "utf8"))
     expect(falha.erro).toBe("sem login")
-    expect(JSON.parse(fs.readFileSync(path.join(dados, "integracoes", "zeev", "ultimo.json"), "utf8"))).toEqual(snap)
+    expect(JSON.parse(fs.readFileSync(path.join(dados, "integracoes", "demandas", "ultimo.json"), "utf8"))).toEqual(snap)
   })
 })

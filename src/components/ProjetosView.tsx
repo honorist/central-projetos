@@ -20,11 +20,11 @@ import * as api from "@/lib/api"
 import { FASES, PRIORIDADES, STATUS_PROJETO, type Projeto, type Tarefa, type Visao } from "@/lib/tipos"
 import { docsDoProjeto, financeiroDoProjeto, hojeISO, zeevDoProjeto, type Financeiro } from "@/lib/vinculos"
 import { assinaturaFiltros, filtrarProjetos, pesoPrioridade, type FiltrosProjeto } from "@/lib/projetosLista"
-import { data, formatValor } from "@/lib/format"
+import { data, somaUsd, textoSoma } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { useLembrado } from "@/lib/lembrar"
 import { alternar, ordenarPor, type Ordem } from "@/lib/ordenar"
-import { Barra, CampoOpcao, Pilula, ThOrdenavel, Vazio } from "./comum"
+import { Barra, CampoOpcao, Pilula, ThOrdenavel, ValorUsd, Vazio } from "./comum"
 import { BotaoExportar } from "./BotaoExportar"
 import { BolinhaSaude } from "./Semaforo"
 import { saudeProjeto, type SaudeProjeto } from "@/lib/saudeProjeto"
@@ -404,6 +404,9 @@ function EscolherColunas({ colunas, mudar }: { colunas: Coluna[]; mudar: (c: Col
 
 function Tabela({ lista, ind, colunas, ordem, setOrdem }: { lista: Projeto[]; ind: Ind; colunas: Coluna[]; ordem: Ordem<Coluna>; setOrdem: (o: Ordem<Coluna>) => void }) {
   const salvar = useCentral(s => s.salvar)
+  // dinheiro em US$ com o R$ no mouse (30/11/2026): projeto em R$ converte pela PTAX do dia
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
+  const din = (v: number, moeda: string) => <ValorUsd valor={v} moeda={moeda} usdBrl={usdBrl} />
   const favs = useFavoritos()
   // favoritos (estrela) sempre no topo; dentro de cada grupo vale a ordem escolhida
   const linhas = useMemo(() => favoritosPrimeiro(ordenarPor(lista.map(p => ({ p, i: ind(p) })), ordem, ({ p, i }, col) => chaveColuna(p, i, col)), x => x.p.id, favs), [lista, ind, ordem, favs])
@@ -429,12 +432,12 @@ function Tabela({ lista, ind, colunas, ordem, setOrdem }: { lista: Projeto[]; in
       case "area": return <td key={col} className="px-2 text-xs">{p.area ?? "-"}</td>
       case "pep": return <td key={col} className="px-2 whitespace-nowrap font-mono text-xs">{p.pep ?? "-"}</td>
       case "fast": return <td key={col} className="px-2 text-xs">{p.fast ? <a href={`#/estudos/${p.fast}`} className="hover:text-primary hover:underline" title="Abrir o FAST na aba Estudos">#{p.fast}</a> : "-"}</td>
-      case "orcamento": return <td key={col} className="px-2 text-right tabular-nums whitespace-nowrap">{i.fin.budget > 0 ? formatValor(i.fin.budget, i.moeda) : <span className="text-muted-foreground">-</span>}</td>
-      case "real": return <td key={col} className="px-2 text-right tabular-nums whitespace-nowrap">{i.fin.temDados ? formatValor(i.fin.real, i.moeda) : semSap}</td>
-      case "compromisso": return <td key={col} className="px-2 text-right tabular-nums whitespace-nowrap">{i.fin.temDados ? formatValor(i.fin.compromisso, i.moeda) : semSap}</td>
+      case "orcamento": return <td key={col} className="px-2 text-right tabular-nums whitespace-nowrap">{i.fin.budget > 0 ? din(i.fin.budget, i.moeda) : <span className="text-muted-foreground">-</span>}</td>
+      case "real": return <td key={col} className="px-2 text-right tabular-nums whitespace-nowrap">{i.fin.temDados ? din(i.fin.real, i.moeda) : semSap}</td>
+      case "compromisso": return <td key={col} className="px-2 text-right tabular-nums whitespace-nowrap">{i.fin.temDados ? din(i.fin.compromisso, i.moeda) : semSap}</td>
       case "saldo": return (
         <td key={col} className={cn("px-2 text-right tabular-nums whitespace-nowrap", i.fin.temDados && i.fin.saldo < 0 && "text-destructive font-semibold")}>
-          {i.fin.temDados ? formatValor(i.fin.saldo, i.moeda) : semSap}
+          {i.fin.temDados ? din(i.fin.saldo, i.moeda) : semSap}
         </td>
       )
       case "rcs": return <td key={col} className="px-2 text-center">{i.rcsAbertas ? <Elo rota={rotaProjeto(p.id, "financeiro")} title="Ver as RCs no Financeiro do projeto">{i.rcsAbertas}</Elo> : <span className="text-muted-foreground">-</span>}</td>
@@ -543,6 +546,7 @@ function Quadro({ lista, ind, agrupar, colunas, mover }: {
   mover: (p: Projeto, valor: string) => void
 }) {
   const [sobre, setSobre] = useState<string | null>(null)
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
   const grupos = ["", ...colunas]
   const soltar = (e: DragEvent, coluna: string) => {
     e.preventDefault()
@@ -555,10 +559,11 @@ function Quadro({ lista, ind, agrupar, colunas, mover }: {
       {grupos.map(col => {
         const itens = lista.filter(p => (p[agrupar] ?? "") === col)
         if (!col && !itens.length) return null
-        // totais da coluna: orçamento (na moeda do primeiro com dado), docs parados e tarefas abertas
+        // totais da coluna: orçamento em US$ (cada projeto pela moeda dele, PTAX do dia; 30/11/2026), docs parados e tarefas abertas
         const inds = itens.map(ind)
-        const orcamento = inds.reduce((s, i) => s + (i.fin.budget > 0 ? i.fin.budget : 0), 0)
-        const moeda = inds.find(i => i.fin.budget > 0)?.moeda ?? "USD"
+        const somaOrc = somaUsd(inds.filter(i => i.fin.budget > 0).map(i => ({ valor: i.fin.budget, moeda: i.moeda })), usdBrl)
+        const orcamento = Object.values(somaOrc.porMoeda).reduce((s, v) => s + v, 0)
+        const orcTexto = textoSoma(somaOrc)
         const parados = inds.reduce((s, i) => s + i.docsParados, 0)
         const tarefas = inds.reduce((s, i) => s + i.tarefas, 0)
         return (
@@ -576,7 +581,7 @@ function Quadro({ lista, ind, agrupar, colunas, mover }: {
             </p>
             {itens.length > 0 && (
               <p className="mb-2 px-1 text-xs text-muted-foreground">
-                {orcamento > 0 && <span className="mr-2">{formatValor(orcamento, moeda)}</span>}
+                {orcamento > 0 && <span className="mr-2" title={orcTexto.titulo}>{orcTexto.texto}</span>}
                 {parados > 0 && <span className="mr-2 font-bold text-destructive">{parados} docs parados</span>}
                 {tarefas > 0 && <span>{tarefas} tarefas</span>}
               </p>
@@ -593,6 +598,8 @@ function Quadro({ lista, ind, agrupar, colunas, mover }: {
 
 /** Cartão: o nome é um link de verdade (data-linha para J/K) e o cartão inteiro abre o projeto; o menu não propaga o clique. */
 function CartaoProjeto({ p, i, arrastavel }: { p: Projeto; i: Indicadores; arrastavel?: boolean }) {
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
+  const din = (v: number) => <ValorUsd valor={v} moeda={i.moeda} usdBrl={usdBrl} />
   return (
     <div
       role="group"
@@ -611,11 +618,11 @@ function CartaoProjeto({ p, i, arrastavel }: { p: Projeto; i: Indicadores; arras
       {i.fin.temDados && i.fin.budget > 0 && (
         <div className="mt-2">
           <Barra total={i.fin.budget} fatias={[
-            { valor: i.fin.real, cor: "var(--marca-verde-escuro)", rotulo: "Real" },
-            { valor: i.fin.compromisso, cor: "var(--marca-lima)", rotulo: "Compromisso" },
+            { valor: i.fin.real, cor: "var(--marca-verde-escuro)", rotulo: "Realizado" },
+            { valor: i.fin.compromisso, cor: "var(--marca-lima)", rotulo: "Compromissado" },
           ]} />
           <p className="mt-1 text-xs text-muted-foreground">
-            Orçamento {formatValor(i.fin.budget, i.moeda)} · Realizado {formatValor(i.fin.real, i.moeda)} · Compromisso {formatValor(i.fin.compromisso, i.moeda)} · Saldo {formatValor(i.fin.saldo, i.moeda)}
+            Orçamento {din(i.fin.budget)} · Realizado {din(i.fin.real)} · Compromissado {din(i.fin.compromisso)} · Saldo {din(i.fin.saldo)}
           </p>
         </div>
       )}

@@ -8,7 +8,8 @@ import { AlarmClock, Check, FileClock, Mail, Receipt, Workflow } from "lucide-re
 import { useShallow } from "zustand/react/shallow"
 import type { Cobranca } from "@/lib/cobranca"
 import { NOME_TIPO, acoesDoHoje, agruparPorPessoa, agruparPorSistema, montarCobrancaAcoes, type Acao, type Grupo, type TipoAcao } from "@/lib/acoesHoje"
-import { formatValor, textoSoma } from "@/lib/format"
+import { textoSoma } from "@/lib/format"
+import { ValorUsd } from "./comum"
 import { rcsDoHoje } from "@/lib/hoje"
 import { useLembrado } from "@/lib/lembrar"
 import { ir } from "@/lib/rota"
@@ -102,7 +103,7 @@ export function PainelAcoesHoje() {
           {mostrarQuem && a.comVoce && a.tipo !== "todo" && <>, <b className="text-[var(--marca-verde-escuro)]">com você</b></>}
         </div>
       </td>
-      <td className="py-1.5 pr-3 text-right align-top text-sm font-bold whitespace-nowrap tabular-nums">{a.valor ? formatValor(a.valor.v, a.valor.moeda) : ""}</td>
+      <td className="py-1.5 pr-3 text-right align-top text-sm font-bold whitespace-nowrap tabular-nums">{a.valor ? <ValorUsd usd={a.valor.usd} brl={a.valor.brl} usdBrl={snaps.sap?.cambio?.usdBrl} /> : ""}</td>
       <td className="py-1.5 pr-2 text-right align-top"><DiasParado dias={a.dias} todo={a.tipo === "todo"} /></td>
       <td className="w-20 py-1.5 text-right align-top">
         {a.tipo === "todo" && (

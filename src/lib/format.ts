@@ -120,3 +120,56 @@ export function formatMes(isoMes: string): string {
   if (!ano || idx < 0 || idx > 11) return isoMes
   return `${meses[idx]}/${ano.slice(2)}`
 }
+
+/**
+ * Valor de dinheiro para a tela (30/11/2026): sempre em US$, com o R$ só no mouse.
+ * - usd conhecido (carteira do SAP, valor em US$ do SAP): mostra o US$; o R$ do title é o original
+ *   (brl) ou o US$ pela PTAX do dia;
+ * - só R$ (RC da ME5A, contrato) com PTAX do dia: converte para US$ e o R$ original vai no title;
+ * - só R$ sem câmbio do dia: mostra o R$ e marca semCambio (a tela avisa "sem câmbio"); nunca inventa taxa.
+ * formatoUsd troca o formato do US$ (ex.: "US$ 4.050 mil" ou sem centavos); fonteTaxa nomeia o câmbio no title.
+ */
+export interface DinheiroTela { texto: string; titulo?: string; semCambio: boolean; usd: number | null }
+export function dinheiroUsd(
+  v: { usd?: number; brl?: number },
+  usdBrl?: number,
+  formatoUsd: (n: number) => string = formatUSD,
+  fonteTaxa = "PTAX do dia",
+): DinheiroTela {
+  const taxa = usdBrl && usdBrl > 0 ? usdBrl : undefined
+  const ptax = taxa ? `${fonteTaxa}: US$ 1 = R$ ${taxa.toLocaleString("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}` : ""
+  if (v.usd !== undefined) {
+    const titulo = v.brl !== undefined ? `Valor original: ${formatBRL(v.brl)}` : taxa ? `${formatBRL(v.usd * taxa)} pela ${ptax}` : "Sem câmbio do dia: valor em R$ indisponível"
+    return { texto: formatoUsd(v.usd), titulo, semCambio: false, usd: v.usd }
+  }
+  if (v.brl === undefined) return { texto: "-", semCambio: false, usd: null }
+  if (taxa) {
+    const usd = v.brl / taxa
+    return { texto: formatoUsd(usd), titulo: `Valor original: ${formatBRL(v.brl)} (convertido pela ${ptax})`, semCambio: false, usd }
+  }
+  return { texto: formatBRL(v.brl), titulo: "Sem câmbio do dia: valor original em R$, sem conversão para US$", semCambio: true, usd: null }
+}
+
+/** Mesmo que dinheiroUsd a partir de valor + moeda (BRL, USD ou vazio = US$ da carteira do SAP). Outra moeda sai como está. */
+export function dinheiroNaMoeda(valor: number, moeda: string | undefined, usdBrl?: number, formatoUsd?: (n: number) => string, fonteTaxa?: string): DinheiroTela {
+  if (moeda === "BRL") return dinheiroUsd({ brl: valor }, usdBrl, formatoUsd, fonteTaxa)
+  if (!moeda || moeda === "USD") return dinheiroUsd({ usd: valor }, usdBrl, formatoUsd, fonteTaxa)
+  return { texto: formatValor(valor, moeda), titulo: `Valor em ${moeda}, sem conversão para US$`, semCambio: true, usd: null }
+}
+
+/** Texto corrido (botão, email, CSV): "US$ 100,00" ou "R$ 500,00 (sem câmbio)". */
+export const textoUsd = (d: DinheiroTela): string => (d.semCambio ? `${d.texto} (sem câmbio)` : d.texto)
+
+/**
+ * Número de um valor em R$ que veio como texto (Zeev: "R$ 76.000,00", "76.000,00", "6992097.18" ou "76000").
+ * undefined quando não é um número (texto livre fica como está na tela).
+ */
+export function numeroDeReais(s?: string): number | undefined {
+  const t = String(s ?? "").replace(/^R\$\s*/, "").trim()
+  if (!t) return undefined
+  let n: number
+  if (/^-?\d{1,3}(\.\d{3})*(,\d+)?$/.test(t) || /^-?\d+,\d+$/.test(t)) n = Number(t.replace(/\./g, "").replace(",", "."))
+  else if (/^-?\d+(\.\d+)?$/.test(t)) n = Number(t)
+  else return undefined
+  return Number.isFinite(n) ? n : undefined
+}

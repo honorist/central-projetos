@@ -17,7 +17,7 @@ import { useCentral } from "@/store/useCentral"
 import { Contador } from "./comum"
 import { JanelaTermo } from "./JanelaTermo"
 import { Bolinha } from "./Semaforo"
-import { formatBRL } from "@/lib/format"
+import { dinheiroNaMoeda, formatBRL, textoUsd } from "@/lib/format"
 import { useSerieSap } from "@/lib/useSerieSap"
 import { saldoAcabaEm, saldoPerto } from "@/lib/projetosHoje"
 import { FisicoFinanceiroCompacto } from "./FisicoFinanceiro"
@@ -27,8 +27,14 @@ const mil = (v: number) => `${Math.round(v / 1000).toLocaleString("pt-BR")} mil`
 const usd = (v: number) => `US$ ${mil(v)}`
 /** O equivalente em R$ pela PTAX do dia (29/11/2026); sem câmbio, avisa. */
 const emReais = (valorUsd: number, usdBrl?: number) => (usdBrl ? `Em R$ pela PTAX: ${formatBRL(valorUsd * usdBrl)}` : "Sem câmbio do dia: valor em R$ indisponível")
-/** Valor na moeda do projeto (o SAP manda em US$; projeto em R$ sai em R$). */
-const naMoeda = (v: number, moeda: string) => (moeda === "BRL" ? formatBRL(v) : usd(v))
+/**
+ * Valor do projeto em US$ (30/11/2026): projeto em R$ converte pela PTAX do dia e o R$ original vai junto
+ * (isto só aparece no mouse, dentro da Dica); sem câmbio, o R$ com o aviso "sem câmbio".
+ */
+const naMoeda = (v: number, moeda: string, usdBrl?: number) => {
+  const d = dinheiroNaMoeda(v, moeda, usdBrl, usd)
+  return moeda === "BRL" && d.usd !== null ? `${d.texto} (${formatBRL(v)})` : textoUsd(d)
+}
 
 type Filtro = "rcs" | "docs" | null
 const COR_TERMO = { ok: "bg-[var(--marca-verde)]", andamento: "bg-[var(--status-warning)]", nao: "bg-muted-foreground/40" } as const
@@ -153,7 +159,7 @@ export function PainelProjetosHoje() {
                       {l.fisico && !("erro" in l.fisico) && l.fisico.realizado !== undefined && <span className="mt-1 block"><FisicoFinanceiroCompacto fisico={l.fisico} fin={l.orcamento ? { orcamento: l.orcamento.orcamento, realizado: l.orcamento.realizado, compromisso: l.orcamento.compromissado } : null} /></span>}</td>
                     <td className="pr-3">
                       {!l.orcamento ? <span className="text-2xs text-muted-foreground">sem dado do SAP</span> : (
-                        <Dica conteudo={<>Realizado: {naMoeda(l.orcamento.realizado, l.orcamento.moeda)}<br />Compromissado: {naMoeda(l.orcamento.compromissado, l.orcamento.moeda)}<br />Saldo: {naMoeda(l.orcamento.saldo, l.orcamento.moeda)}<br />Orçamento: {naMoeda(l.orcamento.orcamento, l.orcamento.moeda)}{l.orcamento.moeda !== "BRL" && <><br /><span className="opacity-80">{emReais(l.orcamento.orcamento, snaps.sap?.cambio?.usdBrl)} (orçamento)</span></>}</>}>
+                        <Dica conteudo={<>Realizado: {naMoeda(l.orcamento.realizado, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}<br />Compromissado: {naMoeda(l.orcamento.compromissado, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}<br />Saldo: {naMoeda(l.orcamento.saldo, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}<br />Orçamento: {naMoeda(l.orcamento.orcamento, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}{l.orcamento.moeda !== "BRL" && <><br /><span className="opacity-80">{emReais(l.orcamento.orcamento, snaps.sap?.cambio?.usdBrl)} (orçamento)</span></>}</>}>
                           <span className="inline-flex cursor-help items-center gap-2">
                             <span className="flex h-2 w-16 overflow-hidden rounded-full bg-muted">
                               <span className="h-full bg-[var(--marca-verde-escuro)] transition-[width] duration-1000 ease-out" style={{ width: montado ? `${l.orcamento.barraRealizado * 100}%` : 0 }} />
