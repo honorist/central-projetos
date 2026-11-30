@@ -162,7 +162,7 @@ describe("store: recarga por fonte e set só quando mudou", () => {
   it("carrega tudo na primeira vez", async () => {
     versoes = { projetos: 1, tarefas: 1, integracoes: 10, "integracoes:sap": 5, "integracoes:zeev": 6 }
     await useCentral.getState().carregar()
-    expect(chamadas.filter(c => c.startsWith("snapshot:"))).toHaveLength(8)
+    expect(chamadas.filter(c => c.startsWith("snapshot:"))).toHaveLength(9) // 9 fontes: cronogramas entrou em 30/11/2026
     expect(useCentral.getState().versoes["integracoes:sap"]).toBe(5)
   })
 

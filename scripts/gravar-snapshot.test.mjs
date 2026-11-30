@@ -186,3 +186,10 @@ describe("bloco provável do item do GreenDocs (empresa.codigoDocumento da confi
     expect(blocoProvavel({ comQuem: "Outra Pessoa", item: "000-U-YYY-0001" })).toBeUndefined()
   })
 })
+
+describe("normalizar cronogramas (30/11/2026)", () => {
+  it("guarda pasta, nomes, resumos, erros e o PC que leu", () => {
+    const s = normalizar("cronogramas", { pasta: "pasta-c", arquivos: ["A.mpp"], resumos: { "A.mpp": { previsto: 1 } }, erros: { "B.mpp": "x" }, pc: "PC1", alertas: ["y"] }, null, "2026-11-30")
+    expect(s).toMatchObject({ data: "2026-11-30", ok: true, pasta: "pasta-c", arquivos: ["A.mpp"], resumos: { "A.mpp": { previsto: 1 } }, erros: { "B.mpp": "x" }, pc: "PC1", alertas: ["y"] })
+  })
+})

@@ -25,7 +25,7 @@ import { logar } from "./log.mjs"
 // cobrancas: registro de cada e-mail de cobrança montado na Central (29/11/2026); "enviada" é calculado na tela pelos Enviados
 // apps: as APPs (Análise de Problemas Potenciais, P-PC-0291) de cada projeto, uma por registro (app_...)
 export const COLECOES = ["projetos", "tarefas", "notas", "pessoas", "visoes", "descartes", "semanas", "fixados", "clientes", "reports", "gestaofel", "apps", "cobrancas"]
-export const FONTES = ["sap", "zeev", "greendocs", "alocados", "engv10", "outlook", "rainbow", "demandas"]
+export const FONTES = ["sap", "zeev", "greendocs", "alocados", "engv10", "outlook", "rainbow", "demandas", "cronogramas"]
 
 const PREFIXO = { projetos: "p", tarefas: "t", notas: "n", pessoas: "u", visoes: "v", descartes: "d", semanas: "s", fixados: "f", clientes: "c", reports: "r", gestaofel: "fel", apps: "app", cobrancas: "cob" }
 const RE_ID = /^[a-z]+_[a-z0-9]+$/

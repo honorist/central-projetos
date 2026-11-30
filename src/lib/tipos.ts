@@ -283,6 +283,8 @@ export interface ResumoCronograma {
   realizado?: number
   desvio?: number
   fonte: string
+  /** veio da coleta do PC do trabalho: a pasta da carteira não abre neste computador */
+  daColeta?: DaColeta
   /** término: linha de base e o atual (tendência) */
   baseline?: string
   tendencia?: string
@@ -893,6 +895,16 @@ export interface SnapshotDemandas extends SnapshotBase {
   projetos: { id: number; rotulo: string }[]
   consultores: string[]
 }
+/** Cronogramas lidos no PC do trabalho (pasta da carteira na rede interna, 30/11/2026). */
+export interface SnapshotCronogramas extends SnapshotBase {
+  pasta: string
+  arquivos: string[]
+  resumos: Record<string, ResumoCronograma>
+  erros?: Record<string, string>
+  pc?: string
+}
+/** Lista ou resumo que veio da coleta do PC do trabalho (a pasta não abre aqui). */
+export interface DaColeta { coletadoEm: string; pc?: string }
 
 export interface Snapshots {
   sap: SnapshotSap | null
@@ -903,6 +915,7 @@ export interface Snapshots {
   outlook: SnapshotOutlook | null
   rainbow: SnapshotRainbow | null
   demandas: SnapshotDemandas | null
+  cronogramas: SnapshotCronogramas | null
 }
 
 export type Fonte = keyof Snapshots

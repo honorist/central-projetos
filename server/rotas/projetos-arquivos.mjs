@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process"
 import path from "node:path"
 import { PASTA_CRONOGRAMAS, lerCronograma, listarCronogramas } from "../../scripts/cronograma-ler.mjs"
+import { listaComReserva, resumoComReserva } from "../cronogramas.mjs"
 import { buscarConteudo } from "../arquivos-conteudo.mjs"
 import { caminhoNoProjeto, contarNovidades, linkSharePoint, listarArquivosProjeto, listarPasta, salvarArquivoProjeto } from "../arquivos-projeto.mjs"
 import { PASTA_PROJETOS, caminhoPasta, gerarAta, listarPastas } from "../ata-implantacao.mjs"
@@ -22,8 +23,9 @@ export function criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd
   return async function rotasProjetosArquivos(req, res, url, { a, b, c }) {
     // cronogramas da carteira: só os NOMES; o conteúdo só é lido do arquivo ligado ao projeto
     if (a === "cronogramas" && b === "arquivos" && req.method === "GET") {
-      try { responder(res, 200, { pasta: PASTA_CRONOGRAMAS, arquivos: listarCronogramas() }) }
-      catch (e) { responder(res, 502, { erro: `Pasta dos cronogramas não abriu: ${e.message}` }) }
+      // fora da rede da empresa vale a última coleta do PC do trabalho (30/11/2026)
+      try { responder(res, 200, await listaComReserva({ listar: () => listarCronogramas(), pasta: PASTA_CRONOGRAMAS, snapshot: () => armazem.snapshot("cronogramas") })) }
+      catch (e) { responder(res, 502, { erro: e.message }) }
       return true
     }
 
@@ -32,7 +34,7 @@ export function criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd
       const { registros } = await armazem.listar("projetos")
       const alvo = registros.filter(p => p.cronograma && !p.arquivado && p.status !== "Concluído" && p.status !== "Cancelado")
       const pares = await Promise.all(alvo.map(async p => {
-        try { const r = await lerCronograma(p.cronograma); return [p.id, { previsto: r.previsto, realizado: r.realizado, desvio: r.desvio, dataStatus: r.dataStatus }] }
+        try { const r = await resumoComReserva({ ler: a => lerCronograma(a), arquivo: p.cronograma, snapshot: () => armazem.snapshot("cronogramas") }); return [p.id, { previsto: r.previsto, realizado: r.realizado, desvio: r.desvio, dataStatus: r.dataStatus }] }
         catch (e) { return [p.id, { erro: e.message }] }
       }))
       responder(res, 200, Object.fromEntries(pares))
@@ -167,7 +169,7 @@ export function criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd
     if (a === "projetos" && b && c === "cronograma" && req.method === "GET") {
       const p = await armazem.obter("projetos", b)
       if (!p?.cronograma) { responder(res, 404, { erro: "Projeto sem cronograma ligado" }); return true }
-      try { responder(res, 200, await lerCronograma(p.cronograma)) }
+      try { responder(res, 200, await resumoComReserva({ ler: a => lerCronograma(a), arquivo: p.cronograma, snapshot: () => armazem.snapshot("cronogramas") })) }
       catch (e) { responder(res, 502, { erro: e.message }) }
       return true
     }

@@ -176,6 +176,7 @@ export function IntegracoesView() {
     outlook: snaps.outlook ? `${snaps.outlook.emails.length} emails importantes, ${snaps.outlook.agenda.length} compromissos` : "",
     rainbow: snaps.rainbow ? `${snaps.rainbow.contratos.length} contratos, ${snaps.rainbow.contratos.flatMap(c => c.empresas).flatMap(e => e.pendencias).length} documentos pendentes` : "",
     demandas: snaps.demandas ? `${snaps.demandas.demandas.length} demandas e notas` : "",
+    cronogramas: snaps.cronogramas ? `${snaps.cronogramas.arquivos.length} cronogramas na pasta, ${Object.keys(snaps.cronogramas.resumos).length} lidos${snaps.cronogramas.pc ? ` no ${snaps.cronogramas.pc}` : ""}` : "",
   }
   return (
     <div className="space-y-4">

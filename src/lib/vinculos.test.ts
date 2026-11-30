@@ -34,7 +34,7 @@ const snaps: Snapshots = {
   alocados: { data: "", coletadoEm: "", ok: true, projetos: [{ id: "a1", codigo: "EPJ-0500-0001", nome: "X" }], backlog: [] },
   engv10: null,
   outlook: null,
-  rainbow: null, demandas: null,
+  rainbow: null, demandas: null, cronogramas: null,
 }
 
 describe("PEP", () => {

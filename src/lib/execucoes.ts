@@ -8,7 +8,7 @@ import * as api from "@/lib/api"
 import { useCentral } from "@/store/useCentral"
 
 /** Sistemas na ordem do painel (os mesmos coletores do servidor). */
-export const SISTEMAS = ["sap", "zeev", "greendocs", "alocados", "engv10", "outlook", "rainbow", "demandas"] as const
+export const SISTEMAS = ["sap", "zeev", "greendocs", "alocados", "engv10", "outlook", "rainbow", "demandas", "cronogramas"] as const
 
 let ultimo: Record<string, api.Execucao> = {}
 const ouvintes = new Set<(e: Record<string, api.Execucao>) => void>()

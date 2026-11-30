@@ -38,7 +38,13 @@ describe("orquestrador", () => {
     // no Windows fica tudo como está
     expect(passosNaPlataforma(TAREFAS.zeev.passos(), "win32").length).toBe(3)
     expect(fontesDaRodada("tudo", "win32")).toEqual(FONTES)
-    expect(fontesDaRodada("web", "win32")).toEqual(FONTES.filter(f => f !== "sap"))
+    // cronogramas: a pasta da carteira está na rede da empresa, vai com o SAP (PC do trabalho), não na "web" (30/11/2026)
+    expect(fontesDaRodada("web", "win32")).toEqual(FONTES.filter(f => f !== "sap" && f !== "cronogramas"))
+    expect(fontesDaRodada("sap-rodada", "win32")).toEqual(["sap", "cronogramas"])
+    expect(fontesDaRodada("tudo", "linux")).not.toContain("cronogramas")
+    expect(semPreRequisito("cronogramas", {}, { plataforma: "linux", pastaCronogramas: process.cwd() })).toMatch(/rede interna/)
+    expect(semPreRequisito("cronogramas", {}, { plataforma: "win32", pastaCronogramas: path.join(process.cwd(), "pasta-que-nao-existe") })).toMatch(/rede interna/)
+    expect(semPreRequisito("cronogramas", {}, { plataforma: "win32", pastaCronogramas: process.cwd() })).toBe("")
     for (const r of ["tudo", "web", "rapido"]) {
       const f = fontesDaRodada(r, "linux")
       expect(f).not.toContain("sap")
@@ -319,10 +325,10 @@ describe("orquestrador", () => {
     expect(estado().status).toBeUndefined() // saiu da fila sem começar
   }, 20000)
 
-  it("'web' roda todas as fontes menos o SAP (PC sem SAP GUI, 29/11/2026)", async () => {
+  it("'web' roda todas as fontes menos o SAP e os cronogramas (PC sem SAP GUI, 29/11 e 30/11/2026)", async () => {
     for (const f of FONTES) TAREFAS[f].passos = curto(50)
     iniciar("web")
-    expect(await aguardar(() => FONTES.filter(f => f !== "sap").every(f => estado()[f].estado === "ok"))).toBe(true)
+    expect(await aguardar(() => FONTES.filter(f => f !== "sap" && f !== "cronogramas").every(f => estado()[f].estado === "ok"))).toBe(true)
     expect(estado().sap.estado).not.toBe("rodando")
     expect(estado().sap.estado).not.toBe("fila")
   }, 20000)
@@ -335,7 +341,7 @@ describe("orquestrador", () => {
       let maximo = 0
       const ok = await aguardar(() => {
         maximo = Math.max(maximo, Object.values(estado()).filter(x => x.estado === "rodando").length)
-        return FONTES.filter(f => f !== "sap").every(f => estado()[f].estado === "ok")
+        return FONTES.filter(f => f !== "sap" && f !== "cronogramas").every(f => estado()[f].estado === "ok")
       }, 15000)
       expect(ok).toBe(true)
       expect(maximo).toBe(1)
@@ -348,7 +354,7 @@ describe("orquestrador", () => {
     let maximo = 0
     const ok = await aguardar(() => {
       maximo = Math.max(maximo, Object.values(estado()).filter(x => x.estado === "rodando").length)
-      return FONTES.filter(f => f !== "sap").every(f => estado()[f].estado === "ok")
+      return FONTES.filter(f => f !== "sap" && f !== "cronogramas").every(f => estado()[f].estado === "ok")
     }, 15000)
     expect(ok).toBe(true)
     expect(maximo).toBeGreaterThan(1)

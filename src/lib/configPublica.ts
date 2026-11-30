@@ -102,7 +102,7 @@ export function assinaturaPortal(cfg: ConfigPublica = config()): string {
 
 /** Nome de cada fonte de dado como aparece na tela. */
 export function nomesFonte(cfg: ConfigPublica = config()): Record<Fonte, string> {
-  return { sap: "SAP", zeev: "Zeev", greendocs: "GreenDocs", alocados: rotulo("alocados", cfg), engv10: "EngV10", outlook: "Outlook", rainbow: "Rainbow", demandas: rotulo("demandas", cfg) }
+  return { sap: "SAP", zeev: "Zeev", greendocs: "GreenDocs", alocados: rotulo("alocados", cfg), engv10: "EngV10", outlook: "Outlook", rainbow: "Rainbow", demandas: rotulo("demandas", cfg), cronogramas: "Cronogramas" }
 }
 
 /** Número de documento do GreenDocs de exemplo, com o código da entidade da configuração (000-U-<código>-0001). */

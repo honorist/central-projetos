@@ -440,7 +440,7 @@ export async function ataImplantacao(id: string, dados: { celulas: unknown; hoje
 }
 
 /** Nomes dos cronogramas (.mpp) da pasta da carteira: só nomes, nenhum é aberto. */
-export const cronogramasArquivos = () => chamar<{ pasta: string; arquivos: string[] }>("/api/cronogramas/arquivos")
+export const cronogramasArquivos = () => chamar<{ pasta: string; arquivos: string[]; daColeta?: import("./tipos").DaColeta }>("/api/cronogramas/arquivos")
 /** O cronograma ligado ao projeto (só ele é lido): físico, término, curva prevista e marcos. */
 export const cronogramaDoProjeto = (id: string) => chamar<import("./tipos").ResumoCronograma>(`/api/projetos/${encodeURIComponent(id)}/cronograma`, { signal: AbortSignal.timeout(180000) })
 

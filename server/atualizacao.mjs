@@ -17,6 +17,8 @@ import { SISTEMAS_COFRE, criarCofre } from "./cofre.mjs"
 import { DIR_LOGS, logar } from "./log.mjs"
 import { acharSapLogon } from "../scripts/sap-motor.mjs"
 import { obterConfig } from "./config.mjs"
+import { PASTA_CRONOGRAMAS } from "../scripts/cronograma-ler.mjs"
+import { AVISO_REDE } from "./cronogramas.mjs"
 
 const cofre = criarCofre()
 const TMP = path.join(os.tmpdir(), "central-entrada")
@@ -42,6 +44,8 @@ export const TAREFAS = {
   outlook: { rotulo: "Outlook", trava: "outlook", passos: coletor("outlook-coletar.mjs", "outlook") },
   rainbow: { rotulo: "Rainbow", trava: "rainbow", passos: coletor("rainbow-coletar.mjs", "rainbow") },
   demandas: { rotulo: obterConfig().demandas.nome, trava: "demandas", passos: coletor("demandas-coletar.mjs", "demandas") },
+  // pasta da carteira na rede interna da empresa: só no PC do trabalho, junto com o SAP (30/11/2026)
+  cronogramas: { rotulo: "Cronogramas", trava: "cronogramas", passos: coletor("cronogramas-coletar.mjs", "cronogramas") },
 }
 export const FONTES = Object.keys(TAREFAS)
 
@@ -64,7 +68,9 @@ export const AVULSAS = {
 // ---- o que só roda no Windows (SAP GUI scripting, COM do Outlook, pastas do OneDrive)
 const ehSap = tarefa => tarefa === "sap" || /^sap-/.test(tarefa) || /^(rc|pedido):/.test(tarefa)
 /** Fontes que dependem do Windows: ficam fora das rodadas em outro sistema (servidor Linux). */
-const FONTES_SO_WINDOWS = new Set(["sap", "outlook"])
+const FONTES_SO_WINDOWS = new Set(["sap", "outlook", "cronogramas"])
+/** Vão com o SAP (PC do trabalho), fora da rodada "web" do PC de casa. */
+export const DO_PC_DO_TRABALHO = ["sap", "cronogramas"]
 /** Passos que gravam nas pastas de projeto do OneDrive (não existem no servidor). */
 const PASSO_DE_PASTA = /(?:^|[\\/])pasta-[\w-]+\.mjs$/
 
@@ -77,7 +83,7 @@ export function passosNaPlataforma(passos, plataforma = process.platform) {
 export function fontesDaRodada(tarefa, plataforma = process.platform) {
   // "web" = tudo menos o SAP: a rodada agendada do PC sem SAP GUI (29/11/2026);
   // "sap-rodada" = só o SAP, como rodada (os alertas dele vão para o rotina.json; revisão 29/11)
-  const fontes = tarefa === "web" ? FONTES.filter(f => f !== "sap") : tarefa === "sap-rodada" ? ["sap"] : FONTES
+  const fontes = tarefa === "web" ? FONTES.filter(f => !DO_PC_DO_TRABALHO.includes(f)) : tarefa === "sap-rodada" ? DO_PC_DO_TRABALHO : FONTES
   return plataforma === "win32" ? fontes : fontes.filter(f => !FONTES_SO_WINDOWS.has(f))
 }
 
@@ -99,7 +105,8 @@ export function avisoPlataforma(plataforma = process.platform) {
 }
 
 /** O que falta neste PC para o coletor rodar; "" quando pode rodar. Exportado para teste. */
-export function semPreRequisito(tarefa, env, { sapGui, plataforma = process.platform } = {}) {
+export function semPreRequisito(tarefa, env, { sapGui, plataforma = process.platform, pastaCronogramas = PASTA_CRONOGRAMAS } = {}) {
+  if (tarefa === "cronogramas" && (plataforma !== "win32" || !(pastaCronogramas && fs.existsSync(pastaCronogramas)))) return `${AVISO_REDE} Coleta pulada neste PC`
   if (plataforma !== "win32" && (ehSap(tarefa) || tarefa === "outlook")) return `${ehSap(tarefa) ? "SAP" : "Outlook"} só no Windows (SAP GUI e Outlook rodam no PC): coleta pulada neste servidor`
   if (ehSap(tarefa) && !(sapGui ?? sapGuiInstalado())) return "SAP GUI não encontrado neste PC (nem no registro do Windows nem nas pastas do SAP): coleta do SAP pulada. Se ele estiver instalado, crie a variável de ambiente do Windows SAP_LOGON_EXE com o caminho do saplogon.exe e reinicie a Central"
   if (tarefa === "engv10" && !(env.ENGV10_EMAIL && env.ENGV10_PASSWORD)) return "sem a senha do EngV10 no cofre: coleta pulada (grave em Integrações > Senhas dos sistemas)"

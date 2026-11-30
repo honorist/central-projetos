@@ -32,7 +32,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms))
 
 describe("fontes que vão pela ponte", () => {
   it("SAP e as partes dele, Outlook e demandas; as outras rodam na nuvem", () => {
-    expect(FONTES_PONTE).toEqual(["sap", "outlook", "demandas"])
+    expect(FONTES_PONTE).toEqual(["sap", "outlook", "demandas", "cronogramas"])
     for (const t of ["sap", "sap-rcs", "sap-budget", "sap-projeto:p_1", "rc:1012345678", "pedido:4500000001", "outlook", "demandas"]) expect(ehDaPonte(t), t).toBe(true)
     for (const t of ["greendocs", "alocados", "engv10", "status", "gd-projeto:p_1", "tudo", "web", "rapido", "sap-rodada", "", undefined]) expect(ehDaPonte(t), String(t)).toBe(false)
     expect(fonteDaTarefa("sap-rcs")).toBe("sap")

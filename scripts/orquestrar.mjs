@@ -6,7 +6,7 @@
 
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { FONTES, estado, iniciar } from "../server/atualizacao.mjs"
+import { DO_PC_DO_TRABALHO, FONTES, estado, iniciar } from "../server/atualizacao.mjs"
 
 const espera = ms => new Promise(r => setTimeout(r, ms))
 const dur = ms => { const s = Math.round(ms / 1000); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}min ${String(s % 60).padStart(2, "0")}s` }
@@ -14,7 +14,7 @@ const dur = ms => { const s = Math.round(ms / 1000); return s < 60 ? `${s}s` : `
 async function main(args) {
   const pedidas = args.length && !args.includes("tudo") ? args : ["tudo"]
   // "web" = tudo menos o SAP (PC sem SAP GUI, 29/11/2026)
-  const alvo = pedidas[0] === "tudo" ? FONTES : pedidas[0] === "web" ? FONTES.filter(f => f !== "sap") : pedidas[0] === "sap-rodada" ? ["sap"] : pedidas
+  const alvo = pedidas[0] === "tudo" ? FONTES : pedidas[0] === "web" ? FONTES.filter(f => !DO_PC_DO_TRABALHO.includes(f)) : pedidas[0] === "sap-rodada" ? DO_PC_DO_TRABALHO : pedidas
   for (const f of pedidas) iniciar(f)
   const inicio = Date.now()
   const antes = {}

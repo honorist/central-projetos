@@ -6,7 +6,7 @@ import { apoioDo, cfeEstimado, comprasDoProjeto, datasDoCronograma, destaqueDo, 
 const base = { criadoEm: "2026-10-01T00:00:00Z", atualizadoEm: "2026-10-01T00:00:00Z" }
 const projeto = (x: Partial<Projeto>): Projeto => ({ id: "p_1", nome: "Medição de gás", pep: "504-E.99.9.00002", ...base, ...x })
 const tarefa = (x: Partial<Tarefa>): Tarefa => ({ id: `t_${Math.random().toString(36).slice(2)}`, titulo: "x", projetoId: "p_1", status: "A fazer", ...base, ...x })
-const snaps: Snapshots = { sap: null, zeev: null, greendocs: null, alocados: null, engv10: null, outlook: null, rainbow: null, demandas: null }
+const snaps: Snapshots = { sap: null, zeev: null, greendocs: null, alocados: null, engv10: null, outlook: null, rainbow: null, demandas: null, cronogramas: null }
 
 describe("compras do projeto", () => {
   it("RCs (com o pedido quando já virou) e pedidos sem RC conhecida; mais recentes primeiro; marca as do mês", () => {

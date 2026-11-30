@@ -104,7 +104,7 @@ describe("Zeev: tempo das etapas, contratos, repetidos e ligação com o projeto
 
 describe("relatório semanal", () => {
   it("só projetos com algo a dizer; tarefa que vence entra", () => {
-    const snaps = { sap: null, zeev: null, greendocs: null, alocados: null, engv10: null, outlook: null, rainbow: null, demandas: null }
+    const snaps = { sap: null, zeev: null, greendocs: null, alocados: null, engv10: null, outlook: null, rainbow: null, demandas: null, cronogramas: null }
     const r = relatorioSemanal([P], snaps, [{ id: "t_1", titulo: "Emitir RC", projetoId: "p_1", status: "A fazer", prazo: "2026-10-25", criadoEm: "", atualizadoEm: "" }], "2026-10-23")
     expect(r[0].vence).toEqual(["Emitir RC (prazo 25/10/2026)"])
   })

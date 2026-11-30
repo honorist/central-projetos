@@ -13,7 +13,7 @@ const snaps: Snapshots = {
   alocados: { data: "", coletadoEm: "", ok: true, projetos: [{ id: "126", nome: "Vestiário", recebido: "2026-10-12", projetista: "ALICE" }], backlog: [] },
   engv10: { data: "", coletadoEm: "", ok: true, fasts: [{ numero: 77, titulo: "F", criadoEm: "2026-09-01T10:00:00Z", status: "Aprovado" }] },
   outlook: { data: "", coletadoEm: "", ok: true, emails: [{ id: "e1", assunto: "FAST 77: parecer", recebido: "2026-10-20T23:30:00Z", de: "Carlos" }], agenda: [{ id: "c1", assunto: "Kickoff Estação de Medição", inicio: "2026-10-27T13:00:00" }] },
-  rainbow: null, demandas: null,
+  rainbow: null, demandas: null, cronogramas: null,
 }
 const tarefas: Tarefa[] = [{ id: "t_1", titulo: "Cobrar", projetoId: "p_1", status: "Feito", criadoEm: "2026-10-03T12:00:00Z", atualizadoEm: "", concluidaEm: "2026-10-04T12:00:00Z" }]
 const notas: Nota[] = [{ id: "n_1", projetoId: "p_1", titulo: "Ata 1", data: "2026-10-06", tipo: "Ata", texto: "", ...base }]

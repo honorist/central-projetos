@@ -24,7 +24,7 @@ type Mapa = {
 }
 
 const COLECOES: Colecao[] = ["projetos", "tarefas", "notas", "pessoas", "visoes", "descartes", "semanas", "fixados", "clientes", "reports", "apps", "cobrancas"]
-const FONTES = ["sap", "zeev", "greendocs", "alocados", "engv10", "outlook", "rainbow", "demandas"] as const
+const FONTES = ["sap", "zeev", "greendocs", "alocados", "engv10", "outlook", "rainbow", "demandas", "cronogramas"] as const
 
 export interface ConflitoEdicao {
   colecao: Colecao
@@ -75,7 +75,7 @@ const versoesConhecidas = new Map<string, string>()
 // o registro da tela por uma cópia lida antes dessa gravação (não é limpo na recarga, ao contrário do de cima)
 const minhasGravacoes = new Map<string, string>()
 
-const SNAPS_VAZIOS: Snapshots = { sap: null, zeev: null, greendocs: null, alocados: null, engv10: null, outlook: null, rainbow: null, demandas: null }
+const SNAPS_VAZIOS: Snapshots = { sap: null, zeev: null, greendocs: null, alocados: null, engv10: null, outlook: null, rainbow: null, demandas: null, cronogramas: null }
 const EXCLUIDO: Partial<Record<Colecao, string>> = { projetos: "Projeto excluído", tarefas: "Tarefa excluída", notas: "Nota excluída", visoes: "Visão apagada", fixados: "Item desafixado", descartes: "Voltou para a lista", pessoas: "Pessoa excluída", semanas: "Semana excluída", clientes: "Cliente excluído", reports: "Report excluído", apps: "APP excluída" }
 
 function substituir<T extends Base>(lista: T[], r: T): T[] {
