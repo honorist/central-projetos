@@ -1,0 +1,46 @@
+// Menu do topo com o nome de quem está logado (29/11/2026): trocar senha e sair.
+
+import { useState } from "react"
+import { KeyRound, LogOut, MonitorSmartphone, UserRound } from "lucide-react"
+import { toast } from "sonner"
+import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { sair, sairDeTodos } from "@/lib/api"
+import { confirmar } from "@/lib/confirmar"
+import { ROTULO_PAPEL, type Usuario } from "@/lib/acesso"
+import { DialogoTrocarSenha } from "./TrocarSenha"
+
+/** Sem a sessão, a página volta para a tela de login (recarregar limpa o store). */
+const paraOLogin = () => window.location.reload()
+
+export function MenuUsuario({ usuario }: { usuario: Usuario }) {
+  const [trocar, setTrocar] = useState(false)
+  return (
+    <>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" title={usuario.email} className="max-w-44 gap-1.5">
+            <UserRound className="size-4 shrink-0" /><span className="hidden truncate sm:inline">{usuario.nome}</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-60">
+          <DropdownMenuLabel className="font-normal">
+            <span className="block font-semibold">{usuario.nome}</span>
+            <span className="block text-xs text-muted-foreground">{usuario.email} · {ROTULO_PAPEL[usuario.papel]}</span>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="gap-2" onSelect={() => setTrocar(true)}><KeyRound className="size-4" />Trocar senha</DropdownMenuItem>
+          <DropdownMenuItem className="gap-2" onSelect={async () => {
+            try { await sair(); paraOLogin() } catch (e) { toast.error((e as Error).message) }
+          }}><LogOut className="size-4" />Sair deste aparelho</DropdownMenuItem>
+          <DropdownMenuItem className="gap-2" onSelect={async () => {
+            const sim = await confirmar({ titulo: "Sair de todos os aparelhos?", texto: "Todos os navegadores em que você entrou, inclusive este, vão pedir a senha de novo.", acao: "Sair de todos", perigo: true })
+            if (!sim) return
+            try { await sairDeTodos(); paraOLogin() } catch (e) { toast.error((e as Error).message) }
+          }}><MonitorSmartphone className="size-4" />Sair de todos os aparelhos</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DialogoTrocarSenha aberto={trocar} onFechar={() => setTrocar(false)} />
+    </>
+  )
+}

@@ -1,0 +1,80 @@
+{
+  "_leiame": "Copie para config/central.json (fora do repositório) e troque pelos valores reais. Caminhos relativos em mcps e marca.pasta partem da raiz do app. empresa.padrao e contratada.padrao são expressões regulares (sem diferença de maiúsculas). pastaProjetos e pastaReports são relativas à pasta do usuário. varredura.binariosConferidos: lista de { \"caminho\": \"public/logo.png\", \"sha1\": \"<40 hex>\" } dos binários já conferidos à mão; se o arquivo mudar, o sha1 não bate e a varredura volta a acusar. Opcionais: demandas.nomeCompleto (nome do fornecedor de demandas por extenso nos pedidos à IA; sem ele, demandas.nome), empresa.local (cidade da fábrica, entra nos pedidos à IA), pessoas.empresasEngenharia (fornecedores cujas pessoas, sem outra pista, ficam na divisão Engenharia; no organograma, cartão verde-claro), firebase.alocados e firebase.engv10 (projeto, chave web e banco dos portais). contratada.campoResponsavel é o nome do campo, no portal dos alocados da contratada, com o responsável da empresa pela atividade (gravado na Central como responsavelEmpresa). marca.arquivos: nome, dentro de marca.pasta, de cada arquivo da marca (logos servidos à tela em /marca/<chave> com sessão; arte do report e da apresentação; modelos xlsx; apresentacao é a pasta das fotos da apresentação FEL); arquivo faltando só faz falhar a ação que o usa; a pasta apresentacao tem também o fotos.json com o nome e a legenda de cada foto (capa, porQue, configuracao, alternativa, etapas, encerramento). empresa.codigoDocumento: código da entidade nos números de documento do GreenDocs (000-U-<código>-0001). Opcionais também: empresa.pastaCronogramas (pasta dos .mpp da carteira; CENTRAL_CRONOGRAMAS muda), zeev.empresasFora (empresas cujas OS a coleta do Zeev não lê), gestaoFel.projeto (o estudo com atalho direto para a Gestão FEL no menu: numero do FAST, titulo, rotulo e slug do endereço /fel/<slug>), gestaoFel.fonte (pasta do fonte da Gestão FEL, para o teste do layout) e varredura.permitidos (termos ou números, como um CNPJ, que a varredura não acusa). As divisões da empresa usam o traço longo entre a sigla e o nome, como nos dados gravados.",
+  "empresa": {
+    "nome": "Empresa Exemplo",
+    "sigla": "EMPX",
+    "local": "Cidade Exemplo",
+    "padrao": "\\b(empx|empresa exemplo)\\b",
+    "dominiosEmail": ["exemplo.com"],
+    "pastaProjetos": "OneDrive - Empresa Exemplo/01 - Projetos",
+    "pastaReports": "OneDrive - Empresa Exemplo/Report Mensal",
+    "codigoDocumento": "XXX",
+    "divisoes": ["Engenharia", "Implantação", "EMPX \u2013 Área", "EMPX \u2013 Manutenção", "EMPX \u2013 Segurança", "EMPX \u2013 Suprimentos", "EMPX \u2013 Outros"]
+  },
+  "contratada": {
+    "nome": "Contratada Exemplo",
+    "padrao": "\\bcontratada exemplo\\b",
+    "dominioEmail": "contratada.exemplo.com",
+    "contrato": "CT-0001",
+    "campoResponsavel": "solicitante"
+  },
+  "demandas": {
+    "nome": "Fornecedor A",
+    "nomeCompleto": "Fornecedor A Serviços Industriais"
+  },
+  "fornecedores": ["Fornecedor A", "Fornecedor B"],
+  "sistemas": {
+    "zeev": "https://zeev.exemplo.com",
+    "greendocs": "https://docs.exemplo.com",
+    "rainbow": "https://terceiros.exemplo.com",
+    "demandas": "https://demandas.exemplo.com",
+    "engv10": "https://engenharia.exemplo.com",
+    "alocados": "https://alocados.exemplo.com"
+  },
+  "firebase": {
+    "alocados": { "projeto": "alocados-exemplo" },
+    "engv10": { "projeto": "engenharia-exemplo", "apiKey": "chave-exemplo", "banco": "engv10" }
+  },
+  "mcps": {
+    "zeev": "../../MCPs/MCP_Zeev/mcp",
+    "greendocs": "../../MCPs/MCP_GreenDocs/mcp",
+    "sap": "../../MCPs/MCP_SAP/mcp",
+    "outlook": "../../MCPs/MCP_Outlook/mcp",
+    "rainbow": "../../MCPs/MCP_Rainbow",
+    "engv10": "../../MCPs/MCP_EngV10",
+    "demandas": "../../MCPs/MCP_Demandas"
+  },
+  "pessoas": {
+    "eu": "Ana Souza",
+    "prioridadeEmail": ["Bruno Costa", "Carla Dias"],
+    "empresasEngenharia": ["Fornecedor B"]
+  },
+  "marca": {
+    "pasta": "config/marca",
+    "arquivos": {
+      "logo": "logo.png",
+      "logoBranco": "logo-branco.png",
+      "icone": "icone.png",
+      "reportLogo": "report-logo.png",
+      "reportCapa": "capa-foto.jpg",
+      "reportFolhaContorno": "folha-contorno.png",
+      "reportFolhaEscura": "folha-escura.png",
+      "reportSelo": "report-selo.png",
+      "apresentacao": "apresentacao",
+      "modeloAppOficial": "modelo-app-oficial.xlsx",
+      "modeloAppPasta": "modelo-app-pasta.xlsx",
+      "modeloAtaImplantacao": "modelo-ata-implantacao.xlsx"
+    }
+  },
+  "zeev": {
+    "empresasFora": ["Fornecedor Fora Exemplo"]
+  },
+  "gestaoFel": {
+    "projeto": { "numero": 1, "titulo": "Estudo Exemplo de Linha Nova", "rotulo": "Estudo exemplo", "slug": "estudo-exemplo" }
+  },
+  "varredura": {
+    "termos": [],
+    "binariosConferidos": [],
+    "permitidos": []
+  }
+}

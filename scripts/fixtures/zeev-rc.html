@@ -1,0 +1,156 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body>
+<!-- Relatório de uma requisição de compra no formato da página do Zeev, montado à mão com valores inventados:
+     mesma estrutura (tabela de etapas, blocos do formulário, tabela de itens com colunas repetidas, anexos e o
+     bloco interno "Variáveis"), sem nada de uma solicitação real. -->
+<table class="table table-striped table-step" id="TableStep">
+  <tbody><tr>
+    <td class="table-step-col-1">Task</td><td class="table-step-col-2">Start</td><td class="table-step-col-3">Conclusion</td><td class="table-step-col-4">&nbsp;</td><td class="table-step-col-5">Status</td><td class="table-step-col-6">Current responsible</td><td class="table-step-col-7">&nbsp;</td>
+  </tr><tr>
+    <td>
+      <strong title="9000001">Realizar solicitação</strong>
+      <div class="task-desc small muted hidden"></div>
+      <div id="SubprocessResume" class=""></div>
+    </td><td>
+      <div>10/17/2026</div><div class="muted">1:01:17 PM</div>
+    </td><td>
+      <div><div> </div></div>
+    </td><td>
+      <img id="ImgIconTask" title="Task completed">
+    </td><td>
+      <strong>Concluído</strong>
+      <span class="muted"></span>
+    </td><td>
+      <div class="userAllocation"><div class="user user-sm" userid="1"><div class="user-photo color-2"><abbr class="initials initials-text">P1</abbr></div><div class="user-content"><strong class="inline">PESSOA 1   </strong><div class="small">pessoa1@exemplo.com</div><div class="small">Coordenação (Engenharia)<br></div></div></div></div>
+    </td><td>
+      <h2><a href="https://exemplo.invalid/arquivo" class="large">...</a></h2>
+    </td>
+  </tr><tr>
+    <td>
+      <strong title="9000002">T01-Avaliar requisição de compra-CAPEX</strong>
+      <div id="SubprocessResume" class=""></div>
+    </td><td>
+      <div>10/17/2026</div><div class="muted">1:01:18 PM</div>
+    </td><td>
+      <div><div><div>10/19/2026</div><div class="muted">3:20:57 PM</div> </div></div>
+    </td><td>
+      <img id="ImgIconTask" title="Task completed">
+    </td><td>
+      <strong>Revisado</strong>
+      <span class="muted"><br>Alterar tipo de requisição.</span>
+    </td><td>
+      <div class="userAllocation"><div class="user user-sm" userid="2"><div class="user-photo color-0"><abbr class="initials initials-text">P2</abbr></div><div class="user-content"><strong class="inline">PESSOA 2   </strong><div class="small">pessoa2@exemplo.com</div></div></div></div>
+    </td><td>
+      <h2><a href="https://exemplo.invalid/arquivo" class="large">...</a></h2>
+    </td>
+  </tr><tr>
+    <td>
+      <strong title="9000003">T02-Revisar requisição de compra-CAPEX</strong>
+      <div id="SubprocessResume" class=""></div>
+    </td><td>
+      <div>10/19/2026</div><div class="muted">3:20:58 PM</div>
+    </td><td>
+      <div><div><div>10/19/2026</div><div class="muted">3:22:32 PM</div> </div></div>
+    </td><td>
+      <img id="ImgIconTask" title="Task completed">
+    </td><td>
+      <strong>Concluído</strong>
+      <span class="muted"></span>
+    </td><td>
+      <div class="userAllocation"><div class="user user-sm" userid="1"><div class="user-content"><strong class="inline">PESSOA 1</strong><div class="small">pessoa1@exemplo.com</div></div></div></div>
+    </td><td>
+      <h2><a href="https://exemplo.invalid/arquivo" class="large">...</a></h2>
+    </td>
+  </tr><tr>
+    <td>
+      <strong title="9000004">T01-Avaliar requisição de compra-CAPEX</strong>
+      <div id="SubprocessResume" class=""></div>
+    </td><td>
+      <div>10/19/2026</div><div class="muted">3:22:32 PM</div>
+    </td><td>
+      <div><div><div>10/19/2026</div><div class="muted">4:46:07 PM</div> </div></div>
+    </td><td>
+      <img id="ImgIconTask" title="Task completed">
+    </td><td>
+      <strong>Aprovado</strong>
+      <span class="muted"></span>
+    </td><td>
+      <div class="userAllocation"><div class="user user-sm" userid="2"><div class="user-content"><strong class="inline">PESSOA 2</strong><div class="small">pessoa2@exemplo.com</div></div></div></div>
+    </td><td>
+      <h2><a href="https://exemplo.invalid/arquivo" class="large">...</a></h2>
+    </td>
+  </tr><tr>
+    <td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td>
+  </tr><tr class="hide">
+    <td colspan="7"><span>&lt; Previous</span>&nbsp;<span>Next &gt;</span></td>
+  </tr></tbody>
+</table>
+
+<div id="PanelForm" class="box spaced">
+  <div class="box-header"><h2>Form</h2></div>
+  <div class="box-body" id="BoxFrmExecute">
+    <div id="FormExecute">
+      <table id="FrmExecute"><tbody><tr><td><table class="form" id="Dados da solicitação" data-groupid="1">
+        <tbody><tr class="group"><td colspan="2" class="group"><b id="group1" data-key="1">Dados da solicitação</b></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Solicitante:</td><td valign="top" class="col1"><div id="div101" xid="divsolicitante" xtype="TEXT">PESSOA 1</div><input type="hidden" name="inp101" xname="inpsolicitante" value="PESSOA 1"></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Data da solicitação:</td><td valign="top" class="col1"><div id="div102" xid="divdataDaSolicitacao" xtype="TEXT">17/10/2026</div><input type="hidden" name="inp102" xname="inpdataDaSolicitacao" value="17/10/2026"></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Tipo de requisição:</td><td valign="top" class="col1"><div id="div103" xid="divtipoDeRequisicao" xtype="SELECT">ZRFU ReqC Def Técnica</div><input type="hidden" name="inp103" xname="inptipoDeRequisicao" value="ZRFU ReqC Def Técnica"></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Tipo de compra:</td><td valign="top" class="col1"><div id="div104" xid="diveServico" xtype="SELECT">Serviço</div><input type="hidden" name="inp104" xname="inpeServico" value="Serviço"></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Justificativa da solicitação:</td><td valign="top" class="col1"><div id="div105" xid="divespecificacaoDaCompra" xtype="TEXTAREA">Contratação direta de consultoria técnica para a área de utilidades, conforme ET 000-X-EXE-0001 Rev. 0 e proposta comercial 001/2026.
+<br>Escopo: levantamento das linhas A, B e C; diagnóstico dos problemas existentes; recomendações de melhoria.
+<br>Justificativa da compra direta: profissional especialista no processo.
+<br>CC: 0XX0000001
+<br>Solicitante: PESSOA 1</div><input type="hidden" name="inp105" xname="inpespecificacaoDaCompra" value="Contratação direta de consultoria técnica para a área de utilidades, conforme ET 000-X-EXE-0001 Rev. 0 e proposta comercial 001/2026.
+Escopo: levantamento das linhas A, B e C; diagnóstico dos problemas existentes; recomendações de melhoria.
+Justificativa da compra direta: profissional especialista no processo.
+CC: 0XX0000001
+Solicitante: PESSOA 1"></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Data da remessa:</td><td valign="top" class="col1"><div id="div106" xid="divdataDaRemessa" xtype="DATA">19/10/2026</div><input type="hidden" name="inp106" xname="inpdataDaRemessa" value="19/10/2026"></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Centro:</td><td valign="top" class="col1"><div id="div107" xid="divcentro" xtype="SELECT">0001 - Unidade Exemplo</div><input type="hidden" name="inp107" xname="inpcentro" value="0001 - Unidade Exemplo"></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Grupo de compradores:</td><td valign="top" class="col1"><div id="div108" xid="divgrupoDeCompradores" xtype="SELECT">G99 - Comprador Exemplo</div><input type="hidden" name="inp108" xname="inpgrupoDeCompradores" value="G99 - Comprador Exemplo"></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Categoria do item:</td><td valign="top" class="col1"><div id="div109" xid="divcategoriaDoItem" xtype="TEXT">D</div><input type="hidden" name="inp109" xname="inpcategoriaDoItem" value="D"></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Conta contábil:</td><td valign="top" class="col1"><div id="div110" xid="divcontaContabil" xtype="SELECT"></div><input type="hidden" name="inp110" xname="inpcontaContabil" value=""></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">Nº da requisição no SAP:</td><td valign="top" class="col1"><div id="div111" xid="divrequisicaoSap" xtype="TEXT">109999001</div><input type="hidden" name="inp111" xname="inprequisicaoSap" value="109999001"></td></tr>
+        <tr codgroup="1"><td valign="top" class="col0">E-mail Aprovadores RC</td><td valign="top" class="col1"><div id="div112" xid="dive-MailAprovadoresRC" xtype="TEXT">pessoa2@exemplo.com</div><input type="hidden" name="inp112" xname="inpe-MailAprovadoresRC" value="pessoa2@exemplo.com"></td></tr>
+        </tbody></table></td></tr></tbody></table>
+      <table mult="S" border="1" class="form-custom" data-groupid="2">
+        <caption>Dados da compra</caption>
+        <tbody>
+          <tr class="header"><td column-name="colcodigoMaterial">Cód. material</td><td column-name="colcodigoDoServico">Cód. serviço</td><td column-name="coldescricaoDoServico">Descrição</td><td column-name="colQtdeMateriais">Qtde</td><td column-name="colqtdeServico">Qtde</td><td column-name="colprecoUnitarioMateriais">Preço</td><td column-name="colprecoUnitarioServico">Preço</td><td column-name="coltotalMateriais">Total</td><td column-name="coltotalServicos">Total</td><td column-name="colmoeda">Moeda</td><td column-name="colnContratoSap">Contrato</td><td column-name="colelementoPEP">PEP</td></tr>
+          <tr><td column-name="colcodigoMaterial"><div id="div201" xid="divcodigoMaterial" xtype="SUGGEST2"></div><input type="hidden" name="inp201" xname="inpcodigoMaterial" value=""></td><td column-name="colcodigoDoServico"><div id="div202" xid="divcodigoDoServico" xtype="SELECT">7.01- Serviço de Engenharia para Projetos</div><input type="hidden" name="inp202" xname="inpcodigoDoServico" value="7.01- Serviço de Engenharia para Projetos"></td><td column-name="coldescricaoDoServico"><div id="div203" xid="divdescricaoDoServico" xtype="TEXTAREA">Consultoria técnica de utilidades</div><input type="hidden" name="inp203" xname="inpdescricaoDoServico" value="Consultoria técnica de utilidades"></td><td column-name="colQtdeMateriais"><div id="div204" xid="divQtdeMateriais" xtype="TEXT"></div><input type="hidden" name="inp204" xname="inpQtdeMateriais" value=""></td><td column-name="colqtdeServico"><div id="div205" xid="divqtdeServico" xtype="TEXT">1</div><input type="hidden" name="inp205" xname="inpqtdeServico" value="1"></td><td column-name="colprecoUnitarioMateriais"><div id="div206" xid="divprecoUnitarioMateriais" xtype="TEXT"></div><input type="hidden" name="inp206" xname="inpprecoUnitarioMateriais" value=""></td><td column-name="colprecoUnitarioServico"><div id="div207" xid="divprecoUnitarioServico" xtype="TEXT">120.000,00</div><input type="hidden" name="inp207" xname="inpprecoUnitarioServico" value="120.000,00"></td><td column-name="coltotalMateriais"><div id="div208" xid="divtotalMateriais" xtype="TEXT"></div><input type="hidden" name="inp208" xname="inptotalMateriais" value=""></td><td column-name="coltotalServicos"><div id="div209" xid="divtotalServicos" xtype="TEXT">120.000,00</div><input type="hidden" name="inp209" xname="inptotalServicos" value="120.000,00"></td><td column-name="colmoeda"><div id="div210" xid="divmoeda" xtype="SELECT">BRL-Real</div><input type="hidden" name="inp210" xname="inpmoeda" value="BRL"></td><td column-name="colnContratoSap"><div id="div211" xid="divnContratoSap" xtype="SELECT"></div><input type="hidden" name="inp211" xname="inpnContratoSap" value=""></td><td column-name="colelementoPEP"><div id="div212" xid="divelementoPEP" xtype="TEXT"></div><input type="hidden" name="inp212" xname="inpelementoPEP" value=""></td></tr>
+        </tbody>
+      </table>
+      <table id="FrmExecute"><tbody><tr><td><table class="form" id="Total da requisição" data-groupid="3">
+        <tbody><tr class="group"><td colspan="2" class="group"><b id="group3" data-key="3">Total da requisição</b></td></tr>
+        <tr codgroup="3"><td valign="top" class="col0">Total materiais:</td><td valign="top" class="col1"><div id="div301" xid="divtotalMateriais-X" xtype="TEXT"></div><input type="hidden" name="inp301" xname="inptotalMateriais-X" value=""></td></tr>
+        <tr codgroup="3"><td valign="top" class="col0">Total dos serviços:</td><td valign="top" class="col1"><div id="div302" xid="divtotalDosServicos" xtype="TEXT">120.000,00</div><input type="hidden" name="inp302" xname="inptotalDosServicos" value="120.000,00"></td></tr>
+        </tbody></table></td></tr></tbody></table>
+      <table mult="S" border="1" class="form-custom" data-groupid="4">
+        <caption>Anexos Opcionais</caption>
+        <tbody>
+          <tr class="header"><td column-name="colarquivo">Arquivo</td></tr>
+          <tr><td column-name="colarquivo"><div id="div401" xid="divarquivo" xtype="FILE"><a href="https://exemplo.invalid/arquivo" title="000-x-exe-0001_0_especificacao_de_compra" target="_blank">000-x-exe-0001_0_especificacao_de_compra</a> <a href="https://exemplo.invalid/arquivo" title="Download"><i class="icon-download"></i></a></div><input type="hidden" name="inp401" xname="inparquivo" value="../Storage/1/1//000-X-EXE-0001_0_Especificacao_de_Compra.pdf"></td></tr>
+        </tbody>
+      </table>
+      <table id="FrmExecute"><tbody><tr><td><table class="form" id="Variáveis" data-groupid="5">
+        <tbody><tr class="group"><td colspan="2" class="group"><b id="group5" data-key="5">Variáveis</b></td></tr>
+        <tr codgroup="5"><td valign="top" class="col0">UserAvaliador:</td><td valign="top" class="col1"><div id="div501" xid="divuseravaliador" xtype="TEXT">2</div><input type="hidden" name="inp501" xname="inpuseravaliador" value="2"></td></tr>
+        </tbody></table></td></tr></tbody></table>
+    </div>
+  </div>
+</div>
+
+<div id="PanelMessage" class="box spaced">
+  <table class="table" id="tblMessage">
+    <thead><tr><td class="lock"></td><td class="date">Date</td><td class="actor text-center">Current responsible</td><td class="message">Message</td><td class="task">Task</td><td class="process">Application</td><td class="del"></td></tr></thead>
+    <tbody>
+      <tr id="message-1"><td class="lock">&nbsp;</td><td class="date">10/19/2026<div class="muted">3:20:57 PM</div></td><td class="actor text-right"><div class="user user-sm" userid="2"><div class="user-content"><strong class="inline">PESSOA 2</strong><div class="small">pessoa2@exemplo.com</div></div></div></td><td class="message"><div class="comment-text"><span>Alterar tipo de requisição.</span></div></td><td class="task"><div>T01-Avaliar requisição de compra-CAPEX</div></td><td class="process"><strong></strong></td><td class="del">&nbsp;</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div id="PanelFile" class="box spaced">
+  <table class="table" id="tblFile">
+    <tbody><tr><td colspan="9"><div class="alert text-center">There are no file attachments in this process instance.</div></td></tr></tbody>
+  </table>
+</div>
+</body></html>

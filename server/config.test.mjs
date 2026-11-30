@@ -1,0 +1,153 @@
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { arquivoMarca, CAMINHO_EXEMPLO, configPublica, lerConfig } from "./config.mjs"
+
+let dir
+beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "central-config-")) })
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }))
+
+const exemplo = () => JSON.parse(fs.readFileSync(CAMINHO_EXEMPLO, "utf8"))
+const gravar = obj => { const arq = path.join(dir, "central.json"); fs.writeFileSync(arq, JSON.stringify(obj)); return arq }
+
+describe("lerConfig", () => {
+  it("sem arquivo: erro que manda copiar o exemplo", () => {
+    expect(() => lerConfig(path.join(dir, "nao-existe.json"))).toThrow(/copie de config\/central\.exemplo\.json/)
+  })
+
+  it("lê o exemplo do repositório sem erro", () => {
+    const cfg = lerConfig(CAMINHO_EXEMPLO)
+    expect(cfg.empresa.nome).toBe("Empresa Exemplo")
+    expect(cfg.pessoas.eu).toBe("Ana Souza")
+  })
+
+  it("por padrão lê o caminho de CENTRAL_CONFIG", () => {
+    const antes = process.env.CENTRAL_CONFIG
+    process.env.CENTRAL_CONFIG = CAMINHO_EXEMPLO
+    try { expect(lerConfig().empresa.nome).toBe("Empresa Exemplo") } finally {
+      if (antes === undefined) delete process.env.CENTRAL_CONFIG; else process.env.CENTRAL_CONFIG = antes
+    }
+  })
+
+  it("campo obrigatório faltando: erro citando o campo", () => {
+    const cfg = exemplo()
+    delete cfg.empresa.sigla
+    expect(() => lerConfig(gravar(cfg))).toThrow(/empresa\.sigla/)
+  })
+
+  it("contratada.campoResponsavel (nome do campo no portal da contratada) é obrigatório", () => {
+    expect(lerConfig(CAMINHO_EXEMPLO).contratada.campoResponsavel).toEqual(expect.any(String))
+    const cfg = exemplo()
+    delete cfg.contratada.campoResponsavel
+    expect(() => lerConfig(gravar(cfg))).toThrow(/contratada\.campoResponsavel/)
+  })
+
+  it("a mensagem cita o caminho do arquivo lido", () => {
+    const cfg = exemplo()
+    delete cfg.demandas.nome
+    const arq = gravar(cfg)
+    expect(() => lerConfig(arq)).toThrow(arq)
+  })
+
+  it("item de lista que não é texto: erro citando o campo", () => {
+    const cfg = exemplo()
+    cfg.fornecedores = ["Fornecedor A", 3]
+    expect(() => lerConfig(gravar(cfg))).toThrow(/fornecedores\[1\]/)
+  })
+
+  it("valor de sistemas ou mcps que não é texto: erro citando o campo", () => {
+    const a = exemplo()
+    a.sistemas.zeev = 1
+    expect(() => lerConfig(gravar(a))).toThrow(/sistemas\.zeev/)
+    const b = exemplo()
+    b.mcps.sap = { x: 1 }
+    expect(() => lerConfig(gravar(b))).toThrow(/mcps\.sap/)
+  })
+
+  it("varredura.binariosConferidos, se vier, é lista de { caminho, sha1 }", () => {
+    const sha1 = "a".repeat(40)
+    for (const ruim of ["public/logo.png", ["public/logo.png"], [{ caminho: "public/logo.png" }], [{ caminho: "public/logo.png", sha1: "x" }], [{ sha1 }]]) {
+      const cfg = exemplo()
+      cfg.varredura.binariosConferidos = ruim
+      expect(() => lerConfig(gravar(cfg))).toThrow(/varredura\.binariosConferidos/)
+    }
+    const cfg = exemplo()
+    cfg.varredura.binariosConferidos = [{ caminho: "public/logo.png", sha1 }]
+    expect(lerConfig(gravar(cfg)).varredura.binariosConferidos).toEqual([{ caminho: "public/logo.png", sha1 }])
+  })
+
+  it("lista obrigatória que não é lista: erro citando o campo", () => {
+    const cfg = exemplo()
+    cfg.varredura.termos = "x"
+    expect(() => lerConfig(gravar(cfg))).toThrow(/varredura\.termos/)
+  })
+
+  it("padrão que não é expressão regular válida: erro citando o campo", () => {
+    const cfg = exemplo()
+    cfg.contratada.padrao = "("
+    expect(() => lerConfig(gravar(cfg))).toThrow(/contratada\.padrao/)
+  })
+
+  it("JSON quebrado: erro claro, sem stack de parse cru", () => {
+    const arq = path.join(dir, "central.json")
+    fs.writeFileSync(arq, "{ nada")
+    expect(() => lerConfig(arq)).toThrow(/não é um JSON válido/)
+  })
+
+  it("caminhos dos MCPs e da marca viram absolutos", () => {
+    const cfg = lerConfig(CAMINHO_EXEMPLO)
+    for (const p of Object.values(cfg.mcps)) expect(path.isAbsolute(p)).toBe(true)
+    expect(path.isAbsolute(cfg.marca.pasta)).toBe(true)
+  })
+})
+
+describe("configPublica", () => {
+  it("só o que a tela usa: sem mcps, firebase, varredura nem pastas", () => {
+    const pub = configPublica(lerConfig(CAMINHO_EXEMPLO))
+    expect(Object.keys(pub).sort()).toEqual(["contratada", "demandas", "empresa", "fornecedores", "gestaoFel", "pessoas", "sistemas"])
+    expect(pub).not.toHaveProperty("mcps")
+    expect(pub).not.toHaveProperty("firebase")
+    expect(pub).not.toHaveProperty("varredura")
+    expect(pub).not.toHaveProperty("marca")
+    expect(pub.empresa).toEqual({ nome: "Empresa Exemplo", sigla: "EMPX", local: "Cidade Exemplo", padrao: expect.any(String), divisoes: expect.any(Array), codigoDocumento: "XXX" })
+    expect(pub.gestaoFel).toEqual({ numero: 1, titulo: "Estudo Exemplo de Linha Nova", rotulo: "Estudo exemplo", slug: "estudo-exemplo" })
+    expect(pub.empresa).not.toHaveProperty("pastaProjetos")
+    expect(pub.contratada).toEqual({ nome: "Contratada Exemplo" })
+    // o nome por extenso fica no servidor (pedidos à IA); a tela não usa
+    expect(pub.demandas).toEqual({ nome: "Fornecedor A" })
+    expect(pub.pessoas).toEqual({ eu: "Ana Souza", prioridadeEmail: ["Bruno Costa", "Carla Dias"], empresasEngenharia: ["Fornecedor B"] })
+    expect(Array.isArray(pub.fornecedores)).toBe(true)
+    for (const url of Object.values(pub.sistemas)) expect(typeof url).toBe("string")
+  })
+
+  it("opcionais ausentes viram vazio (empresasEngenharia vazia) e a prioridade de e-mails vai só com as 2 primeiras", () => {
+    const cfg = lerConfig(CAMINHO_EXEMPLO)
+    delete cfg.pessoas.empresasEngenharia
+    cfg.pessoas.prioridadeEmail = ["Bruno Costa", "Carla Dias", "Davi Melo"]
+    const pub = configPublica(cfg)
+    expect(pub.pessoas.prioridadeEmail).toEqual(["Bruno Costa", "Carla Dias"])
+    expect(pub.pessoas.empresasEngenharia).toEqual([])
+  })
+})
+
+describe("arquivoMarca", () => {
+  it("caminho do arquivo pela chave em marca.arquivos, dentro de marca.pasta", () => {
+    const arq = path.join(dir, "logo-x.png")
+    fs.writeFileSync(arq, "x")
+    const cfg = { marca: { pasta: dir, arquivos: { logo: "logo-x.png" } } }
+    expect(arquivoMarca("logo", cfg)).toBe(arq)
+  })
+
+  it("chave ausente: erro claro citando marca.arquivos", () => {
+    expect(() => arquivoMarca("logo", { marca: { pasta: dir } })).toThrow(/marca\.arquivos\.logo/)
+  })
+
+  it("arquivo ausente: erro claro citando a pasta da marca", () => {
+    expect(() => arquivoMarca("logo", { marca: { pasta: dir, arquivos: { logo: "nao.png" } } })).toThrow(/Falta o arquivo da marca/)
+  })
+
+  it("não sai da pasta da marca", () => {
+    expect(() => arquivoMarca("logo", { marca: { pasta: dir, arquivos: { logo: "../fora.png" } } })).toThrow(/fora da pasta/)
+  })
+})

@@ -1,0 +1,28 @@
+# Dados locais sincronizados pelo OneDrive e segredos
+dados/
+*.tmp
+.env
+*.env
+
+# Configuração real (nomes, endereços e pastas): no repositório só config/central.exemplo.json
+config/central.json
+config/marca/
+
+# Documentos de trabalho e scripts locais que citam os nomes reais
+docs/
+scripts/_local/
+
+# Dependências e builds (gerados via junctions em %LOCALAPPDATA%\CentralProjetos)
+node_modules/
+dist/
+dist-fel/
+distribuir/
+status-app/web/
+
+# Snapshots compactados locais, lixeira, backups e arquivos de sistema
+*.tgz
+_lixeira/
+3.4.5/
+*.log
+.DS_Store
+Thumbs.db

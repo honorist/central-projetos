@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest"
+import type { Projeto, Snapshots, Tarefa } from "./tipos"
+import { acoesDoHoje, agruparPorPessoa, agruparPorSistema, montarCobrancaAcoes } from "./acoesHoje"
+
+const base = { criadoEm: "2026-10-01T00:00:00Z", atualizadoEm: "2026-10-01T00:00:00Z" }
+const HOJE = "2026-11-28"
+const projetos = [{ id: "p1", nome: "Reforma da casa de bombas", pep: "504-E.99.9.00002", ...base }] as Projeto[]
+const snaps = {
+  sap: { data: HOJE, coletadoEm: "", ok: true, peps: [{ pep: "504-E.99.9.00002", budget: 100, real: 1, compromisso: 1 }], rcs: [
+    { rc: "1", pep: "504-E.99.9.00002.01", valor: 560000, pendentes: ["GE"], aguardando: "GE com RENATO AUGUSTO QUINTELA", statusMe5a: "N", criadaEm: "2026-09-07" },
+    { rc: "2", pep: "504-E.99.9.00002.01", valor: 250000, pendentes: [], liberadas: ["GE"], statusMe5a: "A", criadaEm: "2026-10-09" },
+  ] },
+  greendocs: { data: HOJE, coletadoEm: "", ok: true, termos: [], itens: [
+    { item: "000-U-XXX-0108", rev: "1", titulo: "Termo de Encerramento - NR20", tipo: "TEP", etapa: "Aprovação Adicional Especialistas", comQuem: "Denise Rocha dos Anjos", diasParado: 169, docId: 940584, bloco: "B" },
+    { item: "999-115-10052", rev: "2", titulo: "Planta de detalhes", etapa: "[DE] Aprovação", diasParado: 4, docId: 1, bloco: "A" },
+  ] },
+} as unknown as Snapshots
+const tarefa = (x: Partial<Tarefa>) => ({ id: "t1", titulo: "Cobrar ART", status: "A fazer", ...base, ...x }) as Tarefa
+
+describe("o que pede ação na Hoje", () => {
+  const acoes = acoesDoHoje({ projetos, snaps, tarefas: [tarefa({ prazo: "2026-11-20", projetoId: "p1" }), tarefa({ id: "t2", status: "Feito" })], hoje: HOJE })
+
+  it("junta RCs, GreenDocs e To-do, do mais parado para o mais recente", () => {
+    expect(acoes.map(a => a.chave)).toEqual(["gd:940584:1", "rc:1:", "rc:2:", "todo:t1", "gd:1:2"])
+  })
+  it("RC esperando: com quem libera (pessoa); RC liberada sem pedido: com Suprimentos (área)", () => {
+    const [esperando, semPedido] = acoes.filter(a => a.tipo === "rc")
+    expect(esperando).toMatchObject({ com: "Renato Augusto Quintela", area: false, situacao: "esperando liberação GE", dias: 82 })
+    expect(semPedido).toMatchObject({ com: "Suprimentos", area: true, situacao: "em cotação, sem pedido" })
+  })
+  it("GreenDocs: termo que criei fica com quem segura; o que está comigo fica com você", () => {
+    expect(acoes.find(a => a.chave === "gd:940584:1")).toMatchObject({ com: "Denise Rocha dos Anjos", comVoce: false, situacao: "aprovação de Especialistas (TEP)" })
+    expect(acoes.find(a => a.chave === "gd:1:2")).toMatchObject({ comVoce: true, situacao: "Aprovação" })
+  })
+  it("To-do: só as abertas; dias = atraso; projeto pelo nome", () => {
+    expect(acoes.filter(a => a.tipo === "todo")).toHaveLength(1)
+    expect(acoes.find(a => a.tipo === "todo")).toMatchObject({ dias: 8, projeto: "Reforma da casa de bombas", comVoce: true })
+  })
+  it("por pessoa: Com você primeiro, depois quem tem o item mais antigo", () => {
+    expect(agruparPorPessoa(acoes).map(g => [g.titulo, g.acoes.length, g.area])).toEqual([["Com você", 2, false], ["Denise Rocha dos Anjos", 1, false], ["Renato Augusto Quintela", 1, false], ["Suprimentos", 1, true]])
+  })
+  it("por sistema: RC, GreenDocs e To-do (Zeev vazio some; To-do fica mesmo vazio)", () => {
+    expect(agruparPorSistema(acoes).map(g => [g.chave, g.acoes.length])).toEqual([["rc", 2], ["gd", 2], ["todo", 1]])
+    expect(agruparPorSistema([]).map(g => g.chave)).toEqual(["todo"])
+  })
+})
+
+describe("cobrança de quem segura", () => {
+  const acoes = acoesDoHoje({ projetos, snaps, tarefas: [], hoje: HOJE })
+  it("pessoa: Para pelo cadastro; um item no assunto", () => {
+    const c = montarCobrancaAcoes("Denise Rocha dos Anjos", acoes.filter(a => a.com === "Denise Rocha dos Anjos"), { area: false, cadastro: [{ id: "x", nome: "Denise Rocha dos Anjos", email: "denise@exemplo.com", ...base }] as never })
+    expect(c.para).toBe("denise@exemplo.com")
+    expect(c.assunto).toBe("Pendência: 000-U-XXX-0108 rev 1 · Termo de Encerramento - NR20")
+    expect(c.html).toContain("Prezado(a) Denise,")
+  })
+  it("área: Para em branco e aviso", () => {
+    const c = montarCobrancaAcoes("Suprimentos", acoes.filter(a => a.com === "Suprimentos"), { area: true })
+    expect(c.para).toBe("")
+    expect(c.aviso).toMatch(/Suprimentos é uma área/)
+    expect(c.html).toContain("Prezados,")
+  })
+})
+
+describe("recobrança na Hoje (29/11/2026)", () => {
+  it("o e-mail começa retomando a cobrança anterior", () => {
+    const acao = { chave: "rc:1", tipo: "rc", titulo: "RC 1", situacao: "aguardando", dias: 3, area: false } as unknown as Parameters<typeof montarCobrancaAcoes>[1][number]
+    const c = montarCobrancaAcoes("Fulano", [acao], { area: false, anterior: { em: "2026-11-25T13:00:00.000Z", assunto: "Pendência: RC 1" } })
+    expect(c.html).toContain("Retomando o e-mail de 25/11 sobre Pendência: RC 1.")
+    expect(montarCobrancaAcoes("Fulano", [acao], { area: false }).html).not.toContain("Retomando")
+  })
+})
+
+describe("tarefa delegada, Zeev sem responsável e e-mails na Hoje (29/11/2026)", () => {
+  const zeev = { historico: [{ id: "800001", processo: "PROCESSO X", descritivo: "Algo", etapasZeev: [{ etapa: "T01 - Analisar", inicio: "2026-11-20 10:00", aberta: true }] }], tarefas: [], solicitacoes: [{ id: "800001", processo: "PROCESSO X", situacao: "Em andamento" }] }
+  const outlook = { emails: [
+    { id: "e1", de: "Fulano Qualquer", assunto: "Assunto 1", recebido: "2026-11-27T10:00:00" },
+    { id: "e2", de: "Bruno Henrique Costa", assunto: "Assunto 2", recebido: "2026-11-20T10:00:00" },
+    { id: "e3", de: "Carla Dias Moura", assunto: "Assunto 3", recebido: "2026-11-25T10:00:00" },
+    { id: "e4", de: "Outro", assunto: "Descartado", recebido: "2026-11-28T10:00:00" },
+  ], agenda: [] }
+  const s = { ...snaps, zeev, outlook } as unknown as Snapshots
+  const acoes = acoesDoHoje({ projetos, snaps: s, tarefas: [tarefa({ id: "t9", titulo: "Mandar ART", responsavel: "Beltrano Silva" }), tarefa({ id: "t8", titulo: "Minha", responsavel: "Ana Souza" })], hoje: HOJE, descartes: [{ tipo: "email", chave: "e4" }] as never })
+
+  it("tarefa com responsável que não é você: com ele, tem Cobrar; responsável você: com você", () => {
+    expect(acoes.find(a => a.chave === "todo:t9")).toMatchObject({ comVoce: false, com: "Beltrano Silva", area: false })
+    expect(acoes.find(a => a.chave === "todo:t8")).toMatchObject({ comVoce: true })
+  })
+  it("Zeev sem responsável: não fica com você e não tem com quem", () => {
+    const z = acoes.find(a => a.chave === "zeev:800001")
+    expect(z).toMatchObject({ comVoce: false })
+    expect(z?.com).toBeUndefined()
+    expect(z?.situacao).toMatch(/sem responsável identificado/)
+  })
+  it("e-mails importantes: as 2 primeiras de pessoas.prioridadeEmail primeiro, depois por data; descartado fora", () => {
+    const emails = acoes.filter(a => a.tipo === "email")
+    expect(emails.map(a => a.chave)).toEqual(["email:e2", "email:e3", "email:e1"])
+    expect(emails[0]).toMatchObject({ comVoce: true, rota: "/email/e2" })
+  })
+})

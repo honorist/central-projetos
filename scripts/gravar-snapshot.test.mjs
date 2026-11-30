@@ -1,0 +1,188 @@
+import { describe, expect, it } from "vitest"
+import { blocoProvavel, dataISO, normalizar, numeroBR } from "./gravar-snapshot.mjs"
+
+describe("numeroBR", () => {
+  it("converte o formato do SAP", () => {
+    expect(numeroBR("98.884,58")).toBe(98884.58)
+    expect(numeroBR("1.234,00-")).toBe(-1234)
+    expect(numeroBR("-0,50")).toBe(-0.5)
+    expect(numeroBR("R$ 1.000.000,00")).toBe(1000000)
+    expect(numeroBR("1.234")).toBe(1234)
+    expect(numeroBR("12.5")).toBe(12.5)
+    expect(numeroBR(42)).toBe(42)
+    expect(numeroBR("")).toBe(0)
+  })
+  it("recusa lixo", () => {
+    expect(() => numeroBR("abc")).toThrow()
+  })
+})
+
+describe("dataISO", () => {
+  it("aceita dd/mm/aaaa e ISO", () => {
+    expect(dataISO("21/10/2026")).toBe("2026-10-21")
+    expect(dataISO("21.10.2026")).toBe("2026-10-21")
+    expect(dataISO("2026-10-21T13:00:00Z")).toBe("2026-10-21")
+    expect(dataISO("")).toBeUndefined()
+  })
+})
+
+describe("normalizar", () => {
+  it("SAP: marca RC que ficou sem pendência desde a coleta anterior", () => {
+    const anterior = { rcs: [{ rc: "100000001", pendentes: ["GC"] }, { rc: "100000002", pendentes: [] }] }
+    const s = normalizar("sap", {
+      peps: [{ pep: "504-E.00.0.00000", real: "1.000,00", compromisso: "500,00" }],
+      rcs: [
+        { rc: "100000001", valor: "10.000,00", pendentes: [] , liberadas: "GE,GC" },
+        { rc: "100000002", valor: 5, pendentes: [] },
+        { rc: "100000003", valor: "1,00", pendentes: "GT DC", criadaEm: "01/10/2026" },
+      ],
+    }, anterior, "2026-10-21")
+    expect(s.peps[0]).toMatchObject({ real: 1000, compromisso: 500 })
+    expect(s.rcs.map(r => r.liberadaDesdeOntem)).toEqual([true, false, false])
+    expect(s.rcs[0].liberadas).toEqual(["GE", "GC"])
+    expect(s.rcs[2].pendentes).toEqual(["GT", "DC"])
+    expect(s.rcs[2].criadaEm).toBe("2026-10-01")
+  })
+
+  it("SAP: data de leitura de cada PEP passa adiante e, sem ela na entrada, fica a anterior", () => {
+    const anterior = { rcs: [], pepsLidosEm: { "504-E.00.0.00000": "2026-10-01" } }
+    expect(normalizar("sap", { peps: [], rcs: [], pepsLidosEm: { "504-E.00.0.00000": "2026-11-04" } }, anterior, "2026-11-04").pepsLidosEm).toEqual({ "504-E.00.0.00000": "2026-11-04" })
+    expect(normalizar("sap", { peps: [], rcs: [] }, anterior, "2026-11-04").pepsLidosEm).toEqual({ "504-E.00.0.00000": "2026-10-01" })
+    expect(normalizar("sap", { peps: [], rcs: [] }, null, "2026-11-04")).not.toHaveProperty("pepsLidosEm")
+  })
+
+  it("GreenDocs: calcula dias parados e marca quem passou de 7 dias", () => {
+    const anterior = { itens: [{ item: "DOC-1", rev: "0", etapa: "Aprovação", diasParado: 6 }] }
+    const s = normalizar("greendocs", {
+      itens: [
+        { item: "DOC-1", rev: 0, etapa: "Aprovação", desde: "14/10/2026", comQuem: "Fulano" },
+        { item: "DOC-2", etapa: "Análise", desde: "2026-10-20", prazo: "2026-10-18" },
+      ],
+    }, anterior, "2026-10-21")
+    expect(s.itens[0]).toMatchObject({ diasParado: 7, novoParado: true })
+    expect(s.itens[1]).toMatchObject({ diasParado: 1, novoParado: false, atrasoDias: 3 })
+  })
+
+  it("GreenDocs: coleta só com comigo/termos mantém os documentos dos projetos da anterior", () => {
+    const anterior = { itens: [{ item: "PRJ-1", bloco: "C", etapa: "Emissão", diasParado: 9 }, { item: "T-1", bloco: "B" }] }
+    const s = normalizar("greendocs", { itens: [{ item: "T-2", bloco: "B", desde: "2026-10-20" }] }, anterior, "2026-10-21")
+    expect(s.itens.map(i => i.item)).toEqual(["T-2", "PRJ-1"])
+    const s2 = normalizar("greendocs", { itens: [{ item: "PRJ-2", bloco: "C" }] }, anterior, "2026-10-21")
+    expect(s2.itens.map(i => i.item)).toEqual(["PRJ-2"])
+  })
+
+  it("GreenDocs: coleta só do Status Engenharia (sem itens) mantém todos os documentos e troca o status", () => {
+    const anterior = { itens: [{ item: "PRJ-1", bloco: "C" }, { item: "T-1", bloco: "B" }], termos: [{ tipo: "TAP" }], statusEquipe: { pessoasTotal: 1 } }
+    const s = normalizar("greendocs", { statusEquipe: { pessoasTotal: 45 } }, anterior, "2026-10-21")
+    expect(s.itens.map(i => i.item)).toEqual(["PRJ-1", "T-1"])
+    expect(s.termos).toEqual([{ tipo: "TAP" }])
+    expect(s.statusEquipe).toEqual({ pessoasTotal: 45 })
+  })
+
+  it("Alocados: atrasado quando a previsão passou sem chegar a 100%", () => {
+    const s = normalizar("alocados", {
+      projetos: [
+        { id: "a1", nome: "X", previsao: "2026-10-20", avanco: "80" },
+        { id: "a2", nome: "Y", previsao: "2026-10-20", avanco: 100 },
+      ],
+    }, null, "2026-10-21")
+    expect(s.projetos.map(a => a.atrasado)).toEqual([true, false])
+    expect(s.backlog).toEqual([])
+  })
+})
+
+describe("normalizar rainbow", () => {
+  it("guarda os contratos e os alertas da coleta", () => {
+    const s = normalizar("rainbow", { dias: 60, contratos: [{ contrato: "4699999002", codigoRainbow: "004699999002", encontrado: true, empresas: [] }], alertas: ["x"] }, null, "2026-10-28")
+    expect(s).toMatchObject({ data: "2026-10-28", ok: true, dias: 60, alertas: ["x"] })
+    expect(s.contratos).toHaveLength(1)
+  })
+})
+
+describe("memória do SAP entre coletas: falhas guardadas e data das partidas", () => {
+  it("vêm da coleta quando ela traz; senão ficam as da anterior", async () => {
+    const { normalizar } = await import("./gravar-snapshot.mjs")
+    const anterior = { rcs: [], falhasSap: { "me33k:1": { em: "2026-11-10", motivo: "x" } }, partidasLidasEm: { "504-E.00.0.00000": "2026-11-10" } }
+    const novo = normalizar("sap", { peps: [], rcs: [], falhasSap: {}, partidasLidasEm: { "504-E.00.0.00000": "2026-11-11" } }, anterior, "2026-11-11")
+    expect(novo.falhasSap).toEqual({})
+    expect(novo.partidasLidasEm).toEqual({ "504-E.00.0.00000": "2026-11-11" })
+    const parcial = normalizar("sap", { peps: [], rcs: [] }, anterior, "2026-11-11")
+    expect(parcial.falhasSap).toEqual(anterior.falhasSap)
+    expect(parcial.partidasLidasEm).toEqual(anterior.partidasLidasEm)
+    expect(normalizar("sap", { peps: [], rcs: [] }, null, "2026-11-11")).not.toHaveProperty("falhasSap")
+  })
+})
+
+describe("--erro grava a falha à parte (29/11/2026)", () => {
+  it("cria falha.json e não toca no ultimo.json", async () => {
+    const { execFileSync } = await import("node:child_process")
+    const fsp = await import("node:fs/promises")
+    const os = await import("node:os")
+    const path = await import("node:path")
+    const dados = await fsp.mkdtemp(path.join(os.tmpdir(), "central-erro-"))
+    const dir = path.join(dados, "integracoes", "zeev")
+    await fsp.mkdir(dir, { recursive: true })
+    const ultimo = JSON.stringify({ data: "2026-11-28", coletadoEm: "2026-11-28T11:00:00Z", solicitacoes: [{ id: "1" }] })
+    await fsp.writeFile(path.join(dir, "ultimo.json"), ultimo)
+    execFileSync(process.execPath, [path.join(import.meta.dirname, "gravar-snapshot.mjs"), "zeev", "--erro", "sem login"], { env: { ...process.env, CENTRAL_DADOS: dados } })
+    expect(await fsp.readFile(path.join(dir, "ultimo.json"), "utf8")).toBe(ultimo)
+    expect(JSON.parse(await fsp.readFile(path.join(dir, "falha.json"), "utf8"))).toMatchObject({ erro: "sem login" })
+  }, 20000)
+})
+
+describe("outlook: enviados vão para o snapshot (29/11/2026)", () => {
+  it("normalizar mantém enviados", () => {
+    const e = [{ assunto: "a", para: "b", cc: "", data: "2026-11-29T10:00:00" }]
+    expect(normalizar("outlook", { emails: [], agenda: [], enviados: e }, null, "2026-11-29").enviados).toEqual(e)
+    expect(normalizar("outlook", { emails: [], agenda: [] }, null, "2026-11-29").enviados).toEqual([])
+  })
+})
+
+describe("rotina.json por fonte: uma rodada não apaga os alertas da outra (revisão 29/11)", () => {
+  it("a rodada do SAP troca só os alertas do SAP", async () => {
+    const { execFileSync } = await import("node:child_process")
+    const fsp = await import("node:fs/promises")
+    const os = await import("node:os")
+    const path = await import("node:path")
+    const dados = await fsp.mkdtemp(path.join(os.tmpdir(), "central-rotina-"))
+    const dir = path.join(dados, "integracoes")
+    await fsp.mkdir(dir, { recursive: true })
+    await fsp.writeFile(path.join(dir, "rotina.json"), JSON.stringify({ porFonte: { zeev: ["Zeev: sem login"], sap: ["SAP: velho"] }, alertas: ["Zeev: sem login", "SAP: velho"] }))
+    const entrada = path.join(dados, "entrada.json")
+    await fsp.writeFile(entrada, JSON.stringify({ porFonte: { sap: ["SAP: novo"] } }))
+    const script = path.join(import.meta.dirname, "gravar-snapshot.mjs")
+    execFileSync(process.execPath, [script, "rotina", entrada], { env: { ...process.env, CENTRAL_DADOS: dados } })
+    const r = JSON.parse(await fsp.readFile(path.join(dir, "rotina.json"), "utf8"))
+    expect(r.porFonte).toEqual({ zeev: ["Zeev: sem login"], sap: ["SAP: novo"] })
+    expect(r.alertas).toEqual(["SAP: novo", "Zeev: sem login"])
+  }, 20000)
+})
+
+describe("GreenDocs: catálogo, participantes e concluídos lidos aos poucos (29/11/2026)", () => {
+  it("guarda os participantes do documento, o catálogo novo e soma os participantes dos concluídos com os da coleta anterior", () => {
+    const anterior = { itens: [], participantesConcluidos: { "AX-1": [{ nome: "Ana", empresa: "EMPX" }], "AX-2": [{ nome: "Bia", empresa: "Contratada Exemplo" }] }, catalogoGd: [{ nome: "velho", itens: 1 }] }
+    const s = normalizar("greendocs", {
+      itens: [{ item: "D1", bloco: "C", projeto: "AX-1", participantes: [{ nome: "Caio", empresa: "EMPX" }] }],
+      catalogoGd: [{ nome: "AX-1", itens: 3 }],
+      participantesConcluidos: { "AX-1": [{ nome: "Ana", empresa: "EMPX" }, { nome: "Davi", empresa: "Contratada Exemplo" }] },
+    }, anterior, "2026-11-29")
+    expect(s.itens[0].participantes).toEqual([{ nome: "Caio", empresa: "EMPX" }])
+    expect(s.catalogoGd).toEqual([{ nome: "AX-1", itens: 3 }])
+    expect(s.participantesConcluidos).toEqual({ "AX-1": [{ nome: "Ana", empresa: "EMPX" }, { nome: "Davi", empresa: "Contratada Exemplo" }], "AX-2": [{ nome: "Bia", empresa: "Contratada Exemplo" }] })
+  })
+  it("coleta sem catálogo (só Status Engenharia): ficam os da anterior", () => {
+    const anterior = { itens: [], catalogoGd: [{ nome: "X", itens: 2 }], participantesConcluidos: { X: [{ nome: "Ana", empresa: "EMPX" }] } }
+    const s = normalizar("greendocs", { itens: [] }, anterior, "2026-11-29")
+    expect(s.catalogoGd).toEqual([{ nome: "X", itens: 2 }])
+    expect(s.participantesConcluidos).toEqual({ X: [{ nome: "Ana", empresa: "EMPX" }] })
+  })
+})
+
+describe("bloco provável do item do GreenDocs (empresa.codigoDocumento da configuração)", () => {
+  it("comigo = A; termo pelo título ou pelo número -U-<código>-; o resto fica sem bloco", () => {
+    expect(blocoProvavel({ comQuem: "Ana Souza", item: "000-E-XXX-0001" })).toBe("A")
+    expect(blocoProvavel({ comQuem: "Outra Pessoa", item: "000-U-XXX-0001" })).toBe("B")
+    expect(blocoProvavel({ comQuem: "Outra Pessoa", titulo: "Termo de Abertura", item: "1" })).toBe("B")
+    expect(blocoProvavel({ comQuem: "Outra Pessoa", item: "000-U-YYY-0001" })).toBeUndefined()
+  })
+})
