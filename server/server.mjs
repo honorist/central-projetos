@@ -29,6 +29,7 @@ import { criarPcs } from "./pcs.mjs"
 import { criarAnexosApp, criarAnexosFel } from "./anexos-fel.mjs"
 import { criarQuadros } from "./quadros.mjs"
 import { criarDemandas } from "./demandas.mjs"
+import { atenderAcaoDemandas, criarDemandasPelaPonte } from "./demandas-nuvem.mjs"
 import { logar, podarLogs, vigiarProcesso } from "./log.mjs"
 import { ErroPedido, TIPOS, responder } from "./rotas/http.mjs"
 import { criarRotasSistema } from "./rotas/sistema.mjs"
@@ -85,7 +86,7 @@ const sessoes = criarVigiaSessoes({ verificadores: { Zeev: async () => (await im
 const anexosFel = criarAnexosFel(DADOS)
 const anexosApp = criarAnexosApp(DADOS)
 const quadros = criarQuadros(DADOS)
-const demandas = criarDemandas({ dados: DADOS, perguntar: pedido => perguntarIa(pedido, 300000) })
+const demandasLocal = criarDemandas({ dados: DADOS, perguntar: pedido => perguntarIa(pedido, 300000) })
 
 /** Módulo do GreenDocs logado com a senha do cofre (login uma vez; novo=true força login de novo). */
 async function entrarGreendocs(novo = false) {
@@ -119,6 +120,8 @@ const NUVEM = process.env.CENTRAL_PONTE_NUVEM === "1" || process.platform !== "w
 const NTFY = obterConfig().ponte.ntfy
 const ponte = NUVEM ? criarPonte({ local: pastaLocal(), dados: DADOS, armazem, ntfy: NTFY }) : null
 if (ponte) usarPonte(ponte)
+// sistema de demandas: na nuvem vai pela ponte (o MCP e a sessão da Cloudflare só existem no PC, 02/12/2026)
+const demandas = ponte ? criarDemandasPelaPonte({ ponte, local: demandasLocal }) : demandasLocal
 const pontePc = NUVEM ? null : criarPontePc({
   ntfy: NTFY,
   credenciais: () => cofre.ambiente("ponte"),
@@ -126,6 +129,8 @@ const pontePc = NUVEM ? null : criarPontePc({
   // direto do disco: o gravar-snapshot acabou de gravar em outro processo
   lerSnapshot: async fonte => { try { return JSON.parse((await fs.readFile(path.join(DADOS, "integracoes", fonte, "ultimo.json"), "utf8")).replace(/^﻿/, "")) } catch { return null } },
   alertasDe: alertasDaExecucao,
+  // ações que a nuvem pede com dados (criar, abrir e editar demanda), feitas aqui com a senha do cofre deste PC
+  acoes: atenderAcaoDemandas({ demandas: demandasLocal, ambiente: () => cofre.ambiente("demandas") }),
 })
 if (pontePc) quandoTarefaTerminar((tarefa, info) => pontePc.aoTerminar(tarefa, info))
 

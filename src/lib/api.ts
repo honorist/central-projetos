@@ -524,9 +524,11 @@ export const sessoes = () => chamar<{ sistema: string; estado: "ok" | "vencida" 
 /** Abre a janela de login manual do Zeev (quem digita é o usuário). */
 export const entrarZeev = () => chamar<{ iniciado: boolean }>("/api/sessoes/zeev/entrar", { method: "POST", body: "{}" })
 export const entrarDemandas = () => chamar<{ iniciado?: boolean; jaAberto?: boolean }>("/api/demandas/entrar", { method: "POST", body: "{}" })
+/** Pela nuvem a demanda vai ao PC do trabalho pela ponte e volta (02/12/2026): até 4 min, com a renovação da Cloudflare. */
+const ESPERA_DEMANDA_MS = 240000
 export interface CamposNovaDemanda { titulo: string; tipo: string; projetoId: string; sistema: string; descricao: string; forcar?: boolean }
 export const criarDemanda = (campos: CamposNovaDemanda) =>
-  chamar<{ criada: boolean; erro?: string; duplicada?: Demanda; demanda?: Demanda | null }>("/api/demandas/demandas", { method: "POST", body: JSON.stringify(campos), signal: AbortSignal.timeout(90000) })
+  chamar<{ criada: boolean; erro?: string; duplicada?: Demanda; demanda?: Demanda | null }>("/api/demandas/demandas", { method: "POST", body: JSON.stringify(campos), signal: AbortSignal.timeout(ESPERA_DEMANDA_MS) })
 export const vinculosDemandas = () => chamar<Record<string, string>>("/api/demandas/vinculos")
 export const vincularDemanda = (demandaId: number, projetoId: string) =>
   chamar<Record<string, string>>("/api/demandas/vinculos", { method: "PUT", body: JSON.stringify({ demandaId, projetoId }) })
@@ -544,9 +546,9 @@ export interface DetalheDemanda {
 }
 export interface EdicaoDemanda { titulo: string; tipo: string; projetoId: string; sistema: string; descricao: string }
 const rotaDemanda = (codigo: string) => `/api/demandas/demandas/${encodeURIComponent(codigo)}`
-export const detalheDemanda = (codigo: string) => chamar<DetalheDemanda>(rotaDemanda(codigo), { signal: AbortSignal.timeout(90000) })
+export const detalheDemanda = (codigo: string) => chamar<DetalheDemanda>(rotaDemanda(codigo), { signal: AbortSignal.timeout(ESPERA_DEMANDA_MS) })
 export const editarDemanda = (codigo: string, campos: EdicaoDemanda, confirmado: boolean) =>
   chamar<{ editada: boolean; previa?: boolean; conferido?: boolean; erro?: string; mudancas?: MudancaDemanda[] }>(rotaDemanda(codigo),
-    { method: "PUT", body: JSON.stringify({ ...campos, confirmado }), signal: AbortSignal.timeout(90000) })
+    { method: "PUT", body: JSON.stringify({ ...campos, confirmado }), signal: AbortSignal.timeout(ESPERA_DEMANDA_MS) })
 export const melhorarDemanda = (codigo: string, campos: EdicaoDemanda & { informacoes: { texto: string }[]; projeto: string }) =>
   chamar<{ descricao: string }>(`${rotaDemanda(codigo)}/melhorar`, { method: "POST", body: JSON.stringify(campos), signal: AbortSignal.timeout(320000) })

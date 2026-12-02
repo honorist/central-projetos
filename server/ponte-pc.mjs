@@ -7,7 +7,7 @@
 // nunca vão para log, estado ou tela; o ntfy nunca recebe a chave.
 
 import { logar as logarPadrao } from "./log.mjs"
-import { FONTES_PONTE, ehDaPonte, fonteDaTarefa } from "./ponte.mjs"
+import { FONTES_PONTE, ehAcao, ehDaPonte, fonteDaTarefa } from "./ponte.mjs"
 
 export const RITMO_ATIVO_MS = 15000
 export const JANELA_ATIVA_MS = 600000
@@ -69,7 +69,7 @@ const esperarPadrao = ms => new Promise(r => setTimeout(r, ms).unref?.())
  * async fonte => ultimo.json. alertasDe: tarefa => linhas do rotina.json. ntfy: endereço base do serviço da
  * campainha (config ponte.ntfy). agendar: (fn, ms) => { cancelar }. esperar: ms => Promise (espera da reconexão).
  */
-export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, ntfy = "https://ntfy.sh", fetch = globalThis.fetch, agora = Date.now, logar = logarPadrao, agendar = agendarPadrao, esperar = esperarPadrao, silencioMs = SILENCIO_MAX_MS }) {
+export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, acoes = null, ntfy = "https://ntfy.sh", fetch = globalThis.fetch, agora = Date.now, logar = logarPadrao, agendar = agendarPadrao, esperar = esperarPadrao, silencioMs = SILENCIO_MAX_MS }) {
   let conectouEm = null // última assinatura que abriu bem (para o since= da próxima)
   let acordar = null // termina a espera da reconexão antes da hora (desligar, recarregar)
   /** A espera da reconexão, que desligar e recarregar interrompem. */
@@ -89,6 +89,7 @@ export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, ntf
   let timerRonda = null
   let rondando = false
   const pendentes = new Map() // tarefa -> id do pedido na nuvem
+  const acoesRodando = new Set() // ids das ações (demanda nova...) que este PC está fazendo agora
   const iso = () => new Date(agora()).toISOString()
 
   function mudar(nova, info = "") {
@@ -127,7 +128,7 @@ export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, ntf
     ultimaConsultaEm = iso()
     try {
       // os ids que este PC está rodando: a nuvem derruba o "rodando" que o PC não tem mais (reiniciou, resposta perdida)
-      const rodando = [...pendentes.values()].map(encodeURIComponent).join(",")
+      const rodando = [...pendentes.values(), ...acoesRodando].map(encodeURIComponent).join(",")
       const r = await fetch(`${c.url}/api/ponte/pedido?rodando=${rodando}`, { headers: cabecalho(c), redirect: "error", signal: AbortSignal.timeout(TEMPO_CONSULTA_MS) })
       if (r.status === 401) mudar("chave-recusada")
       else if (r.status === 429) mudar("bloqueada")
@@ -145,6 +146,18 @@ export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, ntf
   }
 
   async function atender(c, pedido) {
+    // ação com dados (criar demanda...): roda aqui pelo código de sempre e devolve o resultado (02/12/2026)
+    if (ehAcao(pedido.tarefa)) {
+      if (!acoes) { await concluir(c, pedido.id, "este PC não atende ações da nuvem"); return }
+      logar("info", "ponte", `ação da nuvem: ${pedido.tarefa}`)
+      acoesRodando.add(pedido.id)
+      // não segura a fila: criar demanda pode levar minutos (renovação da Cloudflare pelo Outlook)
+      Promise.resolve()
+        .then(() => acoes(pedido.tarefa, pedido.carga && typeof pedido.carga === "object" ? pedido.carga : {}))
+        .then(r => concluir(c, pedido.id, null, r), e => concluir(c, pedido.id, String(e?.message ?? e).slice(0, 300) || "a ação falhou no PC"))
+        .finally(() => acoesRodando.delete(pedido.id))
+      return
+    }
     // só tarefa da lista, nunca rodada: a nuvem não manda rodar outra coisa neste PC
     if (typeof pedido.tarefa !== "string" || RODADAS.has(pedido.tarefa) || !ehDaPonte(pedido.tarefa)) {
       logar("aviso", "ponte", "pedido da nuvem recusado: tarefa fora da ponte")
@@ -161,9 +174,9 @@ export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, ntf
     }
   }
 
-  async function concluir(c, id, erro) {
+  async function concluir(c, id, erro, resultado) {
     try {
-      const r = await postar(c, `/api/ponte/pedido/${encodeURIComponent(id)}`, erro ? { ok: false, erro } : { ok: true })
+      const r = await postar(c, `/api/ponte/pedido/${encodeURIComponent(id)}`, erro ? { ok: false, erro } : { ok: true, ...(resultado !== undefined ? { resultado } : {}) })
       if (!r.ok) logar("aviso", "ponte", `a nuvem não aceitou a conclusão do pedido (HTTP ${r.status})`)
     } catch {
       logar("aviso", "ponte", "não deu para concluir o pedido na nuvem (sem conexão); ele expira lá em 2 h")

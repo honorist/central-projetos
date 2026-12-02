@@ -7,7 +7,7 @@
 
 import { usuarioAtual } from "../acesso-contexto.mjs"
 import { logar } from "../log.mjs"
-import { ErroPonte } from "../ponte.mjs"
+import { ErroPonte, LIMITE_RESULTADO } from "../ponte.mjs"
 import { lerCorpo, responder } from "./http.mjs"
 
 /** Rotas de /api/ponte que respondem pela chave, sem sessão. */
@@ -73,8 +73,9 @@ export function criarRotasPonte({ ponte, pontePc, auditar, limite = criarLimite(
       if (!chaveConfere(req, res)) return true
       if (b === "pedido" && !c && metodo === "GET") { responder(res, 200, { pedido: ponte.proximo(idsRodando(url)) }); return true }
       if (b === "pedido" && c && metodo === "POST") {
-        const { ok, erro } = await lerCorpo(req, { limite: 64 * 1024 }) ?? {}
-        const p = ponte.concluir(c, { ok: ok === true, erro: typeof erro === "string" ? erro : undefined })
+        // resultado: a resposta de uma ação (demanda criada, detalhe...), até 256 KB (02/12/2026)
+        const { ok, erro, resultado } = await lerCorpo(req, { limite: LIMITE_RESULTADO + 64 * 1024 }) ?? {}
+        const p = ponte.concluir(c, { ok: ok === true, erro: typeof erro === "string" ? erro : undefined, resultado })
         if (!p) { responder(res, 404, { erro: "Pedido não está com o PC (expirou ou já foi concluído)" }); return true }
         logar("info", "ponte", `pedido ${p.tarefa} concluído pelo PC: ${p.situacao}`)
         responder(res, 200, { pedido: p })

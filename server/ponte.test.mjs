@@ -392,3 +392,43 @@ describe("recebimento do snapshot", () => {
     expect(JSON.parse(fs.readFileSync(path.join(dados, "integracoes", "demandas", "ultimo.json"), "utf8"))).toEqual(snap)
   })
 })
+
+describe("ações com dados e resposta (demanda pela nuvem, 02/12/2026)", () => {
+  it("o PC recebe os campos, devolve o resultado e a nuvem lê pelo aguardar; dados e resultado não ficam na fila", async () => {
+    const { local, dados } = pastas()
+    const ponte = criarPonte({ local, dados, tocar: campainha().tocar })
+    const { id } = ponte.pedirAcao("demandas:criar", { titulo: "Ajuste de tela", tipo: "melhoria" })
+    const p = ponte.proximo([])
+    expect(p).toEqual({ id, tarefa: "demandas:criar", carga: { titulo: "Ajuste de tela", tipo: "melhoria" } })
+    expect(JSON.stringify(ponte.estado())).not.toContain("Ajuste de tela")
+    ponte.concluir(id, { ok: true, resultado: { criada: true, demanda: { codigo: "D-1" } } })
+    expect(await ponte.aguardar(id, 1000, 5)).toEqual({ situacao: "ok", resultado: { criada: true, demanda: { codigo: "D-1" } } })
+    await ponte.gravado()
+    expect(fs.readFileSync(path.join(local, "ponte-fila.json"), "utf8")).not.toContain("Ajuste de tela")
+  })
+
+  it("duas demandas iguais não viram um pedido só; ação não aparece nos botões das coletas", () => {
+    const ponte = nova()
+    expect(ponte.pedirAcao("demandas:criar", { titulo: "a" }).id).not.toBe(ponte.pedirAcao("demandas:criar", { titulo: "a" }).id)
+    expect(ponte.estadosDasTarefas()).toEqual({})
+  })
+
+  it("erro do PC volta como erro; sem resposta no tempo, null; ação desconhecida ou dados grandes demais, recusa", async () => {
+    const ponte = nova()
+    const { id } = ponte.pedirAcao("demandas:detalhe", { codigo: "D-9" })
+    expect(await ponte.aguardar(id, 30, 5)).toBeNull()
+    ponte.proximo([])
+    ponte.concluir(id, { ok: false, erro: "Não achei D-9" })
+    expect(await ponte.aguardar(id, 1000, 5)).toEqual({ situacao: "erro", erro: "Não achei D-9" })
+    expect(() => ponte.pedirAcao("sap", {})).toThrow(/fora da ponte/)
+    expect(() => ponte.pedirAcao("demandas:criar", { descricao: "x".repeat(70 * 1024) })).toThrow(/inválidos/)
+  })
+
+  it("PC desligado: o pedido não pego em 60 s volta com 'Sem conexão com o PC'", async () => {
+    const agora = relogio()
+    const ponte = nova({ agora })
+    const { id } = ponte.pedirAcao("demandas:sessao", {})
+    agora.passar(PRAZO_PEGAR_MS + 1)
+    expect(await ponte.aguardar(id, 1000, 5)).toEqual({ situacao: "erro", erro: SEM_CONEXAO_PC })
+  })
+})

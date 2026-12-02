@@ -34,6 +34,15 @@ const DIA_MS = 86400000
 const ehSap = t => t === "sap" || /^sap-/.test(t) || /^(rc|pedido):/.test(t)
 /** Rodadas não são tarefa da ponte (cada fonte vira o seu pedido). */
 const RODADAS = new Set(["tudo", "rapido", "web", "sap-rodada"])
+/**
+ * Ações que a nuvem pede ao PC com dados e resposta (02/12/2026): o sistema de demandas só abre no PC (MCP e a
+ * sessão da Cloudflare ficam lá). A nuvem manda os campos, o PC faz pelo mesmo código de sempre e devolve o resultado.
+ */
+export const ACOES_PONTE = ["demandas:sessao", "demandas:criar", "demandas:detalhe", "demandas:editar"]
+export const ehAcao = tarefa => ACOES_PONTE.includes(tarefa)
+export const LIMITE_CARGA = 64 * 1024
+export const LIMITE_RESULTADO = 256 * 1024
+
 /** A tarefa vai pela ponte? (SAP e as partes dele, e as outras fontes do PC; nunca uma rodada) */
 export const ehDaPonte = tarefa => typeof tarefa === "string" && !RODADAS.has(tarefa) && (ehSap(tarefa) || FONTES_PONTE.includes(tarefa))
 
@@ -163,6 +172,48 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
     return { ...p }
   }
 
+  /**
+   * Ação para o PC (ACOES_PONTE), com os campos em carga. Nunca junta com outra (cada demanda é uma).
+   * Devolve { id }; a resposta vem por aguardar(id).
+   */
+  function pedirAcao(tarefa, carga = {}) {
+    if (!ehAcao(tarefa)) throw new ErroPonte(400, "Ação fora da ponte")
+    if (!objeto(carga) || JSON.stringify(carga).length > LIMITE_CARGA) throw new ErroPonte(400, "Dados da ação inválidos")
+    expirar()
+    if (pedidos.filter(vivo).length >= LIMITE_PEDIDOS_VIVOS) throw new ErroPonte(429, "Muitos pedidos na fila")
+    const p = { id: crypto.randomBytes(8).toString("hex"), tarefa, carga, situacao: "pendente", pedidoEm: iso() }
+    pedidos.push(p)
+    while (pedidos.length > MAX_PEDIDOS) {
+      const i = pedidos.findIndex(x => !vivo(x))
+      if (i < 0) break
+      pedidos.splice(i, 1)
+    }
+    salvarFila()
+    tocarPc()
+    return { id: p.id }
+  }
+
+  /**
+   * Espera a ação terminar (ok ou erro) por até ms. Devolve { situacao, erro?, resultado? } e tira da fila os dados e
+   * o resultado (não ficam no disco); null se o tempo acabou (o pedido segue e o PC ainda pode terminar).
+   */
+  async function aguardar(id, ms, passo = 400) {
+    const fim = agora() + ms
+    for (;;) {
+      expirar()
+      const p = pedidos.find(x => x.id === id)
+      if (!p) return { situacao: "erro", erro: "o pedido sumiu da fila" }
+      if (!vivo(p)) {
+        const { situacao, erro, resultado } = p
+        delete p.carga; delete p.resultado
+        salvarFila()
+        return { situacao, ...(erro ? { erro } : {}), ...(resultado !== undefined ? { resultado } : {}) }
+      }
+      if (agora() >= fim) return null
+      await new Promise(ok => setTimeout(ok, passo))
+    }
+  }
+
   /** O PC pergunta: o pedido pendente mais antigo vai para ele (rodando, com prazo); null sem nada. */
   function proximo(rodandoNoPc) {
     expirar()
@@ -188,17 +239,22 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
     }
     Object.assign(p, { situacao: "rodando", iniciadoEm: iso(), prazoEm: new Date(agora() + PRAZO_PEDIDO_MS).toISOString() })
     salvarFila()
-    return { id: p.id, tarefa: p.tarefa }
+    return { id: p.id, tarefa: p.tarefa, ...(ehAcao(p.tarefa) ? { carga: p.carga ?? {} } : {}) }
   }
 
   /** O PC terminou: ok ou erro com mensagem. Fonte que falhou fica com a falha gravada (o ultimo.json fica). */
-  function concluir(id, { ok, erro } = {}) {
+  function concluir(id, { ok, erro, resultado } = {}) {
     expirar()
     visto()
     const p = pedidos.find(x => x.id === id && x.situacao === "rodando")
     if (!p) { salvarFila(); return null }
     const msg = ok === true ? null : String(erro || "a coleta falhou no PC").slice(0, 300)
     Object.assign(p, { situacao: msg ? "erro" : "ok", fimEm: iso(), ...(msg ? { erro: msg } : {}) })
+    // a resposta da ação (só de ação, e só se couber); quem pediu lê pelo aguardar
+    if (ehAcao(p.tarefa)) {
+      delete p.carga
+      if (!msg && resultado !== undefined && JSON.stringify(resultado).length <= LIMITE_RESULTADO) p.resultado = resultado
+    }
     salvarFila()
     if (msg && FONTES.includes(p.tarefa)) emSequencia(() => armazem.gravarFalha(p.tarefa, { erro: msg, pc: "PC pela ponte" }))
     return { ...p }
@@ -218,7 +274,7 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
       configurada: temChave(),
       chaveCriadaEm: chave?.criadaEm ?? null,
       pcVistoEm,
-      pedidos: pedidos.slice(-20).reverse().map(({ prazoEm: _p, ...p }) => p),
+      pedidos: pedidos.slice(-20).reverse().map(({ prazoEm: _p, carga: _c, resultado: _r, ...p }) => p),
     }
   }
 
@@ -227,6 +283,7 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
     expirar()
     const out = {}
     for (const p of pedidos) {
+      if (ehAcao(p.tarefa)) continue
       if (p.situacao === "cancelado") { delete out[p.tarefa]; continue }
       if (vivo(p)) out[p.tarefa] = { estado: "ponte", inicio: p.pedidoEm, ponte: { situacao: p.situacao, pedidoEm: p.pedidoEm, ...(p.iniciadoEm ? { iniciadoEm: p.iniciadoEm } : {}), pcVistoEm } }
       else if (p.situacao === "ok") out[p.tarefa] = { estado: "ok", inicio: p.iniciadoEm ?? p.pedidoEm, fim: p.fimEm, alertas: [] }
@@ -260,5 +317,5 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
   /** Na nuvem, a tarefa vai para o PC? Só com a chave gerada (sem ela, nada muda: roda onde está). */
   const desviar = tarefa => temChave() && ehDaPonte(tarefa)
 
-  return { gerarChave, temChave, conferirChave, desviar, enfileirar, proximo, concluir, cancelar, estado, estadosDasTarefas, receberSnapshot, gravado: () => cadeia }
+  return { gerarChave, temChave, conferirChave, desviar, enfileirar, pedirAcao, aguardar, proximo, concluir, cancelar, estado, estadosDasTarefas, receberSnapshot, gravado: () => cadeia }
 }

@@ -365,3 +365,31 @@ describe("rodada 3: o PC diz à nuvem o que está rodando", () => {
     expect(rede.daNuvem().at(-1).url).toBe(`${URL_NUVEM}/api/ponte/pedido?rodando=`)
   })
 })
+
+describe("ação da nuvem com dados (demanda, 02/12/2026)", () => {
+  it("roda a ação com os campos e manda o resultado na conclusão; não dispara coleta", async () => {
+    const rede = redeFalsa({ pedidos: [{ id: "abcdef0123456789", tarefa: "demandas:criar", carga: { titulo: "T" } }] })
+    const feitas = []
+    const { pc, iniciadas } = montar({ rede, extra: { acoes: async (t, carga) => { feitas.push([t, carga]); return { criada: true } } } })
+    await pc.consultar()
+    for (let i = 0; i < 20 && !rede.daNuvem().some(c => c.metodo === "POST"); i++) await new Promise(r => setTimeout(r, 5))
+    expect(feitas).toEqual([["demandas:criar", { titulo: "T" }]])
+    expect(iniciadas).toEqual([])
+    const fim = rede.daNuvem().find(c => c.metodo === "POST")
+    expect(fim.url).toContain("/api/ponte/pedido/abcdef0123456789")
+    expect(fim.corpo).toEqual({ ok: true, resultado: { criada: true } })
+  })
+
+  it("ação que falha volta como erro; PC sem ações recusa", async () => {
+    const rede = redeFalsa({ pedidos: [{ id: "abcdef0123456789", tarefa: "demandas:detalhe", carga: { codigo: "D-1" } }] })
+    const { pc } = montar({ rede, extra: { acoes: async () => { throw new Error("Não achei D-1") } } })
+    await pc.consultar()
+    for (let i = 0; i < 20 && !rede.daNuvem().some(c => c.metodo === "POST"); i++) await new Promise(r => setTimeout(r, 5))
+    expect(rede.daNuvem().find(c => c.metodo === "POST").corpo).toEqual({ ok: false, erro: "Não achei D-1" })
+
+    const rede2 = redeFalsa({ pedidos: [{ id: "abcdef0123456789", tarefa: "demandas:criar", carga: {} }] })
+    const { pc: pc2 } = montar({ rede: rede2 })
+    await pc2.consultar()
+    expect(rede2.daNuvem().find(c => c.metodo === "POST").corpo).toEqual({ ok: false, erro: "este PC não atende ações da nuvem" })
+  })
+})
