@@ -242,8 +242,8 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
             </span>
           ))}
         </nav>
-        {/* grava na pasta do OneDrive: só na Central do PC */}
-        {!naNuvem && <TrazerGreendocs p={p} aoTerminar={recarregar} />}
+        {/* na nuvem o PC do trabalho baixa para a pasta dele, pela ponte (02/12/2026) */}
+        <TrazerGreendocs p={p} aoTerminar={recarregar} naNuvem={!!naNuvem} />
         {naNuvem
           ? <Button size="sm" variant="outline" onClick={() => void dispararAtualizacao("arquivos")} title="Pede ao PC do trabalho a lista nova das pastas (ele precisa estar ligado)"><RefreshCw className="size-4" />Pedir lista nova ao PC</Button>
           : <Button size="sm" variant="outline" onClick={recarregar} title="Ler a pasta de novo"><RefreshCw className="size-4" />Recarregar</Button>}

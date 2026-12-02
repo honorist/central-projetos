@@ -37,7 +37,7 @@ function ResumoDestinos({ itens, marcados }: { itens: api.DesenhoGd[]; marcados:
   )
 }
 
-export function TrazerGreendocs({ p, aoTerminar }: { p: Projeto; aoTerminar: () => void }) {
+export function TrazerGreendocs({ p, aoTerminar, naNuvem = false }: { p: Projeto; aoTerminar: () => void; naNuvem?: boolean }) {
   const [aberto, setAberto] = useState(false)
   const [itens, setItens] = useState<api.DesenhoGd[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -57,11 +57,11 @@ export function TrazerGreendocs({ p, aoTerminar }: { p: Projeto; aoTerminar: () 
 
   async function baixar() {
     setBaixando(true)
-    const id = toast.loading(`Baixando ${marcados.size} do GreenDocs...`)
+    const id = toast.loading(naNuvem ? `O PC do trabalho está baixando ${marcados.size} do GreenDocs para a pasta...` : `Baixando ${marcados.size} do GreenDocs...`)
     try {
       const r = await api.baixarDesenhosGreendocs(p.id, [...marcados])
       const sup = r.feitos.filter(f => f.superado).length
-      toast.success(`${r.feitos.length} gravado(s) em ${r.pasta}`, { id, description: [sup && `${sup} revisão(ões) anterior(es) foram para "Superados"`, r.falhas.length && `${r.falhas.length} falharam: ${r.falhas.map(f => f.item).join(", ")}`].filter(Boolean).join(". ") || undefined })
+      toast.success(`${r.feitos.length} gravado(s) em ${r.pasta}`, { id, description: [sup && `${sup} revisão(ões) anterior(es) foram para "Superados"`, r.falhas.length && `${r.falhas.length} falharam: ${r.falhas.map(f => f.item).join(", ")}`, naNuvem && "A lista da aba Arquivos se atualiza em 1 minuto (o PC manda de novo)"].filter(Boolean).join(". ") || undefined })
       setAberto(false)
       aoTerminar()
     } catch (e) {
@@ -81,7 +81,7 @@ export function TrazerGreendocs({ p, aoTerminar }: { p: Projeto; aoTerminar: () 
         <DialogContent className="sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>Trazer do GreenDocs</DialogTitle>
-            <DialogDescription>A última revisão de cada desenho e documento vai para "05 – Desenhos e Projetos", na subpasta da disciplina, mesmo com o fluxo ainda em andamento. Revisão nova (ou a versão final da mesma revisão) manda a anterior para "Superados".</DialogDescription>
+            <DialogDescription>A última revisão de cada desenho e documento vai para "05 – Desenhos e Projetos", na subpasta da disciplina, mesmo com o fluxo ainda em andamento. Revisão nova (ou a versão final da mesma revisão) manda a anterior para "Superados".{naNuvem && " Quem lê o GreenDocs e grava na pasta é o PC do trabalho: ele precisa estar ligado."}</DialogDescription>
           </DialogHeader>
           {erro ? <Vazio>Não deu para ler o GreenDocs: {erro}</Vazio>
             : !itens ? <Carregando tipo="tabela" rotulo="Lendo o GreenDocs (pode levar 1 minuto)" />

@@ -1,0 +1,50 @@
+// "Trazer do GreenDocs" no site da nuvem (02/12/2026; o usuário só usa a nuvem): o botão grava na pasta do OneDrive,
+// que só existe no PC. A nuvem pede ao PC pela ponte (prévia e baixar), com os dados do projeto que estão na nuvem;
+// o PC faz pelo criarDesenhosGreendocs de sempre e, depois de baixar, manda a lista nova das pastas.
+
+import { PC_NAO_RESPONDEU } from "./demandas-nuvem.mjs"
+
+/** A prévia lê o GreenDocs (segundos); baixar centenas de arquivos pode levar minutos. */
+export const ESPERA_PREVIA_MS = 5 * 60000
+export const ESPERA_BAIXAR_MS = 14 * 60000
+export const MAX_DOCS = 5000
+
+/** Só o que o PC precisa do projeto (a carga da ponte tem limite): achar os projetos do GreenDocs e a pasta. */
+export const projetoParaPonte = p => ({
+  id: p.id, nome: p.nome, pasta: p.pasta,
+  ...(p.pep ? { pep: p.pep } : {}),
+  ...(p.pepsFilhos?.length ? { pepsFilhos: p.pepsFilhos } : {}),
+  ...(p.greendocsProjetos?.length ? { greendocsProjetos: p.greendocsProjetos } : {}),
+})
+
+export function criarDesenhosPelaPonte({ ponte, esperaPrevia = ESPERA_PREVIA_MS, esperaBaixar = ESPERA_BAIXAR_MS }) {
+  async function pedir(tarefa, carga, espera) {
+    if (!ponte?.temChave()) throw new Error("A ponte com o PC não está configurada: o GreenDocs grava na pasta do OneDrive do PC do trabalho")
+    const { id } = ponte.pedirAcao(tarefa, carga)
+    const r = await ponte.aguardar(id, espera)
+    if (!r) throw new Error(tarefa === "greendocs:baixar" ? "O PC ainda está baixando (passou do tempo da tela). Os arquivos continuam chegando na pasta; confira daqui a pouco." : PC_NAO_RESPONDEU)
+    if (r.situacao !== "ok") throw new Error(r.erro || "a ação falhou no PC")
+    return r.resultado
+  }
+  return {
+    previa: p => pedir("greendocs:previa", { projeto: projetoParaPonte(p) }, esperaPrevia),
+    baixar: (p, docIds) => pedir("greendocs:baixar", { projeto: projetoParaPonte(p), docIds }, esperaBaixar),
+  }
+}
+
+/** Lado do PC: confere a carga e chama o de sempre; depois de baixar, aoBaixar() (manda a lista nova das pastas). */
+export function atenderAcaoGreendocs({ desenhosGd, aoBaixar = () => {} }) {
+  return async (tarefa, carga) => {
+    const p = carga?.projeto
+    if (!p || typeof p.id !== "string" || typeof p.pasta !== "string" || !p.pasta) throw new Error("ação sem o projeto ou sem a pasta ligada")
+    if (tarefa === "greendocs:previa") return desenhosGd.previa(p)
+    if (tarefa === "greendocs:baixar") {
+      const ids = Array.isArray(carga.docIds) ? carga.docIds.map(Number).filter(Number.isFinite) : []
+      if (!ids.length || ids.length > MAX_DOCS) throw new Error("escolha de 1 a 5000 documentos")
+      const r = await desenhosGd.baixar(p, ids)
+      try { aoBaixar() } catch { /* a lista nova é só conforto: o baixado já está na pasta */ }
+      return r
+    }
+    throw new Error(`ação desconhecida: ${tarefa}`)
+  }
+}

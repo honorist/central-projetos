@@ -21,6 +21,7 @@ import { criarResumoFast } from "./resumo-fast.mjs"
 import { criarAtas } from "./atas.mjs"
 import { perguntarIa } from "./ia-padrao.mjs"
 import { criarDesenhosGreendocs } from "./greendocs-desenhos.mjs"
+import { atenderAcaoGreendocs, criarDesenhosPelaPonte } from "./greendocs-nuvem.mjs"
 import { lerDivisoes } from "./divisoes.mjs"
 import { paginaGeral, paginaOrganograma, paraOrganograma } from "./organograma-projeto.mjs"
 import { criarFotos } from "./reports-fotos.mjs"
@@ -107,7 +108,7 @@ async function arquivoGreendocs(docId) {
 }
 
 // botão "Trazer do GreenDocs" da aba Arquivos (desenhos e documentos liberados para a 05)
-const desenhosGd = criarDesenhosGreendocs({ dados: DADOS, entrar: () => entrarGreendocs() })
+const desenhosGdLocal = criarDesenhosGreendocs({ dados: DADOS, entrar: () => entrarGreendocs() })
 
 const CONFIG_PUBLICA = configPublica(obterConfig())
 
@@ -122,6 +123,11 @@ const ponte = NUVEM ? criarPonte({ local: pastaLocal(), dados: DADOS, armazem, n
 if (ponte) usarPonte(ponte)
 // sistema de demandas: na nuvem vai pela ponte (o MCP e a sessão da Cloudflare só existem no PC, 02/12/2026)
 const demandas = ponte ? criarDemandasPelaPonte({ ponte, local: demandasLocal }) : demandasLocal
+// "Trazer do GreenDocs": na nuvem o PC baixa para a pasta do OneDrive dele (02/12/2026)
+const desenhosGd = ponte ? criarDesenhosPelaPonte({ ponte }) : desenhosGdLocal
+const acaoDemandas = atenderAcaoDemandas({ demandas: demandasLocal, ambiente: () => cofre.ambiente("demandas") })
+// depois de baixar, a lista das pastas vai de novo para a nuvem (os arquivos novos aparecem na aba Arquivos)
+const acaoGreendocs = atenderAcaoGreendocs({ desenhosGd: desenhosGdLocal, aoBaixar: () => { try { iniciarTarefa("arquivos") } catch { /* já rodando */ } } })
 const pontePc = NUVEM ? null : criarPontePc({
   ntfy: NTFY,
   credenciais: () => cofre.ambiente("ponte"),
@@ -130,7 +136,7 @@ const pontePc = NUVEM ? null : criarPontePc({
   lerSnapshot: async fonte => { try { return JSON.parse((await fs.readFile(path.join(DADOS, "integracoes", fonte, "ultimo.json"), "utf8")).replace(/^﻿/, "")) } catch { return null } },
   alertasDe: alertasDaExecucao,
   // ações que a nuvem pede com dados (criar, abrir e editar demanda), feitas aqui com a senha do cofre deste PC
-  acoes: atenderAcaoDemandas({ demandas: demandasLocal, ambiente: () => cofre.ambiente("demandas") }),
+  acoes: (tarefa, carga) => (tarefa.startsWith("greendocs:") ? acaoGreendocs : acaoDemandas)(tarefa, carga),
 })
 if (pontePc) quandoTarefaTerminar((tarefa, info) => pontePc.aoTerminar(tarefa, info))
 
