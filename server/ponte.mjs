@@ -19,7 +19,8 @@ import { logar as logarPadrao } from "./log.mjs"
  * na nuvem (decisão do usuário, rodada 4 da ponte), com o Chromium do servidor (CENTRAL_CHROMIUM).
  */
 // cronogramas: a pasta da carteira só abre na rede interna da empresa (PC do trabalho), 30/11/2026
-export const FONTES_PONTE = ["sap", "outlook", "demandas", "cronogramas"]
+// arquivos: a lista das pastas dos projetos sai do OneDrive do PC (02/12/2026)
+export const FONTES_PONTE = ["sap", "outlook", "demandas", "cronogramas", "arquivos"]
 export const PRAZO_PEDIDO_MS = 2 * 3600000
 export const PRAZO_PEGAR_MS = 60000
 export const LIMITE_PEDIDOS_VIVOS = 30

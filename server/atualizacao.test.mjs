@@ -511,7 +511,8 @@ describe("orquestrador", () => {
       usarPonte(ponte)
       for (const f of FONTES) TAREFAS[f].passos = curto(50)
       iniciar("web")
-      const doPc = ["outlook", "demandas"]
+      // arquivos (02/12/2026): a lista das pastas dos projetos também vem do PC
+      const doPc = ["outlook", "demandas", "arquivos"]
       expect(ponte.estado().pedidos.map(p => p.tarefa).sort()).toEqual([...doPc].sort())
       expect(await aguardar(() => NA_NUVEM.every(f => estado()[f].estado === "ok"))).toBe(true)
       for (const f of doPc) expect(estado()[f].estado, f).toBe("ponte")

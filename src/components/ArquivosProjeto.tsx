@@ -19,6 +19,20 @@ import { paraBase64, temArquivo } from "@/lib/soltar"
 import { agruparVersoes } from "@/lib/revisoes"
 import { marcarVisita, ultimaVisita } from "@/lib/arquivosVistos"
 import { TrazerGreendocs } from "./TrazerGreendocs"
+import { dispararAtualizacao } from "@/lib/execucoes"
+
+/**
+ * Abre o arquivo: no PC, no programa do Windows; na nuvem o servidor devolve o link do SharePoint e ele abre numa
+ * aba (02/12/2026). Se o navegador bloquear a aba, o link vai no aviso.
+ */
+async function abrirNoPcOuSharePoint(projetoId: string, rel: string | undefined, mostrar: boolean, erro: (m: string) => string) {
+  try {
+    const r = await api.abrirArquivoProjeto(projetoId, rel, mostrar)
+    if (r.url && !window.open(r.url, "_blank", "noreferrer")) toast.info("O navegador bloqueou a nova aba", { description: r.url, action: { label: "Abrir", onClick: () => window.open(r.url, "_blank", "noreferrer") } })
+  } catch (e) {
+    toast.error(erro((e as Error).message))
+  }
+}
 
 const MB = 1024 * 1024
 const tamanho = (b: number) => (b >= MB ? `${(b / MB).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
@@ -121,7 +135,9 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
 
   const recarregar = () => { setTodos(null); setRecarga(r => r + 1) }
   const entrar = (r: string) => { setBusca(""); setRel(r) }
-  const abrir = (r?: string, mostrar = false) => api.abrirArquivoProjeto(p.id, r || undefined, mostrar).catch(e => toast.error(`Não abriu: ${(e as Error).message}`))
+  const abrir = (r?: string, mostrar = false) => abrirNoPcOuSharePoint(p.id, r || undefined, mostrar, m => `Não abriu: ${m}`)
+  // nuvem: a lista veio do PC do trabalho; abrir é pelo SharePoint e não há Explorer nem busca no conteúdo
+  const naNuvem = conteudo?.daColeta
   const fixar = (r: string) => {
     const ja = fixos.includes(r)
     salvar("projetos", { ...p, arquivosFixos: ja ? fixos.filter(x => x !== r) : [...fixos, r] })
@@ -165,8 +181,8 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
   const acoes = (r: string, nome: string, ehArquivo: boolean) => (
     <span className="flex w-[6rem] shrink-0 items-center justify-end">
       <span className="flex items-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
-        {ehArquivo && <Acao titulo={`Mostrar ${nome} na pasta`} onClick={() => abrir(r, true)}><FolderOpen className="size-3.5" /></Acao>}
-        {!ehArquivo && <Acao titulo={`Abrir ${nome} no Windows`} onClick={() => abrir(r)}><ExternalLink className="size-3.5" /></Acao>}
+        {ehArquivo && !naNuvem && <Acao titulo={`Mostrar ${nome} na pasta`} onClick={() => abrir(r, true)}><FolderOpen className="size-3.5" /></Acao>}
+        {!ehArquivo && !naNuvem && <Acao titulo={`Abrir ${nome} no Windows`} onClick={() => abrir(r)}><ExternalLink className="size-3.5" /></Acao>}
         <Acao titulo={`Abrir ${nome} no SharePoint`} onClick={() => sharePoint(r)}><Globe className="size-3.5" /></Acao>
         <Acao titulo={`Copiar link do SharePoint de ${nome}`} onClick={() => copiarLink(r, nome)}><Copy className="size-3.5" /></Acao>
       </span>
@@ -227,11 +243,19 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
           ))}
         </nav>
         <TrazerGreendocs p={p} aoTerminar={recarregar} />
-        <Button size="sm" variant="outline" onClick={recarregar} title="Ler a pasta de novo"><RefreshCw className="size-4" />Recarregar</Button>
-        <Button size="sm" variant="outline" onClick={() => abrir(rel)} title="Abrir esta pasta no Explorer"><ExternalLink className="size-4" />Abrir no Windows</Button>
+        {naNuvem
+          ? <Button size="sm" variant="outline" onClick={() => void dispararAtualizacao("arquivos")} title="Pede ao PC do trabalho a lista nova das pastas (ele precisa estar ligado)"><RefreshCw className="size-4" />Pedir lista nova ao PC</Button>
+          : <Button size="sm" variant="outline" onClick={recarregar} title="Ler a pasta de novo"><RefreshCw className="size-4" />Recarregar</Button>}
+        {!naNuvem && <Button size="sm" variant="outline" onClick={() => abrir(rel)} title="Abrir esta pasta no Explorer"><ExternalLink className="size-4" />Abrir no Windows</Button>}
         <Button size="sm" variant="outline" onClick={() => sharePoint(rel)} title="Abrir esta pasta no SharePoint"><Globe className="size-4" />SharePoint</Button>
         <Button size="sm" variant="outline" onClick={() => copiarLink(rel, nomeAtual)} title="Copiar o link do SharePoint desta pasta"><Copy className="size-4" />Copiar link</Button>
       </div>
+
+      {naNuvem && (
+        <p className="rounded-md border border-dashed px-3 py-1.5 text-xs text-muted-foreground">
+          Lista enviada pelo PC do trabalho{naNuvem.pc ? ` (${naNuvem.pc})` : ""}{naNuvem.em ? ` em ${new Date(naNuvem.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""}. Os arquivos abrem no SharePoint; enviar arquivo e buscar dentro do conteúdo, só na Central do PC.
+        </p>
+      )}
 
       <div className="relative">
         <Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" />
@@ -326,7 +350,7 @@ export function ArquivosFixos({ p }: { p: Projeto }) {
   const salvar = useCentral(s => s.salvar)
   const fixos = p.arquivosFixos ?? []
   if (!fixos.length || !p.pasta) return null
-  const abrir = (r: string) => api.abrirArquivoProjeto(p.id, r).catch(e => toast.error(`Não abriu: ${(e as Error).message}. Se o arquivo mudou de lugar, tire e fixe de novo.`))
+  const abrir = (r: string) => abrirNoPcOuSharePoint(p.id, r, false, m => `Não abriu: ${m}. Se o arquivo mudou de lugar, tire e fixe de novo.`)
   const tirar = (r: string) => salvar("projetos", { ...p, arquivosFixos: fixos.filter(x => x !== r) })
   return (
     <Secao titulo="Arquivos fixados">

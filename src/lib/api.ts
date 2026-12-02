@@ -429,7 +429,7 @@ export async function organogramaPptx(dados: { titulo: string; layout: unknown }
 }
 
 /** Nomes das pastas de projeto em empresa.pastaProjetos (só os nomes). */
-export const pastasProjetos = () => chamar<{ pasta: string; pastas: string[] }>("/api/projetos-pastas")
+export const pastasProjetos = () => chamar<{ pasta: string; pastas: string[]; daColeta?: DaColetaArquivos }>("/api/projetos-pastas")
 
 /** Ata do KOM interno de passagem para a implantação: o servidor grava na pasta do projeto e devolve o .xlsx. */
 export async function ataImplantacao(id: string, dados: { celulas: unknown; hoje: string }): Promise<{ blob: Blob; nome: string; caminho: string }> {
@@ -458,15 +458,17 @@ export const arquivosProjeto = (projetoId: string) =>
   chamar<{ pasta: string; arquivos: ArquivoProjeto[]; cortado: boolean }>(`/api/projetos/${encodeURIComponent(projetoId)}/arquivos`, { signal: AbortSignal.timeout(60000) })
 /** Abre o arquivo (rel) no programa do Windows, ou mostra ele marcado na pasta; sem rel, abre a pasta. */
 export const abrirArquivoProjeto = (projetoId: string, rel?: string, mostrar = false) =>
-  chamar<{ ok: boolean }>(`/api/projetos/${encodeURIComponent(projetoId)}/abrir`, { method: "POST", body: JSON.stringify({ rel, mostrar }) })
+  chamar<{ ok: boolean; url?: string }>(`/api/projetos/${encodeURIComponent(projetoId)}/abrir`, { method: "POST", body: JSON.stringify({ rel, mostrar }) })
 /** Arquivo arrastado para a página do projeto: vai para a pasta do projeto (ou a subpasta dir dela) no OneDrive (nunca sobrescreve). */
 export const enviarArquivoProjeto = (projetoId: string, nome: string, base64: string, dir?: string) =>
   chamar<{ arquivo: string; nome: string }>(`/api/projetos/${encodeURIComponent(projetoId)}/arquivo`, { method: "POST", body: JSON.stringify({ nome, base64, dir }), signal: AbortSignal.timeout(180000) })
+/** Na nuvem a lista vem do PC do trabalho (02/12/2026): qual PC e quando; os arquivos abrem no SharePoint. */
+export interface DaColetaArquivos { pc: string; em: string | null }
 export interface PastaItem { nome: string; rel: string; itens: number; novos: number; modificado: string | null }
 export interface PastaArquivo { nome: string; rel: string; tamanho: number; modificado: string | null }
 /** Um nível da pasta do projeto, como o Explorer: subpastas (inclusive vazias) e arquivos. rel vazio = raiz. */
 export const pastaProjeto = (projetoId: string, rel = "", desde?: string) =>
-  chamar<{ rel: string; pastas: PastaItem[]; arquivos: PastaArquivo[] }>(`/api/projetos/${encodeURIComponent(projetoId)}/pasta?rel=${encodeURIComponent(rel)}&desde=${encodeURIComponent(desde ?? "")}`, { signal: AbortSignal.timeout(60000) })
+  chamar<{ rel: string; pastas: PastaItem[]; arquivos: PastaArquivo[]; daColeta?: DaColetaArquivos }>(`/api/projetos/${encodeURIComponent(projetoId)}/pasta?rel=${encodeURIComponent(rel)}&desde=${encodeURIComponent(desde ?? "")}`, { signal: AbortSignal.timeout(60000) })
 /** Quantos arquivos do projeto mudaram desde a última visita à aba Arquivos. */
 export const novidadesProjeto = (projetoId: string, desde: string) =>
   chamar<{ novos: number }>(`/api/projetos/${encodeURIComponent(projetoId)}/novidades?desde=${encodeURIComponent(desde)}`, { signal: AbortSignal.timeout(60000) })

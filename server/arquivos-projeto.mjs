@@ -239,3 +239,8 @@ export async function moverParaSuperados(pasta, rel, { raiz = PASTA_PROJETOS } =
   }
   throw new Error("Muitos arquivos com esse nome em Superados.")
 }
+
+/** Link do SharePoint de um caminho local qualquer (índice das pastas para a nuvem, 02/12/2026). */
+export async function linkDeCaminho(caminho) {
+  return urlSharePoint(caminho, await mapaSharePoint())
+}

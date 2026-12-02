@@ -19,6 +19,7 @@ import { acharSapLogon } from "../scripts/sap-motor.mjs"
 import { obterConfig } from "./config.mjs"
 import { PASTA_CRONOGRAMAS } from "../scripts/cronograma-ler.mjs"
 import { AVISO_REDE } from "./cronogramas.mjs"
+import { PASTA_PROJETOS } from "./ata-implantacao.mjs"
 
 const cofre = criarCofre()
 const TMP = path.join(os.tmpdir(), "central-entrada")
@@ -46,6 +47,8 @@ export const TAREFAS = {
   demandas: { rotulo: obterConfig().demandas.nome, trava: "demandas", passos: coletor("demandas-coletar.mjs", "demandas") },
   // pasta da carteira na rede interna da empresa: só no PC do trabalho, junto com o SAP (30/11/2026)
   cronogramas: { rotulo: "Cronogramas", trava: "cronogramas", passos: coletor("cronogramas-coletar.mjs", "cronogramas") },
+  // lista das pastas dos projetos (OneDrive do PC) para a aba Arquivos da nuvem, com o link do SharePoint (02/12/2026)
+  arquivos: { rotulo: "Arquivos dos projetos", trava: "arquivos", passos: coletor("arquivos-coletar.mjs", "arquivos") },
 }
 export const FONTES = Object.keys(TAREFAS)
 
@@ -68,7 +71,7 @@ export const AVULSAS = {
 // ---- o que só roda no Windows (SAP GUI scripting, COM do Outlook, pastas do OneDrive)
 const ehSap = tarefa => tarefa === "sap" || /^sap-/.test(tarefa) || /^(rc|pedido):/.test(tarefa)
 /** Fontes que dependem do Windows: ficam fora das rodadas em outro sistema (servidor Linux). */
-const FONTES_SO_WINDOWS = new Set(["sap", "outlook", "cronogramas"])
+const FONTES_SO_WINDOWS = new Set(["sap", "outlook", "cronogramas", "arquivos"])
 /** Vão com o SAP (PC do trabalho), fora da rodada "web" do PC de casa. */
 export const DO_PC_DO_TRABALHO = ["sap", "cronogramas"]
 /** Passos que gravam nas pastas de projeto do OneDrive (não existem no servidor). */
@@ -105,7 +108,8 @@ export function avisoPlataforma(plataforma = process.platform) {
 }
 
 /** O que falta neste PC para o coletor rodar; "" quando pode rodar. Exportado para teste. */
-export function semPreRequisito(tarefa, env, { sapGui, plataforma = process.platform, pastaCronogramas = PASTA_CRONOGRAMAS } = {}) {
+export function semPreRequisito(tarefa, env, { sapGui, plataforma = process.platform, pastaCronogramas = PASTA_CRONOGRAMAS, pastaProjetos = PASTA_PROJETOS } = {}) {
+  if (tarefa === "arquivos" && (plataforma !== "win32" || !fs.existsSync(pastaProjetos))) return "a pasta dos projetos do OneDrive não existe aqui: a lista vem do PC do trabalho"
   if (tarefa === "cronogramas" && (plataforma !== "win32" || !(pastaCronogramas && fs.existsSync(pastaCronogramas)))) return `${AVISO_REDE} Coleta pulada neste PC`
   if (plataforma !== "win32" && (ehSap(tarefa) || tarefa === "outlook")) return `${ehSap(tarefa) ? "SAP" : "Outlook"} só no Windows (SAP GUI e Outlook rodam no PC): coleta pulada neste servidor`
   if (ehSap(tarefa) && !(sapGui ?? sapGuiInstalado())) return "SAP GUI não encontrado neste PC (nem no registro do Windows nem nas pastas do SAP): coleta do SAP pulada. Se ele estiver instalado, crie a variável de ambiente do Windows SAP_LOGON_EXE com o caminho do saplogon.exe e reinicie a Central"

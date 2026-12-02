@@ -5,7 +5,7 @@
 // Uso:
 //   node scripts/gravar-snapshot.mjs alvos
 //       imprime PEPs, chaves GreenDocs, projetos da contratada e CCs cadastrados
-//   node scripts/gravar-snapshot.mjs <sap|zeev|greendocs|alocados|engv10|outlook|rainbow|demandas|cronogramas> <entrada.json> [--data AAAA-MM-DD]
+//   node scripts/gravar-snapshot.mjs <sap|zeev|greendocs|alocados|engv10|outlook|rainbow|demandas|cronogramas|arquivos> <entrada.json> [--data AAAA-MM-DD]
 //   node scripts/gravar-snapshot.mjs <fonte> --erro "mensagem"
 //       registra falha sem apagar o último dado bom
 //   node scripts/gravar-snapshot.mjs rotina <alertas.json>
@@ -231,6 +231,11 @@ export function normalizar(fonte, bruto, anterior, hoje) {
     return { ...base, demandas: bruto.demandas ?? [], tipos: bruto.tipos ?? [], projetos: bruto.projetos ?? [], consultores: bruto.consultores ?? [] }
   }
 
+  if (fonte === "arquivos") {
+    // pastas, subpastas e arquivos de "01 - Projetos" com o link do SharePoint de cada pasta (02/12/2026)
+    return { ...base, pasta: bruto.pasta ?? "", pastas: bruto.pastas ?? {}, pc: bruto.pc ?? "", ...(bruto.alertas?.length ? { alertas: bruto.alertas } : {}) }
+  }
+
   if (fonte === "cronogramas") {
     // nomes dos .mpp da pasta da carteira e o resumo dos ligados (lidos no PC que alcança a rede, 30/11/2026)
     return { ...base, pasta: bruto.pasta ?? "", arquivos: bruto.arquivos ?? [], resumos: bruto.resumos ?? {}, erros: bruto.erros ?? {}, pc: bruto.pc ?? "", ...(bruto.alertas?.length ? { alertas: bruto.alertas } : {}) }
@@ -381,7 +386,7 @@ export function blocoProvavel(d) {
 }
 
 function vazio(fonte) {
-  return { sap: { peps: [], rcs: [] }, zeev: { solicitacoes: [], tarefas: [] }, greendocs: { itens: [] }, alocados: { projetos: [], backlog: [] }, engv10: { fasts: [] }, outlook: { emails: [], agenda: [] }, rainbow: { contratos: [] }, demandas: { demandas: [] }, cronogramas: { arquivos: [], resumos: {} } }[fonte]
+  return { sap: { peps: [], rcs: [] }, zeev: { solicitacoes: [], tarefas: [] }, greendocs: { itens: [] }, alocados: { projetos: [], backlog: [] }, engv10: { fasts: [] }, outlook: { emails: [], agenda: [] }, rainbow: { contratos: [] }, demandas: { demandas: [] }, cronogramas: { arquivos: [], resumos: {} }, arquivos: { pastas: {} } }[fonte]
 }
 
 function resumo(fonte, s) {
@@ -397,6 +402,7 @@ function resumo(fonte, s) {
   }
   if (fonte === "demandas") return `${s.demandas.length} demandas, ${s.demandas.filter(d => d.aguardandoEstimativa).length} aguardando estimativa, ${s.demandas.filter(d => d.bloqueado).length} bloqueadas`
   if (fonte === "cronogramas") return `${s.arquivos.length} cronogramas na pasta, ${Object.keys(s.resumos).length} lidos`
+  if (fonte === "arquivos") return `${Object.keys(s.pastas).length} pastas de projeto, ${Object.values(s.pastas).reduce((n, p) => n + (p.arquivos?.length ?? 0), 0)} arquivos`
   return `${s.fasts.length} FASTs`
 }
 
