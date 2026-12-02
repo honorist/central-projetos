@@ -481,6 +481,8 @@ export const conteudoProjeto = (projetoId: string, q: string) =>
   chamar<{ achados: { rel: string; trecho: string }[]; montando: boolean; feitos: number; total: number; pulados: number }>(`/api/projetos/${encodeURIComponent(projetoId)}/conteudo?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(40000) })
 export interface DesenhoGd {
   item: string; rev: string; titulo: string; disciplina: string; etapa: string; tipo: "DE" | "DOC"; docId: number; projetoGd: string
+  /** liberado ou no Meridian; false = fluxo em andamento (o botão traz a revisão atual mesmo assim, 02/12/2026) */
+  final?: boolean
   situacao: "novo" | "revisao" | "baixado"; anterior?: { rev: string; rel: string }
   /** subpasta onde vai cair ("05 – Desenhos e Projetos › Civil") e se ela ainda vai ser criada */
   destino?: string; pastaNova?: boolean

@@ -52,3 +52,16 @@ describe("GreenDocs para a pasta do projeto", () => {
     expect(termosParaBaixar([p], termos, { p1: { "gd:10": { rev: "-1" } } }).map(x => x.t.docId)).toEqual([10])
   })
 })
+
+describe("documento baixado com o fluxo em andamento (02/12/2026)", () => {
+  it("mesma revisão que ficou final volta como revisão nova; em andamento igual continua baixado; baixado antes (sem marca) é final", async () => {
+    const { montarPrevia } = await import("./greendocs-desenhos.mjs")
+    const itens = [
+      { docId: 1, item: "A-1", rev: "0", disciplina: "Civil", final: true },
+      { docId: 2, item: "A-2", rev: "0", disciplina: "Civil", final: false },
+      { docId: 3, item: "A-3", rev: "1", disciplina: "Civil", final: true },
+    ]
+    const r = montarPrevia(itens, { "gd:1": { rev: "0", rel: "x", final: false }, "gd:2": { rev: "0", rel: "y", final: false }, "gd:3": { rev: "1", rel: "z" } })
+    expect(r.map(i => [i.item, i.situacao])).toEqual([["A-1", "revisao"], ["A-2", "baixado"], ["A-3", "baixado"]])
+  })
+})

@@ -668,7 +668,17 @@ async function documentosDosProjetos(projetos) {
  * Central (achados pelo PEP no nome, como o bloco C): desenhos [DE] e documentos [DOC], com a disciplina.
  * Uma linha por documento, na revisão atual. Precisa do login() antes.
  */
-export async function liberadosDoProjeto(projeto) {
+/** Etapa final do documento: liberado ou já migrado para o Meridian. Exportado para teste. */
+export const etapaFinal = etapa => /Liberado|Migrado para Meridian/i.test(etapa ?? "")
+/** Fora sempre (nem a última revisão serve): cancelado, obsoleto, excluído. */
+const ETAPA_FORA = /Cancelad|Obsolet|Exclu[ií]d/i
+
+/**
+ * Desenhos e documentos dos projetos do GreenDocs ligados ao projeto. Padrão: só os finais (liberados ou no
+ * Meridian), como a conferência da pasta cobra. todasEtapas (botão "Trazer do GreenDocs", pedido do usuário em
+ * 02/12/2026): a revisão atual de cada um, mesmo com o fluxo em andamento.
+ */
+export async function liberadosDoProjeto(projeto, { todasEtapas = false } = {}) {
   const visao = await api("GET", "view/GetView", { viewId: VISAO, savedListId: 0, projectId: PROJETO_GD })
   const grupo = visao.Groupings.find(g => /^Projeto$/i.test(g.Name))?.ViewGroupingId
   if (!grupo) throw new Error("GreenDocs: visão sem agrupamento Projeto")
@@ -681,10 +691,11 @@ export async function liberadosDoProjeto(projeto) {
     for (const it of await itensDoGrupo(visao, grupo, cadeia)) {
       const etapa = limpar(it.NomeAtividade)
       // versão final do item: liberado ou já migrado para o Meridian (os dois juntos, pedido do usuário 26/11/2026)
-      if (!/Liberado|Migrado para Meridian/i.test(etapa)) continue
+      const final = etapaFinal(etapa)
+      if (todasEtapas ? ETAPA_FORA.test(etapa) : !final) continue
       out.push({
         projetoGd: limpar(cadeia.at(-1).Text), item: limpar(it.Nome), rev: String(it.NumeroRevisao ?? ""), titulo: limpar(it[kTit]),
-        disciplina: limpar(it[kDisc]), etapa, tipo: /^\[DOC\]/i.test(etapa) ? "DOC" : "DE", docId: it.ID_Documento, revisionId: it.ID_RevisaoAtual ?? undefined,
+        disciplina: limpar(it[kDisc]), etapa, final, tipo: /^\[DOC\]/i.test(etapa) ? "DOC" : "DE", docId: it.ID_Documento, revisionId: it.ID_RevisaoAtual ?? undefined,
       })
     }
   }

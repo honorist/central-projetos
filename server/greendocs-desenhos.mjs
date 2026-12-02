@@ -1,4 +1,5 @@
-// Botão "Trazer do GreenDocs" da aba Arquivos: desenhos [DE] e documentos [DOC] LIBERADOS dos projetos do
+// Botão "Trazer do GreenDocs" da aba Arquivos: desenhos [DE] e documentos [DOC] na revisão atual (desde 02/12/2026 em
+// qualquer etapa, não só os liberados; pedido do usuário) dos projetos do
 // GreenDocs do projeto vão para "05 – Desenhos e Projetos\<Disciplina>" (a subpasta da disciplina é criada se
 // faltar). Primeiro a prévia (o que é novo, o que tem revisão nova, o que já foi baixado); só baixa o que o
 // usuário confirmar. Revisão nova: o arquivo da revisão anterior (se ainda estiver onde foi gravado) vai para
@@ -13,11 +14,17 @@ import { caminhoNoProjeto, moverParaSuperados, salvarNaPasta, subpastaComNome, s
 
 const PASTA_05 = ["05", "05 – Desenhos e Projetos"]
 
-/** Situação de cada item liberado frente ao que já foi baixado. Exportado para teste. */
+/**
+ * O que já foi baixado precisa voltar? Revisão diferente, ou a mesma revisão que foi baixada em andamento e agora
+ * ficou final (02/12/2026: o botão também traz documento com o fluxo aberto). Baixado antes disso = final.
+ */
+const mudou = (ja, i) => String(ja.rev) !== String(i.rev) || (ja.final === false && i.final !== false)
+
+/** Situação de cada item frente ao que já foi baixado. Exportado para teste. */
 export function montarPrevia(itens, reg) {
   return itens.map(i => {
     const ja = reg?.[`gd:${i.docId}`]
-    const situacao = !ja ? "novo" : String(ja.rev) === String(i.rev) ? "baixado" : "revisao"
+    const situacao = !ja ? "novo" : mudou(ja, i) ? "revisao" : "baixado"
     return { ...i, situacao, anterior: ja ? { rev: ja.rev, rel: ja.rel } : undefined }
   }).sort((a, b) => (a.disciplina || "").localeCompare(b.disciplina || "", "pt-BR") || a.item.localeCompare(b.item, "pt-BR", { numeric: true }))
 }
@@ -26,7 +33,7 @@ export function criarDesenhosGreendocs({ dados, entrar }) {
   /** entrar(): devolve o módulo do GreenDocs já logado (com a senha do cofre). */
   async function previa(p) {
     const gd = await entrar()
-    const itens = await gd.liberadosDoProjeto(p)
+    const itens = await gd.liberadosDoProjeto(p, { todasEtapas: true })
     const reg = await lerBaixados(dados)
     // onde cada um vai cair, sem criar nada: a subpasta da disciplina que já existe (sem diferenciar acento) ou a nova
     const sub05 = await subpastaPadrao(p.pasta, ...PASTA_05, { criar: false })
@@ -46,7 +53,7 @@ export function criarDesenhosGreendocs({ dados, entrar }) {
   async function baixar(p, docIds) {
     const gd = await entrar()
     const quero = new Set(docIds.map(Number))
-    const itens = (await gd.liberadosDoProjeto(p)).filter(i => quero.has(Number(i.docId)))
+    const itens = (await gd.liberadosDoProjeto(p, { todasEtapas: true })).filter(i => quero.has(Number(i.docId)))
     const reg = await lerBaixados(dados)
     const sub05 = await subpastaPadrao(p.pasta, ...PASTA_05)
     const feitos = [], falhas = []
@@ -56,13 +63,13 @@ export function criarDesenhosGreendocs({ dados, entrar }) {
         const arqs = await gd.baixarArquivos(i.docId, i.revisionId)
         const anterior = reg[p.id]?.[`gd:${i.docId}`]
         let superado = null
-        if (anterior?.rel && String(anterior.rev) !== String(i.rev)) {
+        if (anterior?.rel && mudou(anterior, i)) {
           for (const r of anterior.rels ?? [anterior.rel]) superado = (await moverParaSuperados(p.pasta, r)) ?? superado
         }
         const rels = []
         for (const arq of arqs) rels.push(await salvarNaPasta(p.pasta, dir, arq.nome, arq.corpo))
         const rel = rels[0]
-        reg[p.id] = { ...(reg[p.id] ?? {}), [`gd:${i.docId}`]: { tipo: i.tipo, item: i.item, rev: i.rev, rel, rels, em: new Date().toISOString() } }
+        reg[p.id] = { ...(reg[p.id] ?? {}), [`gd:${i.docId}`]: { tipo: i.tipo, item: i.item, rev: i.rev, final: i.final !== false, etapa: i.etapa, rel, rels, em: new Date().toISOString() } }
         await gravarBaixados(dados, reg)
         feitos.push({ item: i.item, rev: i.rev, rel, superado })
       } catch (e) {

@@ -1,4 +1,5 @@
-// Botão "Trazer do GreenDocs" da aba Arquivos: mostra os desenhos e documentos LIBERADOS ou MIGRADOS para o Meridian dos projetos do
+// Botão "Trazer do GreenDocs" da aba Arquivos: mostra os desenhos e documentos na revisão atual (liberados, no Meridian ou,
+// desde 02/12/2026, com o fluxo ainda em andamento) dos projetos do
 // GreenDocs deste projeto (o que é novo, o que tem revisão nova, o que já foi baixado) e baixa só os marcados
 // para "05 – Desenhos e Projetos\<Disciplina>". Revisão nova manda a anterior para "Superados".
 
@@ -12,6 +13,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Carregando, Vazio } from "./comum"
 
 const ROTULO = { novo: "novo", revisao: "revisão nova", baixado: "já baixado" } as const
+/** Onde o documento está no fluxo: final (Liberado ou Meridian) ou a etapa em andamento, sem o prefixo [DE]/[DOC]. */
+const etapaCurta = (i: api.DesenhoGd) => (/Migrado/i.test(i.etapa) ? "Meridian" : /Liberado/i.test(i.etapa) ? "Liberado" : `em andamento: ${i.etapa.replace(/^\[(DE|DOC)\]\s*/i, "")}`)
 
 /** Como a pasta vai ficar: quantos marcados caem em cada subpasta da 05 (e quais subpastas serão criadas). */
 function ResumoDestinos({ itens, marcados }: { itens: api.DesenhoGd[]; marcados: Set<number> }) {
@@ -73,16 +76,16 @@ export function TrazerGreendocs({ p, aoTerminar }: { p: Projeto; aoTerminar: () 
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={abrir} title="Desenhos e documentos liberados ou migrados para o Meridian, para a 05, por disciplina"><Download className="size-4" />Trazer do GreenDocs</Button>
+      <Button size="sm" variant="outline" onClick={abrir} title="Última revisão dos desenhos e documentos do GreenDocs (liberados ou em andamento), para a 05, por disciplina"><Download className="size-4" />Trazer do GreenDocs</Button>
       <Dialog open={aberto} onOpenChange={v => !baixando && setAberto(v)}>
         <DialogContent className="sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>Trazer do GreenDocs</DialogTitle>
-            <DialogDescription>Desenhos e documentos liberados ou migrados para o Meridian vão para "05 – Desenhos e Projetos", na subpasta da disciplina. Revisão nova manda a anterior para "Superados".</DialogDescription>
+            <DialogDescription>A última revisão de cada desenho e documento vai para "05 – Desenhos e Projetos", na subpasta da disciplina, mesmo com o fluxo ainda em andamento. Revisão nova (ou a versão final da mesma revisão) manda a anterior para "Superados".</DialogDescription>
           </DialogHeader>
           {erro ? <Vazio>Não deu para ler o GreenDocs: {erro}</Vazio>
             : !itens ? <Carregando tipo="tabela" rotulo="Lendo o GreenDocs (pode levar 1 minuto)" />
-            : !todos.length ? <Vazio>Nenhum desenho ou documento liberado ou migrado nos projetos do GreenDocs deste projeto.</Vazio>
+            : !todos.length ? <Vazio>Nenhum desenho ou documento nos projetos do GreenDocs ligados a este projeto. Confira se o projeto do GreenDocs está ligado nas Propriedades.</Vazio>
             : (
               <div className="max-h-[55vh] overflow-y-auto">
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
@@ -102,11 +105,11 @@ export function TrazerGreendocs({ p, aoTerminar }: { p: Projeto; aoTerminar: () 
                     {todos.map(i => (
                       <tr key={i.docId} className="border-t">
                         <td className="py-1"><input type="checkbox" aria-label={`Baixar ${i.item}`} checked={marcados.has(i.docId)} onChange={() => alternar(i.docId)} /></td>
-                        <td className="whitespace-nowrap pr-2 font-mono text-xs">{i.item}<span className="ml-1 text-muted-foreground">{i.tipo}{/Migrado/i.test(i.etapa) ? " · Meridian" : " · Liberado"}</span></td>
+                        <td className="whitespace-nowrap pr-2 font-mono text-xs">{i.item}<span className="ml-1 text-muted-foreground">{i.tipo} · <span className={i.final === false ? "text-[var(--selo-aviso-texto-forte)]" : ""}>{etapaCurta(i)}</span></span></td>
                         <td className="pr-2 tabular-nums">{i.rev}</td>
                         <td className="max-w-96 truncate pr-2" title={i.titulo}>{i.titulo}</td>
                         <td className="whitespace-nowrap pr-2 text-xs" title={i.destino}>{i.destino?.split(" › ").at(-1) ?? (i.disciplina || "Sem disciplina")}{i.pastaNova && <span className="ml-1 text-muted-foreground">(pasta nova)</span>}</td>
-                        <td className="text-xs">{ROTULO[i.situacao]}{i.situacao === "revisao" && i.anterior && ` (rev ${i.anterior.rev} vai para Superados)`}
+                        <td className="text-xs">{ROTULO[i.situacao]}{i.situacao === "revisao" && i.anterior && (String(i.anterior.rev) === String(i.rev) ? " (versão final; a baixada em andamento vai para Superados)" : ` (rev ${i.anterior.rev} vai para Superados)`)}
                           {i.naPasta ? <span className="ml-1 text-muted-foreground">· já está na pasta</span> : <span className="ml-1 font-semibold text-[var(--selo-aviso-texto-forte)]">· falta na pasta</span>}</td>
                       </tr>
                     ))}
