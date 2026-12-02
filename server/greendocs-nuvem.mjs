@@ -4,9 +4,13 @@
 
 import { PC_NAO_RESPONDEU } from "./demandas-nuvem.mjs"
 
-/** A prévia lê o GreenDocs (segundos); baixar centenas de arquivos pode levar minutos. */
-export const ESPERA_PREVIA_MS = 5 * 60000
-export const ESPERA_BAIXAR_MS = 14 * 60000
+/** A prévia lê o GreenDocs (segundos). */
+export const ESPERA_PREVIA_MS = 3 * 60000
+/**
+ * Baixar não segura a tela (02/12/2026: 1.167 documentos levam uns 35 min e o Railway corta a chamada aberta com 502):
+ * espera só isto; se o PC ainda não terminou, responde "em andamento" e ele segue baixando para a pasta.
+ */
+export const ESPERA_BAIXAR_MS = 20000
 export const MAX_DOCS = 5000
 
 /** Só o que o PC precisa do projeto (a carga da ponte tem limite): achar os projetos do GreenDocs e a pasta. */
@@ -18,17 +22,20 @@ export const projetoParaPonte = p => ({
 })
 
 export function criarDesenhosPelaPonte({ ponte, esperaPrevia = ESPERA_PREVIA_MS, esperaBaixar = ESPERA_BAIXAR_MS }) {
-  async function pedir(tarefa, carga, espera) {
+  async function pedir(tarefa, carga, espera, seDemorar) {
     if (!ponte?.temChave()) throw new Error("A ponte com o PC não está configurada: o GreenDocs grava na pasta do OneDrive do PC do trabalho")
     const { id } = ponte.pedirAcao(tarefa, carga)
     const r = await ponte.aguardar(id, espera)
-    if (!r) throw new Error(tarefa === "greendocs:baixar" ? "O PC ainda está baixando (passou do tempo da tela). Os arquivos continuam chegando na pasta; confira daqui a pouco." : PC_NAO_RESPONDEU)
+    if (!r && seDemorar) return seDemorar
+    if (!r) throw new Error(PC_NAO_RESPONDEU)
     if (r.situacao !== "ok") throw new Error(r.erro || "a ação falhou no PC")
     return r.resultado
   }
   return {
     previa: p => pedir("greendocs:previa", { projeto: projetoParaPonte(p) }, esperaPrevia),
-    baixar: (p, docIds) => pedir("greendocs:baixar", { projeto: projetoParaPonte(p), docIds }, esperaBaixar),
+    // o PC pegou e ainda está baixando: a tela fecha e avisa; os arquivos vão chegando na pasta
+    baixar: (p, docIds) => pedir("greendocs:baixar", { projeto: projetoParaPonte(p), docIds }, esperaBaixar,
+      { emAndamento: true, total: docIds.length, feitos: [], falhas: [], pasta: p.pasta }),
   }
 }
 

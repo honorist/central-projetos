@@ -60,6 +60,12 @@ export function TrazerGreendocs({ p, aoTerminar, naNuvem = false }: { p: Projeto
     const id = toast.loading(naNuvem ? `O PC do trabalho está baixando ${marcados.size} do GreenDocs para a pasta...` : `Baixando ${marcados.size} do GreenDocs...`)
     try {
       const r = await api.baixarDesenhosGreendocs(p.id, [...marcados])
+      if (r.emAndamento) {
+        // nuvem, muitos documentos: o PC segue baixando sozinho (uns 30 por minuto); não precisa esperar aqui
+        toast.success(`O PC do trabalho está baixando ${r.total} documento(s) para a pasta`, { id, duration: 12000, description: `Uns 30 por minuto; eles vão chegando em "05 – Desenhos e Projetos". A lista da aba Arquivos se atualiza quando o PC terminar. Pode fechar esta tela.` })
+        setAberto(false)
+        return
+      }
       const sup = r.feitos.filter(f => f.superado).length
       toast.success(`${r.feitos.length} gravado(s) em ${r.pasta}`, { id, description: [sup && `${sup} revisão(ões) anterior(es) foram para "Superados"`, r.falhas.length && `${r.falhas.length} falharam: ${r.falhas.map(f => f.item).join(", ")}`, naNuvem && "A lista da aba Arquivos se atualiza em 1 minuto (o PC manda de novo)"].filter(Boolean).join(". ") || undefined })
       setAberto(false)

@@ -20,8 +20,9 @@ describe("Trazer do GreenDocs pela ponte", () => {
     ])
   })
 
-  it("baixar que passa do tempo da tela avisa que continua no PC", async () => {
-    await expect(criarDesenhosPelaPonte({ ponte: ponteFalsa(null) }).baixar(projeto, [1])).rejects.toThrow(/continuam chegando/)
+  it("baixar que o PC ainda não terminou responde 'em andamento' (não segura a tela nem dá 502); prévia sem resposta é erro", async () => {
+    expect(await criarDesenhosPelaPonte({ ponte: ponteFalsa(null) }).baixar(projeto, [1, 2, 3])).toEqual({ emAndamento: true, total: 3, feitos: [], falhas: [], pasta: "2026 - Efluente" })
+    await expect(criarDesenhosPelaPonte({ ponte: ponteFalsa(null) }).previa(projeto)).rejects.toThrow(/não respondeu/)
   })
 
   it("no PC: chama o de sempre e, depois de baixar, pede a lista nova; carga ruim é recusada", async () => {

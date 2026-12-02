@@ -494,7 +494,9 @@ export const desenhosGreendocs = (projetoId: string) =>
   chamar<{ itens: DesenhoGd[] }>(`/api/projetos/${encodeURIComponent(projetoId)}/greendocs-desenhos`, { signal: AbortSignal.timeout(300000) })
 /** Baixa os escolhidos para "05 – Desenhos e Projetos\<Disciplina>". */
 export const baixarDesenhosGreendocs = (projetoId: string, docIds: number[]) =>
-  chamar<{ feitos: { item: string; rev: string; rel: string; superado: string | null }[]; falhas: { item: string; erro: string }[]; pasta: string }>(
+  chamar<{ feitos: { item: string; rev: string; rel: string; superado: string | null }[]; falhas: { item: string; erro: string }[]; pasta: string
+    /** nuvem: o PC do trabalho ainda está baixando (segue sozinho; a lista da aba Arquivos atualiza quando ele terminar) */
+    emAndamento?: boolean; total?: number }>(
     `/api/projetos/${encodeURIComponent(projetoId)}/greendocs-desenhos`, { method: "POST", body: JSON.stringify({ docIds }), signal: AbortSignal.timeout(900000) })
 /** Link do SharePoint da pasta do projeto (rel vazio) ou de um arquivo/subpasta dela. */
 export const linkSharePointProjeto = (projetoId: string, rel = "") =>
