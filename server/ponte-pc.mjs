@@ -177,7 +177,11 @@ export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, aco
   async function concluir(c, id, erro, resultado) {
     try {
       const r = await postar(c, `/api/ponte/pedido/${encodeURIComponent(id)}`, erro ? { ok: false, erro } : { ok: true, ...(resultado !== undefined ? { resultado } : {}) })
-      if (!r.ok) logar("aviso", "ponte", `a nuvem não aceitou a conclusão do pedido (HTTP ${r.status})`)
+      if (!r.ok) {
+        logar("aviso", "ponte", `a nuvem não aceitou a conclusão do pedido (HTTP ${r.status})`)
+        // a resposta não entrou (grande demais, por exemplo): avisa o erro, senão a tela da nuvem espera até o fim
+        if (!erro && r.status !== 404) await concluir(c, id, r.status === 413 ? "a resposta do PC ficou grande demais para a nuvem" : `a nuvem recusou a resposta do PC (HTTP ${r.status})`)
+      }
     } catch {
       logar("aviso", "ponte", "não deu para concluir o pedido na nuvem (sem conexão); ele expira lá em 2 h")
     }

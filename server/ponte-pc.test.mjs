@@ -393,3 +393,21 @@ describe("ação da nuvem com dados (demanda, 02/12/2026)", () => {
     expect(rede2.daNuvem().find(c => c.metodo === "POST").corpo).toEqual({ ok: false, erro: "este PC não atende ações da nuvem" })
   })
 })
+
+describe("a nuvem recusa a resposta da ação (02/12/2026: HTTP 413 e a tela esperando até o fim)", () => {
+  it("o PC avisa o erro logo em seguida, com a resposta pequena", async () => {
+    const rede = redeFalsa({ pedidos: [{ id: "abcdef0123456789", tarefa: "greendocs:previa", carga: { projeto: { id: "p_1", pasta: "P" } } }] })
+    const fetchOriginal = rede.fetch
+    let posts = 0
+    const fetch = async (url, op = {}) => {
+      if (op.method === "POST" && url.includes("/api/ponte/pedido/") && ++posts === 1) { rede.chamadas.push({ url, metodo: "POST", corpo: JSON.parse(op.body) }); return new Response("{}", { status: 413 }) }
+      return fetchOriginal(url, op)
+    }
+    const { pc } = montar({ rede: { ...rede, fetch }, extra: { acoes: async () => ({ itens: ["muitos"] }) } })
+    await pc.consultar()
+    for (let i = 0; i < 40 && rede.chamadas.filter(c => c.metodo === "POST").length < 2; i++) await new Promise(r => setTimeout(r, 5))
+    const fins = rede.chamadas.filter(c => c.metodo === "POST").map(c => c.corpo)
+    expect(fins[0]).toEqual({ ok: true, resultado: { itens: ["muitos"] } })
+    expect(fins[1]).toEqual({ ok: false, erro: "a resposta do PC ficou grande demais para a nuvem" })
+  })
+})

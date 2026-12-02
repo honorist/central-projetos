@@ -5,7 +5,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { FONTES_PONTE, LIMITE_PEDIDOS_VIVOS, PC_PAROU, PRAZO_PEDIDO_MS, PRAZO_PEGAR_MS, SEM_CONEXAO_PC, criarPonte, ehDaPonte, fonteDaTarefa } from "./ponte.mjs"
+import { FONTES_PONTE, LIMITE_PEDIDOS_VIVOS, PC_PAROU, PRAZO_PEDIDO_MS, PRAZO_PEGAR_MS, RESPOSTA_GRANDE, SEM_CONEXAO_PC, criarPonte, ehDaPonte, fonteDaTarefa } from "./ponte.mjs"
 
 const pastas = () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "central-ponte-"))
@@ -430,5 +430,21 @@ describe("ações com dados e resposta (demanda pela nuvem, 02/12/2026)", () => 
     const { id } = ponte.pedirAcao("demandas:sessao", {})
     agora.passar(PRAZO_PEGAR_MS + 1)
     expect(await ponte.aguardar(id, 1000, 5)).toEqual({ situacao: "erro", erro: SEM_CONEXAO_PC })
+  })
+})
+
+describe("resposta grande de uma ação (02/12/2026: prévia do GreenDocs com 419 KB dava HTTP 413)", () => {
+  it("meio MB passa; acima de 8 MB vira erro na hora, sem a tela esperar até o fim", async () => {
+    const ponte = nova()
+    const { id } = ponte.pedirAcao("greendocs:previa", { projeto: { id: "p_1", pasta: "P" } })
+    ponte.proximo([])
+    const itens = Array.from({ length: 1200 }, (_, i) => ({ item: `324-113-${i}`, titulo: "x".repeat(300) }))
+    ponte.concluir(id, { ok: true, resultado: { itens } })
+    expect((await ponte.aguardar(id, 1000, 5)).resultado.itens).toHaveLength(1200)
+
+    const b = ponte.pedirAcao("greendocs:previa", { projeto: { id: "p_1", pasta: "P" } })
+    ponte.proximo([])
+    ponte.concluir(b.id, { ok: true, resultado: { texto: "y".repeat(9 * 1024 * 1024) } })
+    expect(await ponte.aguardar(b.id, 1000, 5)).toEqual({ situacao: "erro", erro: RESPOSTA_GRANDE })
   })
 })

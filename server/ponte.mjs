@@ -42,7 +42,10 @@ const RODADAS = new Set(["tudo", "rapido", "web", "sap-rodada"])
 export const ACOES_PONTE = ["demandas:sessao", "demandas:criar", "demandas:detalhe", "demandas:editar", "greendocs:previa", "greendocs:baixar"]
 export const ehAcao = tarefa => ACOES_PONTE.includes(tarefa)
 export const LIMITE_CARGA = 64 * 1024
-export const LIMITE_RESULTADO = 256 * 1024
+// resposta de uma ação: a prévia do GreenDocs de um projeto com 1.167 documentos tinha 419 KB e a nuvem recusava
+// (HTTP 413, 02/12/2026); 8 MB cobre milhares de documentos
+export const LIMITE_RESULTADO = 8 * 1024 * 1024
+export const RESPOSTA_GRANDE = "a resposta do PC passou do limite da ponte (8 MB)"
 
 /** A tarefa vai pela ponte? (SAP e as partes dele, e as outras fontes do PC; nunca uma rodada) */
 export const ehDaPonte = tarefa => typeof tarefa === "string" && !RODADAS.has(tarefa) && (ehSap(tarefa) || FONTES_PONTE.includes(tarefa))
@@ -249,12 +252,14 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
     visto()
     const p = pedidos.find(x => x.id === id && x.situacao === "rodando")
     if (!p) { salvarFila(); return null }
-    const msg = ok === true ? null : String(erro || "a coleta falhou no PC").slice(0, 300)
+    // ação com resposta grande demais: erro na hora (antes ficava "ok" sem resposta e a tela esperava até o fim)
+    const grande = ok === true && ehAcao(p.tarefa) && resultado !== undefined && JSON.stringify(resultado).length > LIMITE_RESULTADO
+    const msg = grande ? RESPOSTA_GRANDE : ok === true ? null : String(erro || "a coleta falhou no PC").slice(0, 300)
     Object.assign(p, { situacao: msg ? "erro" : "ok", fimEm: iso(), ...(msg ? { erro: msg } : {}) })
     // a resposta da ação (só de ação, e só se couber); quem pediu lê pelo aguardar
     if (ehAcao(p.tarefa)) {
       delete p.carga
-      if (!msg && resultado !== undefined && JSON.stringify(resultado).length <= LIMITE_RESULTADO) p.resultado = resultado
+      if (!msg && resultado !== undefined) p.resultado = resultado
     }
     salvarFila()
     if (msg && FONTES.includes(p.tarefa)) emSequencia(() => armazem.gravarFalha(p.tarefa, { erro: msg, pc: "PC pela ponte" }))
