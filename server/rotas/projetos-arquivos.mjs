@@ -70,10 +70,9 @@ export function criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd
 
     // pastas dos projetos no OneDrive (01 - Projetos): só os nomes, para ligar na configuração do projeto
     if (a === "projetos-pastas" && req.method === "GET") {
-      // Trazer do GreenDocs: na nuvem o desenhosGd já pede ao PC pela ponte (segue para o de sempre, lá embaixo)
-      const idx = c === "greendocs-desenhos" ? null : await indice()
+      const idx = await indice()
       if (idx) {
-        const pastas = Object.keys(idx.pastas ?? {}).filter(n => /^\d{4}\s*-/.test(n)).sort((x, y) => y.localeCompare(x, "pt-BR"))
+        const pastas =Object.keys(idx.pastas ?? {}).filter(n => /^\d{4}\s*-/.test(n)).sort((x, y) => y.localeCompare(x, "pt-BR"))
         responder(res, 200, { pasta: idx.pasta || path.basename(PASTA_PROJETOS), pastas, daColeta: daColeta(idx) })
         return true
       }
@@ -134,7 +133,8 @@ export function criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd
       const p = await armazem.obter("projetos", b)
       if (!p) { responder(res, 404, { erro: "Projeto não encontrado" }); return true }
       if (!p.pasta) { responder(res, 400, { erro: "Ligue a pasta do projeto (OneDrive) na configuração do projeto." }); return true }
-      const idx = await indice()
+      // Trazer do GreenDocs: na nuvem o desenhosGd já pede ao PC pela ponte (segue para o de sempre, lá embaixo)
+      const idx = c === "greendocs-desenhos" ? null : await indice()
       if (idx) {
         // nuvem: pela lista que o PC mandou; abrir vira o link do SharePoint (a tela abre no navegador)
         try {
