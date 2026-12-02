@@ -29,7 +29,11 @@ export function montarPrevia(itens, reg) {
   }).sort((a, b) => (a.disciplina || "").localeCompare(b.disciplina || "", "pt-BR") || a.item.localeCompare(b.item, "pt-BR", { numeric: true }))
 }
 
-export function criarDesenhosGreendocs({ dados, entrar }) {
+export function criarDesenhosGreendocs({ dados, entrar, agora = () => new Date().toISOString() }) {
+  // andamento do download por projeto (barra da aba Arquivos, 02/12/2026): só em memória, o último de cada projeto
+  const andamentos = new Map()
+  /** Andamento do último download do projeto: { situacao: "rodando" | "ok" | "erro", feitos, falhas, total, inicio, fim?, erro? } ou null. */
+  const andamento = p => andamentos.get(p.id) ?? null
   /** entrar(): devolve o módulo do GreenDocs já logado (com a senha do cofre). */
   async function previa(p) {
     const gd = await entrar()
@@ -50,13 +54,25 @@ export function criarDesenhosGreendocs({ dados, entrar }) {
     return { itens: marcarNaPasta(comDestino, nomes) }
   }
 
-  async function baixar(p, docIds) {
+  /** aoProgresso({ feitos, falhas, total }): a cada documento (o PC manda à nuvem pela ponte). */
+  async function baixar(p, docIds, { aoProgresso = () => {} } = {}) {
+    const estado = { situacao: "rodando", feitos: 0, falhas: 0, total: docIds.length, inicio: agora() }
+    andamentos.set(p.id, estado)
+    try { return await baixarTudo(p, docIds, estado, aoProgresso) } catch (e) {
+      Object.assign(estado, { situacao: "erro", erro: e.message, fim: agora() })
+      throw e
+    }
+  }
+  async function baixarTudo(p, docIds, estado, aoProgresso) {
     const gd = await entrar()
     const quero = new Set(docIds.map(Number))
     const itens = (await gd.liberadosDoProjeto(p, { todasEtapas: true })).filter(i => quero.has(Number(i.docId)))
     const reg = await lerBaixados(dados)
     const sub05 = await subpastaPadrao(p.pasta, ...PASTA_05)
     const feitos = [], falhas = []
+    estado.total = itens.length
+    const avisar = () => { Object.assign(estado, { feitos: feitos.length, falhas: falhas.length }); try { aoProgresso({ feitos: feitos.length, falhas: falhas.length, total: itens.length }) } catch { /* só aviso */ } }
+    avisar()
     for (const i of itens) {
       try {
         const dir = await subpastaComNome(p.pasta, sub05, i.disciplina || "Sem disciplina")
@@ -75,9 +91,11 @@ export function criarDesenhosGreendocs({ dados, entrar }) {
       } catch (e) {
         falhas.push({ item: i.item, erro: e.message })
       }
+      avisar()
     }
+    Object.assign(estado, { situacao: "ok", fim: agora() })
     return { feitos, falhas, pasta: path.join(p.pasta, sub05) }
   }
 
-  return { previa, baixar }
+  return { previa, baixar, andamento }
 }

@@ -153,7 +153,7 @@ export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, aco
       acoesRodando.add(pedido.id)
       // não segura a fila: criar demanda pode levar minutos (renovação da Cloudflare pelo Outlook)
       Promise.resolve()
-        .then(() => acoes(pedido.tarefa, pedido.carga && typeof pedido.carga === "object" ? pedido.carga : {}))
+        .then(() => acoes(pedido.tarefa, pedido.carga && typeof pedido.carga === "object" ? pedido.carga : {}, { progresso: avisoDeProgresso(c, pedido.id) }))
         .then(r => concluir(c, pedido.id, null, r), e => concluir(c, pedido.id, String(e?.message ?? e).slice(0, 300) || "a ação falhou no PC"))
         .finally(() => acoesRodando.delete(pedido.id))
       return
@@ -171,6 +171,20 @@ export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, aco
     } catch (e) {
       pendentes.delete(pedido.tarefa)
       await concluir(c, pedido.id, String(e.message ?? e))
+    }
+  }
+
+  /**
+   * Andamento de uma ação longa para a barra da nuvem (02/12/2026): no máximo a cada 3 s, e sempre o último
+   * (feitos + falhas = total). Falha ao mandar não atrapalha a ação.
+   */
+  function avisoDeProgresso(c, id, intervalo = 3000) {
+    let ultimo = 0
+    return dados => {
+      const fim = (dados.feitos ?? 0) + (dados.falhas ?? 0) >= (dados.total ?? 0)
+      if (!fim && agora() - ultimo < intervalo) return
+      ultimo = agora()
+      postar(c, `/api/ponte/progresso/${encodeURIComponent(id)}`, { feitos: dados.feitos, falhas: dados.falhas, total: dados.total }).catch(() => {})
     }
   }
 

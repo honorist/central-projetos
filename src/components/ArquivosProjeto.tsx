@@ -18,7 +18,7 @@ import { Carregando, Secao, Vazio } from "./comum"
 import { paraBase64, temArquivo } from "@/lib/soltar"
 import { agruparVersoes } from "@/lib/revisoes"
 import { marcarVisita, ultimaVisita } from "@/lib/arquivosVistos"
-import { TrazerGreendocs } from "./TrazerGreendocs"
+import { BarraGreendocs, TrazerGreendocs } from "./TrazerGreendocs"
 import { dispararAtualizacao } from "@/lib/execucoes"
 
 /**
@@ -71,6 +71,8 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
   const [lido, setLido] = useState<{ chave: string; conteudo?: Conteudo; erro?: string } | null>(null)
   const [status, setStatus] = useState<{ chave: string; mapa: Record<string, api.EstadoOneDrive> } | null>(null)
   const [recarga, setRecarga] = useState(0)
+  // muda quando um "Trazer do GreenDocs" começa: a barra de andamento volta a perguntar
+  const [rodadaGd, setRodadaGd] = useState(0)
   const [ordem, setOrdem] = useState<Ordem>("nome")
   const [busca, setBusca] = useState("")
   const [todos, setTodos] = useState<api.ArquivoProjeto[] | null>(null)
@@ -244,7 +246,7 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
           ))}
         </nav>
         {/* na nuvem o PC do trabalho baixa para a pasta dele, pela ponte (02/12/2026) */}
-        <TrazerGreendocs p={p} aoTerminar={recarregar} naNuvem={!!naNuvem} />
+        <TrazerGreendocs p={p} aoTerminar={recarregar} naNuvem={!!naNuvem} aoComecar={() => setRodadaGd(n => n + 1)} />
         {naNuvem
           ? <Button size="sm" variant="outline" onClick={() => void dispararAtualizacao("arquivos")} title="Pede ao PC do trabalho a lista nova das pastas (ele precisa estar ligado)"><RefreshCw className="size-4" />Pedir lista nova ao PC</Button>
           : <Button size="sm" variant="outline" onClick={recarregar} title="Ler a pasta de novo"><RefreshCw className="size-4" />Recarregar</Button>}
@@ -252,6 +254,8 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
         <Button size="sm" variant="outline" onClick={() => sharePoint(rel)} title="Abrir esta pasta no SharePoint"><Globe className="size-4" />SharePoint</Button>
         <Button size="sm" variant="outline" onClick={() => copiarLink(rel, nomeAtual)} title="Copiar o link do SharePoint desta pasta"><Copy className="size-4" />Copiar link</Button>
       </div>
+
+      <BarraGreendocs p={p} reinicio={rodadaGd} />
 
       {naNuvem && (
         <p className="rounded-md border border-dashed px-3 py-1.5 text-xs text-muted-foreground">

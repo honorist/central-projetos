@@ -11,7 +11,7 @@ import { ErroPonte, LIMITE_RESULTADO } from "../ponte.mjs"
 import { lerCorpo, responder } from "./http.mjs"
 
 /** Rotas de /api/ponte que respondem pela chave, sem sessão. */
-export const ROTAS_PONTE_CHAVE = new Set(["pedido", "snapshot"])
+export const ROTAS_PONTE_CHAVE = new Set(["pedido", "snapshot", "progresso"])
 export const LIMITE_SNAPSHOT = 25 * 1024 * 1024
 const TENTATIVAS = 10
 const JANELA_MS = 15 * 60000
@@ -79,6 +79,12 @@ export function criarRotasPonte({ ponte, pontePc, auditar, limite = criarLimite(
         if (!p) { responder(res, 404, { erro: "Pedido não está com o PC (expirou ou já foi concluído)" }); return true }
         logar("info", "ponte", `pedido ${p.tarefa} concluído pelo PC: ${p.situacao}`)
         responder(res, 200, { pedido: p })
+        return true
+      }
+      // andamento de uma ação longa (ex.: 332 de 1.167 baixados), só números
+      if (b === "progresso" && c && metodo === "POST") {
+        const corpo = await lerCorpo(req, { limite: 4 * 1024 }) ?? {}
+        responder(res, ponte.progresso(c, corpo) ? 200 : 404, {})
         return true
       }
       if (b === "snapshot" && c && metodo === "POST") {

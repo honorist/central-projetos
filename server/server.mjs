@@ -136,7 +136,7 @@ const pontePc = NUVEM ? null : criarPontePc({
   lerSnapshot: async fonte => { try { return JSON.parse((await fs.readFile(path.join(DADOS, "integracoes", fonte, "ultimo.json"), "utf8")).replace(/^﻿/, "")) } catch { return null } },
   alertasDe: alertasDaExecucao,
   // ações que a nuvem pede com dados (criar, abrir e editar demanda), feitas aqui com a senha do cofre deste PC
-  acoes: (tarefa, carga) => (tarefa.startsWith("greendocs:") ? acaoGreendocs : acaoDemandas)(tarefa, carga),
+  acoes: (tarefa, carga, extra) => (tarefa.startsWith("greendocs:") ? acaoGreendocs : acaoDemandas)(tarefa, carga, extra),
 })
 if (pontePc) quandoTarefaTerminar((tarefa, info) => pontePc.aoTerminar(tarefa, info))
 

@@ -498,6 +498,10 @@ export const baixarDesenhosGreendocs = (projetoId: string, docIds: number[]) =>
     /** nuvem: o PC do trabalho ainda está baixando (segue sozinho; a lista da aba Arquivos atualiza quando ele terminar) */
     emAndamento?: boolean; total?: number }>(
     `/api/projetos/${encodeURIComponent(projetoId)}/greendocs-desenhos`, { method: "POST", body: JSON.stringify({ docIds }), signal: AbortSignal.timeout(900000) })
+/** Andamento do último "Trazer do GreenDocs" do projeto (barra da aba Arquivos, 02/12/2026). */
+export interface AndamentoGreendocs { situacao: "pendente" | "rodando" | "ok" | "erro" | "cancelado"; feitos: number; falhas: number; total: number; inicio: string; fim?: string; erro?: string }
+export const andamentoGreendocs = (projetoId: string) =>
+  chamar<{ andamento: AndamentoGreendocs | null }>(`/api/projetos/${encodeURIComponent(projetoId)}/greendocs-andamento`, { signal: AbortSignal.timeout(20000) })
 /** Link do SharePoint da pasta do projeto (rel vazio) ou de um arquivo/subpasta dela. */
 export const linkSharePointProjeto = (projetoId: string, rel = "") =>
   chamar<{ url: string }>(`/api/projetos/${encodeURIComponent(projetoId)}/sharepoint?rel=${encodeURIComponent(rel)}`, { signal: AbortSignal.timeout(40000) })

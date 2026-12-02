@@ -411,3 +411,24 @@ describe("a nuvem recusa a resposta da ação (02/12/2026: HTTP 413 e a tela esp
     expect(fins[1]).toEqual({ ok: false, erro: "a resposta do PC ficou grande demais para a nuvem" })
   })
 })
+
+describe("andamento de uma ação longa para a barra da nuvem (02/12/2026)", () => {
+  it("manda no máximo a cada 3 s e sempre o último (todos prontos)", async () => {
+    const rede = redeFalsa({ pedidos: [{ id: "abcdef0123456789", tarefa: "greendocs:baixar", carga: { projeto: { id: "p_1", pasta: "P" }, docIds: [1, 2, 3] } }] })
+    const agora = relogio()
+    const acoes = async (t, carga, { progresso }) => {
+      progresso({ feitos: 0, falhas: 0, total: 3 })
+      progresso({ feitos: 1, falhas: 0, total: 3 }) // menos de 3 s depois: não manda
+      agora.passar(3000)
+      progresso({ feitos: 2, falhas: 0, total: 3 })
+      progresso({ feitos: 2, falhas: 1, total: 3 }) // o último sempre vai
+      return { feitos: [{}, {}], falhas: [{}] }
+    }
+    const { pc } = montar({ rede, agora, extra: { acoes } })
+    await pc.consultar()
+    for (let i = 0; i < 40 && !rede.chamadas.some(c => c.url.includes("/api/ponte/pedido/")); i++) await new Promise(r => setTimeout(r, 5))
+    expect(rede.chamadas.filter(c => c.url.includes("/api/ponte/progresso/")).map(c => c.corpo)).toEqual([
+      { feitos: 0, falhas: 0, total: 3 }, { feitos: 2, falhas: 0, total: 3 }, { feitos: 2, falhas: 1, total: 3 },
+    ])
+  })
+})

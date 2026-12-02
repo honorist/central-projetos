@@ -3,10 +3,12 @@
 // GreenDocs deste projeto (o que é novo, o que tem revisão nova, o que já foi baixado) e baixa só os marcados
 // para "05 – Desenhos e Projetos\<Disciplina>". Revisão nova manda a anterior para "Superados".
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { Download } from "lucide-react"
 import * as api from "@/lib/api"
+import { cn } from "@/lib/utils"
+import { estimativaRestante } from "@/lib/andamentoGreendocs"
 import type { Projeto } from "@/lib/tipos"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -37,7 +39,9 @@ function ResumoDestinos({ itens, marcados }: { itens: api.DesenhoGd[]; marcados:
   )
 }
 
-export function TrazerGreendocs({ p, aoTerminar, naNuvem = false }: { p: Projeto; aoTerminar: () => void; naNuvem?: boolean }) {
+export function TrazerGreendocs({ p, aoTerminar, naNuvem = false, aoComecar = () => {} }: { p: Projeto; aoTerminar: () => void; naNuvem?: boolean
+  /** o download começou (a barra de andamento passa a perguntar) */
+  aoComecar?: () => void }) {
   const [aberto, setAberto] = useState(false)
   const [itens, setItens] = useState<api.DesenhoGd[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -58,12 +62,15 @@ export function TrazerGreendocs({ p, aoTerminar, naNuvem = false }: { p: Projeto
   async function baixar() {
     setBaixando(true)
     const id = toast.loading(naNuvem ? `O PC do trabalho está baixando ${marcados.size} do GreenDocs para a pasta...` : `Baixando ${marcados.size} do GreenDocs...`)
+    // a barra de andamento começa a perguntar logo (o PC leva uns segundos para pegar o pedido)
+    setTimeout(aoComecar, 1500)
     try {
       const r = await api.baixarDesenhosGreendocs(p.id, [...marcados])
       if (r.emAndamento) {
         // nuvem, muitos documentos: o PC segue baixando sozinho (uns 30 por minuto); não precisa esperar aqui
-        toast.success(`O PC do trabalho está baixando ${r.total} documento(s) para a pasta`, { id, duration: 12000, description: `Uns 30 por minuto; eles vão chegando em "05 – Desenhos e Projetos". A lista da aba Arquivos se atualiza quando o PC terminar. Pode fechar esta tela.` })
+        toast.success(`O PC do trabalho está baixando ${r.total} documento(s) para a pasta`, { id, duration: 12000, description: `Uns 30 por minuto; eles vão chegando em "05 – Desenhos e Projetos". A barra na aba Arquivos mostra o andamento; a lista se atualiza quando o PC terminar.` })
         setAberto(false)
+        aoComecar()
         return
       }
       const sup = r.feitos.filter(f => f.superado).length
@@ -130,5 +137,54 @@ export function TrazerGreendocs({ p, aoTerminar, naNuvem = false }: { p: Projeto
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+
+/**
+ * Barra do "Trazer do GreenDocs" (02/12/2026, pedido do usuário: "fico perdido no limbo"): quantos já foram, % e quanto
+ * falta. Pergunta a cada 5 s enquanto roda; mostra o resultado por 2 h depois do fim. reinicio muda quando um download começa.
+ */
+export function BarraGreendocs({ p, reinicio = 0 }: { p: Projeto; reinicio?: number }) {
+  const [a, setA] = useState<api.AndamentoGreendocs | null>(null)
+  const [fechada, setFechada] = useState<string | null>(null)
+  // hora da última consulta: a tela usa esta (não chama o relógio enquanto desenha)
+  const [agora, setAgora] = useState(0)
+  useEffect(() => {
+    let vivo = true
+    let relogio: ReturnType<typeof setTimeout>
+    const perguntar = () => api.andamentoGreendocs(p.id).then(r => {
+      if (!vivo) return
+      setA(r.andamento)
+      setAgora(Date.now())
+      if (r.andamento && (r.andamento.situacao === "rodando" || r.andamento.situacao === "pendente")) relogio = setTimeout(perguntar, 5000)
+    }).catch(() => { if (vivo) relogio = setTimeout(perguntar, 15000) })
+    perguntar()
+    return () => { vivo = false; clearTimeout(relogio) }
+  }, [p.id, reinicio])
+  if (!a || fechada === a.inicio) return null
+  const rodando = a.situacao === "rodando" || a.situacao === "pendente"
+  if (!rodando && (!a.fim || agora - Date.parse(a.fim) > 2 * 3600000)) return null
+  const prontos = a.feitos + a.falhas
+  const pct = a.total ? Math.min(100, Math.round((prontos / a.total) * 100)) : 0
+  const hora = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "")
+  return (
+    <div className="rounded-lg border bg-card px-3 py-2 text-sm" role="status" aria-live="polite">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Download className="size-4 shrink-0 text-[var(--marca-verde-escuro)]" />
+        {a.situacao === "pendente" ? <span>Trazer do GreenDocs: esperando o PC do trabalho pegar o pedido...</span>
+          : rodando && !prontos ? <span>Baixando do GreenDocs: o PC do trabalho está trabalhando em {a.total.toLocaleString("pt-BR")} documento(s); a contagem aparece aqui assim que ele mandar</span>
+          : rodando ? <span>Baixando do GreenDocs: <b className="tabular-nums">{prontos.toLocaleString("pt-BR")} de {a.total.toLocaleString("pt-BR")}</b> ({pct}%){a.falhas > 0 && <span className="text-[var(--selo-aviso-texto-forte)]"> · {a.falhas} falharam</span>}</span>
+          : a.situacao === "ok" ? <span>Trazer do GreenDocs concluído às {hora(a.fim)}: <b className="tabular-nums">{a.feitos.toLocaleString("pt-BR")} gravados</b>{a.falhas > 0 && <span className="text-[var(--selo-aviso-texto-forte)]">, {a.falhas} falharam</span>}</span>
+          : <span className="text-destructive">Trazer do GreenDocs parou às {hora(a.fim)}{a.erro ? `: ${a.erro}` : ""} ({prontos} de {a.total} feitos)</span>}
+        <span className="ml-auto text-xs text-muted-foreground">{rodando ? estimativaRestante(a, agora) : ""}</span>
+        {!rodando && <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setFechada(a.inicio)} aria-label="Fechar o aviso">✕</button>}
+      </div>
+      {rodando && a.situacao !== "pendente" && (
+        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
+          {/* sem contagem ainda: faixa andando (indeterminada) */}
+          <div className={cn("h-full rounded-full bg-[var(--marca-verde-escuro)] transition-[width] duration-700", !prontos && "w-1/3 animate-pulse")} style={prontos ? { width: `${pct}%` } : undefined} />
+        </div>
+      )}
+    </div>
   )
 }

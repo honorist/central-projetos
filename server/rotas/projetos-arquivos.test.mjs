@@ -23,6 +23,7 @@ beforeAll(async () => {
   const desenhosGd = {
     previa: async p => { chamadas.push(["previa", p.id]); return { itens: [{ item: "DE-1" }] } },
     baixar: async (p, ids) => { chamadas.push(["baixar", ids]); return { feitos: [], falhas: [], pasta: "x" } },
+    andamento: p => ({ situacao: "rodando", feitos: 332, falhas: 0, total: 1167, inicio: "2026-12-02T19:13:00.000Z", projeto: p.id }),
   }
   const rotas = criarRotasProjetosArquivos({ DADOS: os.tmpdir(), armazem, auditar: () => {}, desenhosGd, quadros: {} })
   srv = http.createServer(async (req, res) => {
@@ -35,6 +36,10 @@ beforeAll(async () => {
 afterAll(() => { srv?.close(); vi.unstubAllEnvs() })
 
 describe("aba Arquivos na nuvem", () => {
+  it("a barra do Trazer do GreenDocs pergunta o andamento (também na nuvem, sem a pasta)", async () => {
+    const r = await (await fetch(`${base}/projetos/p_1/greendocs-andamento`)).json()
+    expect(r.andamento).toMatchObject({ situacao: "rodando", feitos: 332, total: 1167, projeto: "p_1" })
+  })
   it("Trazer do GreenDocs (prévia e baixar) vai para o desenhosGd, não para o aviso de 'só no PC'", async () => {
     const r = await fetch(`${base}/projetos/p_1/greendocs-desenhos`)
     expect(r.status).toBe(200)

@@ -185,7 +185,9 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
     if (!objeto(carga) || JSON.stringify(carga).length > LIMITE_CARGA) throw new ErroPonte(400, "Dados da ação inválidos")
     expirar()
     if (pedidos.filter(vivo).length >= LIMITE_PEDIDOS_VIVOS) throw new ErroPonte(429, "Muitos pedidos na fila")
-    const p = { id: crypto.randomBytes(8).toString("hex"), tarefa, carga, situacao: "pendente", pedidoEm: iso() }
+    // de que projeto é (a barra de andamento da aba Arquivos acha o download do projeto por aqui)
+    const projetoId = typeof carga.projeto?.id === "string" ? carga.projeto.id : undefined
+    const p = { id: crypto.randomBytes(8).toString("hex"), tarefa, carga, ...(projetoId ? { projetoId } : {}), ...(Array.isArray(carga.docIds) ? { total: carga.docIds.length } : {}), situacao: "pendente", pedidoEm: iso() }
     pedidos.push(p)
     while (pedidos.length > MAX_PEDIDOS) {
       const i = pedidos.findIndex(x => !vivo(x))
@@ -215,6 +217,32 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
       }
       if (agora() >= fim) return null
       await new Promise(ok => setTimeout(ok, passo))
+    }
+  }
+
+  /** O PC conta como vai a ação (ex.: 332 de 1.167 baixados). Só números; pedido que não está rodando é ignorado. */
+  function progresso(id, { feitos, falhas, total } = {}) {
+    const p = pedidos.find(x => x.id === id && x.situacao === "rodando" && ehAcao(x.tarefa))
+    if (!p) return false
+    const n = v => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : 0)
+    p.progresso = { feitos: n(feitos), falhas: n(falhas), total: n(total), em: iso() }
+    visto()
+    salvarFila()
+    return true
+  }
+
+  /**
+   * Andamento da última ação deste tipo do projeto (barra da aba Arquivos, 02/12/2026):
+   * { situacao, feitos, falhas, total, inicio, fim?, erro? } ou null.
+   */
+  function andamento(tarefa, projetoId) {
+    expirar()
+    const p = pedidos.filter(x => x.tarefa === tarefa && x.projetoId === projetoId).at(-1)
+    if (!p) return null
+    const pr = p.resumo ?? p.progresso ?? {}
+    return {
+      situacao: p.situacao, feitos: pr.feitos ?? 0, falhas: pr.falhas ?? 0, total: pr.total ?? p.total ?? 0,
+      inicio: p.iniciadoEm ?? p.pedidoEm, ...(p.fimEm ? { fim: p.fimEm } : {}), ...(p.erro ? { erro: p.erro } : {}),
     }
   }
 
@@ -260,6 +288,8 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
     if (ehAcao(p.tarefa)) {
       delete p.carga
       if (!msg && resultado !== undefined) p.resultado = resultado
+      // contagem final do download (a barra mostra "Concluído: N gravados"; a lista inteira sai da fila quando lida)
+      if (!msg && Array.isArray(resultado?.feitos)) p.resumo = { feitos: resultado.feitos.length, falhas: resultado.falhas?.length ?? 0, total: resultado.feitos.length + (resultado.falhas?.length ?? 0) }
     }
     salvarFila()
     if (msg && FONTES.includes(p.tarefa)) emSequencia(() => armazem.gravarFalha(p.tarefa, { erro: msg, pc: "PC pela ponte" }))
@@ -280,7 +310,7 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
       configurada: temChave(),
       chaveCriadaEm: chave?.criadaEm ?? null,
       pcVistoEm,
-      pedidos: pedidos.slice(-20).reverse().map(({ prazoEm: _p, carga: _c, resultado: _r, ...p }) => p),
+      pedidos: pedidos.slice(-20).reverse().map(({ prazoEm: _p, carga: _c, resultado: _r, progresso: _g, resumo: _s, ...p }) => p),
     }
   }
 
@@ -323,5 +353,5 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
   /** Na nuvem, a tarefa vai para o PC? Só com a chave gerada (sem ela, nada muda: roda onde está). */
   const desviar = tarefa => temChave() && ehDaPonte(tarefa)
 
-  return { gerarChave, temChave, conferirChave, desviar, enfileirar, pedirAcao, aguardar, proximo, concluir, cancelar, estado, estadosDasTarefas, receberSnapshot, gravado: () => cadeia }
+  return { gerarChave, temChave, conferirChave, desviar, enfileirar, pedirAcao, aguardar, progresso, andamento, proximo, concluir, cancelar, estado, estadosDasTarefas, receberSnapshot, gravado: () => cadeia }
 }

@@ -18,7 +18,7 @@ import { candidatosImportacao } from "../pessoas-importar.mjs"
 import { enviarArquivo, lerCorpo, responder } from "./http.mjs"
 
 const ACOES_ARQUIVOS_PROJETO = new Set([
-  "arquivos", "abrir", "pasta", "sharepoint", "status-onedrive", "conteudo", "novidades", "greendocs-desenhos",
+  "arquivos", "abrir", "pasta", "sharepoint", "status-onedrive", "conteudo", "novidades", "greendocs-desenhos", "greendocs-andamento",
 ])
 
 /** Só no PC: ler o conteúdo, enviar arquivo, trazer do GreenDocs e abrir no Explorer precisam da pasta de verdade. */
@@ -134,7 +134,7 @@ export function criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd
       if (!p) { responder(res, 404, { erro: "Projeto não encontrado" }); return true }
       if (!p.pasta) { responder(res, 400, { erro: "Ligue a pasta do projeto (OneDrive) na configuração do projeto." }); return true }
       // Trazer do GreenDocs: na nuvem o desenhosGd já pede ao PC pela ponte (segue para o de sempre, lá embaixo)
-      const idx = c === "greendocs-desenhos" ? null : await indice()
+      const idx = c === "greendocs-desenhos" || c === "greendocs-andamento" ? null : await indice()
       if (idx) {
         // nuvem: pela lista que o PC mandou; abrir vira o link do SharePoint (a tela abre no navegador)
         try {
@@ -160,6 +160,8 @@ export function criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd
       try {
         if (c === "arquivos" && req.method === "GET") { responder(res, 200, await listarArquivosProjeto(p.pasta)); return true }
         if (c === "pasta" && req.method === "GET") { responder(res, 200, await listarPasta(p.pasta, url.searchParams.get("rel") ?? "", { desde: url.searchParams.get("desde") || undefined })); return true }
+        // barra de andamento do download (no PC, da memória; na nuvem, o que o PC mandou pela ponte)
+        if (c === "greendocs-andamento" && req.method === "GET") { responder(res, 200, { andamento: (await desenhosGd.andamento?.(p)) ?? null }); return true }
         if (c === "greendocs-desenhos" && req.method === "GET") { responder(res, 200, await desenhosGd.previa(p)); return true }
         if (c === "greendocs-desenhos" && req.method === "POST") {
           const { docIds } = await lerCorpo(req)

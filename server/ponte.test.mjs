@@ -448,3 +448,19 @@ describe("resposta grande de uma ação (02/12/2026: prévia do GreenDocs com 41
     expect(await ponte.aguardar(b.id, 1000, 5)).toEqual({ situacao: "erro", erro: RESPOSTA_GRANDE })
   })
 })
+
+describe("andamento de uma ação longa (barra do Trazer do GreenDocs, 02/12/2026)", () => {
+  it("o PC conta o andamento; o projeto acha o último download dele; no fim, a contagem final", async () => {
+    const ponte = nova()
+    const { id } = ponte.pedirAcao("greendocs:baixar", { projeto: { id: "p_1", pasta: "P" }, docIds: [1, 2, 3, 4] })
+    expect(ponte.andamento("greendocs:baixar", "p_1")).toMatchObject({ situacao: "pendente", feitos: 0, total: 4 })
+    expect(ponte.progresso(id, { feitos: 1 })).toBe(false) // ainda não está com o PC
+    ponte.proximo([])
+    expect(ponte.progresso(id, { feitos: 2, falhas: 1, total: 4 })).toBe(true)
+    expect(ponte.andamento("greendocs:baixar", "p_1")).toMatchObject({ situacao: "rodando", feitos: 2, falhas: 1, total: 4 })
+    expect(ponte.andamento("greendocs:baixar", "p_outro")).toBeNull()
+    ponte.concluir(id, { ok: true, resultado: { feitos: [{}, {}, {}], falhas: [{}], pasta: "x" } })
+    expect(ponte.andamento("greendocs:baixar", "p_1")).toMatchObject({ situacao: "ok", feitos: 3, falhas: 1, total: 4 })
+    expect(JSON.stringify(ponte.estado())).not.toContain("progresso")
+  })
+})
