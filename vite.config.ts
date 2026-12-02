@@ -1,11 +1,16 @@
+import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { defineConfig } from "vitest/config"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 
+// versão do package.json no canto de cima (ao lado do nome): sobe a cada atualização (02/12/2026)
+const VERSAO = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "package.json"), "utf8")).version
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: { __VERSAO__: JSON.stringify(VERSAO) },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),

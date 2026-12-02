@@ -941,4 +941,8 @@ export interface Parada {
 }
 export interface Paradas { G1: Parada; G2: Parada; atualizadoEm?: string }
 /** Avanço físico do cronograma ligado (resumo por projeto, /api/cronogramas/resumos). */
-export type AvancoFisico = { previsto?: number; realizado?: number; desvio?: number; dataStatus?: string } | { erro: string }
+export type AvancoFisico = {
+  previsto?: number; realizado?: number; desvio?: number; dataStatus?: string
+  /** curva S da tela Hoje (02/12/2026): planejado e real acumulados no fim de cada mês */
+  curvaPrevista?: { mes: string; previsto: number }[]; curvaRealizada?: { mes: string; realizado: number }[]
+} | { erro: string }

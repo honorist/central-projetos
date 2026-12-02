@@ -1,6 +1,6 @@
 // Físico x financeiro (29/11/2026): duas barras lado a lado, Realizado e Realizado + Compromissado, cada uma
 // com a marca do % físico do cronograma. Barra com 10 pontos ou mais de diferença fica em alerta, com o texto
-// "gasto X pontos à frente do físico" (ou "atrás"). Versão compacta para a tabela da Hoje.
+// "gasto X pontos à frente do físico" (ou "atrás"). Na Hoje saiu (02/12/2026): lá fica a curva S do físico.
 
 import { useEffect, useState } from "react"
 import * as api from "@/lib/api"
@@ -43,12 +43,6 @@ function Corpo({ r, compacta }: { r: FF; compacta?: boolean }) {
       <Barra rotulo="Realizado + Compromissado" pct={r.comprometidoPct} fisico={r.fisicoPct} alerta={r.alertaComprometido} compacta={compacta} />
     </div>
   )
-}
-
-/** Tabela da Hoje: as duas barras pequenas (o texto fica no mouse). */
-export function FisicoFinanceiroCompacto({ fisico, fin }: { fisico: AvancoFisico | null; fin: { orcamento: number; realizado: number; compromisso: number } | null }) {
-  if (!fin) return <span className="text-2xs text-muted-foreground">-</span>
-  return <Corpo r={fisicoFinanceiro(fisico, fin)} compacta />
 }
 
 /** Resumo do projeto: busca o físico do cronograma ligado e mostra as duas barras com o texto. */

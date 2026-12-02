@@ -34,7 +34,7 @@ export function criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd
       const { registros } = await armazem.listar("projetos")
       const alvo = registros.filter(p => p.cronograma && !p.arquivado && p.status !== "Concluído" && p.status !== "Cancelado")
       const pares = await Promise.all(alvo.map(async p => {
-        try { const r = await resumoComReserva({ ler: a => lerCronograma(a), arquivo: p.cronograma, snapshot: () => armazem.snapshot("cronogramas") }); return [p.id, { previsto: r.previsto, realizado: r.realizado, desvio: r.desvio, dataStatus: r.dataStatus }] }
+        try { const r = await resumoComReserva({ ler: a => lerCronograma(a), arquivo: p.cronograma, snapshot: () => armazem.snapshot("cronogramas") }); return [p.id, { previsto: r.previsto, realizado: r.realizado, desvio: r.desvio, dataStatus: r.dataStatus, curvaPrevista: r.curvaPrevista, curvaRealizada: r.curvaRealizada }] }
         catch (e) { return [p.id, { erro: e.message }] }
       }))
       responder(res, 200, Object.fromEntries(pares))

@@ -20,7 +20,7 @@ import { Bolinha } from "./Semaforo"
 import { dinheiroNaMoeda, formatBRL, textoUsd } from "@/lib/format"
 import { useSerieSap } from "@/lib/useSerieSap"
 import { saldoAcabaEm, saldoPerto } from "@/lib/projetosHoje"
-import { FisicoFinanceiroCompacto } from "./FisicoFinanceiro"
+import { mesCurto, pontosCurvaS } from "@/lib/curvaS"
 
 /** Valor em mil, com ponto de milhar: 4050000 -> "4.050 mil". */
 const mil = (v: number) => `${Math.round(v / 1000).toLocaleString("pt-BR")} mil`
@@ -154,9 +154,7 @@ export function PainelProjetosHoje() {
                         {l.projeto.status && l.projeto.status !== "Em andamento" && <span className="rounded-full bg-[var(--selo-aviso-fundo)] px-2 text-2xs font-semibold text-[var(--selo-aviso-texto)]">{l.projeto.status}</span>}
                       </span>
                     </td>
-                    <td className="pr-3"><CelulaFisico f={l.fisico} lendo={lendoFisico && !!l.projeto.cronograma} montado={montado} />
-                      {/* físico x financeiro (29/11/2026): as duas barras com a marca do físico; o texto fica no mouse */}
-                      {l.fisico && !("erro" in l.fisico) && l.fisico.realizado !== undefined && <span className="mt-1 block"><FisicoFinanceiroCompacto fisico={l.fisico} fin={l.orcamento ? { orcamento: l.orcamento.orcamento, realizado: l.orcamento.realizado, compromisso: l.orcamento.compromissado } : null} /></span>}</td>
+                    <td className="pr-3"><CelulaFisico f={l.fisico} lendo={lendoFisico && !!l.projeto.cronograma} montado={montado} /></td>
                     <td className="pr-3">
                       {!l.orcamento ? <span className="text-2xs text-muted-foreground">sem dado do SAP</span> : (
                         <Dica conteudo={<>Realizado: {naMoeda(l.orcamento.realizado, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}<br />Compromissado: {naMoeda(l.orcamento.compromissado, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}<br />Saldo: {naMoeda(l.orcamento.saldo, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}<br />Orçamento: {naMoeda(l.orcamento.orcamento, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}{l.orcamento.moeda !== "BRL" && <><br /><span className="opacity-80">{emReais(l.orcamento.orcamento, snaps.sap?.cambio?.usdBrl)} (orçamento)</span></>}</>}>
@@ -203,11 +201,26 @@ export function PainelProjetosHoje() {
           <span className="inline-flex items-center gap-1"><FileClock className="size-3.5" />docs parados 7+ dias</span>
           <span className="inline-flex items-center gap-1"><Workflow className="size-3.5" />Zeev</span>
           <span className="inline-flex items-center gap-1"><AlarmClock className="size-3.5" />tarefas atrasadas</span>
-          <span>· Físico: barra = realizado, traço = previsto, número = desvio em p.p.</span>
+          <span>· Físico: tracejado = planejado, verde = real, número = desvio em p.p.</span>
         </p>
       </section>
       {termo && todas.some(x => x.projeto.id === termo.id) && <JanelaTermo linha={todas.find(x => x.projeto.id === termo.id)!} sigla={termo.sigla} onFechar={() => setTermo(null)} />}
     </div>
+  )
+}
+
+const CURVA_L = 96, CURVA_A = 28
+
+/** Mini curva S: planejado tracejado, real em verde que se desenha ao abrir, bolinha no último mês real. */
+function CurvaSMini({ c, montado }: { c: NonNullable<ReturnType<typeof pontosCurvaS>>; montado: boolean }) {
+  return (
+    <svg width={CURVA_L} height={CURVA_A} viewBox={`0 0 ${CURVA_L} ${CURVA_A}`} className="shrink-0 overflow-visible" aria-hidden>
+      <line x1={0} y1={CURVA_A - 0.5} x2={CURVA_L} y2={CURVA_A - 0.5} className="stroke-border" strokeWidth={1} />
+      {c.previsto && <path d={c.previsto} fill="none" className="stroke-muted-foreground" strokeWidth={1.25} strokeDasharray="3 2" strokeLinejoin="round" />}
+      {c.realizado && <path d={c.realizado} fill="none" stroke="var(--marca-verde-escuro)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+        pathLength={1} strokeDasharray={1} strokeDashoffset={montado ? 0 : 1} style={{ transition: "stroke-dashoffset 1s ease-out" }} />}
+      {c.ultimo && <circle cx={c.ultimo.x} cy={c.ultimo.y} r={2.5} fill="var(--marca-verde-escuro)" className={cn("transition-opacity duration-300", montado ? "opacity-100 delay-700" : "opacity-0")} />}
+    </svg>
   )
 }
 
@@ -217,13 +230,17 @@ function CelulaFisico({ f, lendo, montado }: { f: AvancoFisico | null; lendo: bo
   if (f.realizado === undefined) return <span className="text-2xs text-muted-foreground">sem % no cronograma</span>
   const dv = f.desvio ?? (f.previsto !== undefined ? f.realizado - f.previsto : undefined)
   const cor = dv === undefined ? "" : dv >= 0 ? "text-[var(--marca-verde-escuro)]" : dv >= -5 ? "text-[var(--selo-aviso-texto)]" : "text-[var(--selo-perigo-texto)]"
+  // curva S (02/12/2026): planejado tracejado x real em verde, mês a mês; sem curva no cronograma, a barra de antes
+  const curva = pontosCurvaS(f.curvaPrevista, f.curvaRealizada, CURVA_L, CURVA_A)
   return (
-    <Dica conteudo={<>Avanço físico do cronograma<br />Previsto: {f.previsto ?? "-"}%<br />Realizado: {f.realizado}%{f.dataStatus && <><br />Data de status: {f.dataStatus.split("-").reverse().join("/")}</>}</>}>
+    <Dica conteudo={<>Avanço físico do cronograma<br />Planejado: {f.previsto ?? "-"}%<br />Real: {f.realizado}%{dv !== undefined && <><br />Desvio: {dv > 0 ? "+" : ""}{Math.round(dv)} p.p.</>}{f.dataStatus && <><br />Data de status: {f.dataStatus.split("-").reverse().join("/")}</>}{curva && <><br />Curva de {mesCurto(curva.de)} a {mesCurto(curva.ate)}</>}</>}>
       <span className="inline-flex cursor-help items-center gap-2">
-        <span className="relative h-1.5 w-16 rounded-full bg-muted">
-          <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--chart-4)] transition-[width] duration-1000 ease-out" style={{ width: montado ? `${Math.min(100, f.realizado)}%` : 0 }} />
-          {f.previsto !== undefined && <span className="absolute -top-1 h-3.5 w-0.5 bg-foreground" style={{ left: `${Math.min(100, f.previsto)}%` }} />}
-        </span>
+        {curva ? <CurvaSMini c={curva} montado={montado} /> : (
+          <span className="relative h-1.5 w-16 rounded-full bg-muted">
+            <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--chart-4)] transition-[width] duration-1000 ease-out" style={{ width: montado ? `${Math.min(100, f.realizado)}%` : 0 }} />
+            {f.previsto !== undefined && <span className="absolute -top-1 h-3.5 w-0.5 bg-foreground" style={{ left: `${Math.min(100, f.previsto)}%` }} />}
+          </span>
+        )}
         <b className="tabular-nums">{Math.round(f.realizado)}%</b>
         {dv !== undefined && <span className={cn("text-2xs font-bold tabular-nums", cor)}>{dv > 0 ? "+" : ""}{Math.round(dv)}</span>}
       </span>

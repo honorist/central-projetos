@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { sair, sairDeTodos } from "@/lib/api"
 import { confirmar } from "@/lib/confirmar"
 import { ROTULO_PAPEL, type Usuario } from "@/lib/acesso"
+import { VERSAO } from "@/lib/versao"
 import { DialogoTrocarSenha } from "./TrocarSenha"
 
 /** Sem a sessão, a página volta para a tela de login (recarregar limpa o store). */
@@ -19,14 +20,17 @@ export function MenuUsuario({ usuario }: { usuario: Usuario }) {
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" title={usuario.email} className="max-w-44 gap-1.5">
+          <Button variant="ghost" size="sm" title={`${usuario.email}${VERSAO ? ` · Central ${VERSAO}` : ""}`} className="max-w-56 gap-1.5">
             <UserRound className="size-4 shrink-0" /><span className="hidden truncate sm:inline">{usuario.nome}</span>
+            {/* versão desta compilação (02/12/2026): sobe a cada atualização */}
+            {VERSAO && <span className="text-2xs font-normal tabular-nums text-muted-foreground">{VERSAO}</span>}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-60">
           <DropdownMenuLabel className="font-normal">
             <span className="block font-semibold">{usuario.nome}</span>
             <span className="block text-xs text-muted-foreground">{usuario.email} · {ROTULO_PAPEL[usuario.papel]}</span>
+            {VERSAO && <span className="block text-xs text-muted-foreground">Central {VERSAO}</span>}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem className="gap-2" onSelect={() => setTrocar(true)}><KeyRound className="size-4" />Trocar senha</DropdownMenuItem>
