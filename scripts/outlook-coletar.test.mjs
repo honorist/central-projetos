@@ -53,3 +53,16 @@ describe("enviados no snapshot, para conferir as cobranças (29/11/2026)", () =>
     expect(resumoEnviados([{ classe: 43, assunto: "a", recebido: "2026-11-29 10:05" }])[0].data).toBe(new Date(2026, 10, 29, 10, 5).toISOString())
   })
 })
+
+describe("Outlook em Trabalhar Offline (02/12/2026: caixa parada desde 27/11 sem aviso)", () => {
+  it("online, ou religado pela coleta: sem aviso", async () => {
+    const { avisoOutlookOffline } = await import("./outlook-coletar.mjs")
+    expect(avisoOutlookOffline({ ok: true, offline: false, estavaOffline: false })).toBe("")
+    expect(avisoOutlookOffline({ ok: true, offline: false, estavaOffline: true, religou: true })).toBe("")
+  })
+  it("continua offline: aviso diz o que fazer; a checagem que falhou não vira aviso", async () => {
+    const { avisoOutlookOffline } = await import("./outlook-coletar.mjs")
+    expect(avisoOutlookOffline({ ok: true, offline: true, estavaOffline: true, religou: false })).toMatch(/Trabalhar Offline.*Enviar\/Receber/)
+    expect(avisoOutlookOffline({ ok: false, erro: "sem resposta" })).toBe("")
+  })
+})

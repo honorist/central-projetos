@@ -38,3 +38,12 @@ describe("coletor do sistema de demandas", () => {
     expect(s.demandas).toHaveLength(1)
   })
 })
+
+describe("sessão vencida com o motivo da renovação (02/12/2026)", () => {
+  it("renovação falhou: o motivo aparece; sem renovação, o aviso de sempre", async () => {
+    const { motivoSessaoVencida } = await import("./demandas-coletar.mjs")
+    expect(motivoSessaoVencida('Sessão da Demandas vencida e a renovação automática falhou (o Outlook está em "Trabalhar Offline" e o código não chega.) Clique em "Entrar na Demandas" na Central.', "Demandas"))
+      .toMatch(/vencida e a renovação automática falhou: o Outlook está em "Trabalhar Offline".*Entrar na Demandas/)
+    expect(motivoSessaoVencida("", "Demandas")).toBe("Sessão da Demandas vencida: clique em Entrar na Demandas (aba Demandas)")
+  })
+})

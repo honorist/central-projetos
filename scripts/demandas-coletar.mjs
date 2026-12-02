@@ -17,6 +17,12 @@ const importarPadrao = async () => ({
   ...(await import(pathToFileURL(path.join(DIR_MCP_DEMANDAS, "demandas.mjs")).href)),
 })
 
+/** Texto do aviso de sessão vencida, com o motivo da renovação automática quando ela falhou. Exportado para teste. */
+export function motivoSessaoVencida(msg, sistema) {
+  const motivo = /renova[cç][aã]o autom[aá]tica falhou \((.*)\)/s.exec(String(msg ?? ""))?.[1]
+  return `Sessão da ${sistema} vencida${motivo ? ` e a renovação automática falhou: ${motivo}.` : ""}: clique em Entrar na ${sistema} (aba ${sistema})`
+}
+
 export async function coletar({ importar = importarPadrao, hoje = new Date() } = {}) {
   const m = await importar()
   // senha do cofre vem no ambiente (o orquestrador põe DEMANDAS_USER/DEMANDAS_PASS); sem ela o cliente tenta o cofre direto
@@ -26,7 +32,8 @@ export async function coletar({ importar = importarPadrao, hoje = new Date() } =
   try {
     dados = await m.criarCliente(credencial ? { credencial } : {}).dados()
   } catch (e) {
-    if (e instanceof m.ErroSessaoCloudflare) throw new Error(`Sessão da ${nome()} vencida: clique em Entrar na ${nome()} (aba ${nome()})`)
+    // o motivo da renovação automática que falhou (ex.: Outlook offline) vai junto: antes a tela só dizia "vencida"
+    if (e instanceof m.ErroSessaoCloudflare) throw new Error(motivoSessaoVencida(e.message, nome()))
     throw e
   }
   return {

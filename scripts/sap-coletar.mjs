@@ -13,7 +13,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { abrirSessoes, encerrar, garantirLogado, gravarChamadas, numSap } from "./sap-motor.mjs"
+import { abrirSessoes, encerrar, garantirLogado, gravarChamadas, numSap, sessaoTravada } from "./sap-motor.mjs"
 import { DIR_LOGS } from "../server/log.mjs"
 import { STATUS_FECHADO } from "../server/projetos-ativos.mjs"
 import { alertaSumidos, conferirSumidos, listarSumidos, resumoSumidos } from "./sumidos.mjs"
@@ -365,7 +365,8 @@ const me2nPedido = (s, pedido) => me2n(s, { pedido })
  * alerta e a coleta terminava "ok", gravando o que sobrou por cima do dado bom (05/11/2026: 20 RCs e
  * 23 pedidos no lugar de 27 e 33). Aí a coleta não vale: sai com erro e fica a anterior. Exportado para teste.
  */
-export const sapCaiu = alertas => alertas.some(a => /n[aã]o existe mais|nenhuma sess[aã]o sap logada/i.test(a))
+export const sapCaiu = alertas => alertas.some(a => /n[aã]o existe mais|nenhuma sess[aã]o sap logada|o SAP travou|janela do SAP travada/i.test(a))
+const MSG_SAP_CAIU = "o SAP travou ou foi fechado no meio da coleta; nada foi gravado e fica a coleta anterior (a Central tenta de novo sozinha em 10 min)"
 
 /**
  * Abrangência da lista que a ME2N abre por padrão (ZBEST em 06/11/2026): a grade (ALV) de me2n depende
@@ -583,17 +584,21 @@ export function montarContratos(alvos, itensPorFornecedor, rcsPorContrato = new 
 
 // ---------------------------------------------------------------- fila nas janelas
 /** prazo (ms, opcional): tarefa que chega depois dele não roda e conta como pulada. Devolve quantas pulou. */
-async function rodarFila(sessoes, tarefas, rotulo, prazo) {
+export async function rodarFila(sessoes, tarefas, rotulo, prazo, { travada = sessaoTravada, avisar = alerta } = {}) {
   let i = 0, feitas = 0, puladas = 0
   const total = tarefas.length
   await Promise.all(sessoes.map(async s => {
     while (i < tarefas.length) {
+      // janela presa (deu tempo esgotado): sai da fila e o resto vai para as outras janelas (02/12/2026)
+      if (travada(s.id)) return
       const t = tarefas[i++]
       if (prazo && Date.now() > prazo) puladas++
-      else try { await t(s) } catch (e) { alerta(`${rotulo}: ${e.message}`) }
+      else try { await t(s) } catch (e) { avisar(`${rotulo}: ${e.message}`) }
       console.log(`PROGRESSO ${++feitas}/${total} ${rotulo}`)
     }
   }))
+  const sobra = tarefas.length - i
+  if (sobra > 0) avisar(`${rotulo}: o SAP travou (nenhuma janela respondendo); ${sobra} item(ns) não foram lidos`)
   return puladas
 }
 
@@ -955,7 +960,7 @@ async function main(saida, args) {
       const liberacaoPedidos = { ...(anterior.liberacaoPedidos ?? {}) }
       const alvosLib = pedidosParaLiberacao(rcs, liberacaoPedidos)
       await rodarFila(sessoes, alvosLib.map(p => async s => { liberacaoPedidos[p] = await liberacaoDoPedido(s, p) }), "liberação dos pedidos (ME23N)")
-      if (sapCaiu(ALERTAS)) throw new Error("o SAP foi fechado no meio da coleta (as janelas sumiram); nada foi gravado e fica a coleta anterior")
+      if (sapCaiu(ALERTAS)) throw new Error(MSG_SAP_CAIU)
       fs.writeFileSync(saida, JSON.stringify({ peps: anterior.peps, rcs, pedidos: anterior.pedidos ?? [], contratos: anterior.contratos, statusPedidos: anterior.statusPedidos, liberacaoPedidos, alertas: ALERTAS }, null, 1), "utf8")
       console.log(`SAP: ${lidas.size} RC(s) conferidas; ${liberadas} sem etapa pendente; ${alvosLib.length} pedido(s) conferidos na liberação`)
       return
@@ -1194,7 +1199,7 @@ async function main(saida, args) {
     const contratosComStatus = contratos.map(c => recalcularContrato(c, statusPedidos))
     const n = sit => Object.values(statusPedidos).filter(x => x.situacao === sit).length
 
-    if (sapCaiu(ALERTAS)) throw new Error("o SAP foi fechado no meio da coleta (as janelas sumiram); nada foi gravado e fica a coleta anterior")
+    if (sapCaiu(ALERTAS)) throw new Error(MSG_SAP_CAIU)
     fs.writeFileSync(saida, JSON.stringify({ peps: pepsSaida, rcs: rcsSaida, pedidos: [...pedidosPorNumero.values()], contratos: contratosComStatus, statusPedidos, liberacaoPedidos, pepsLidosEm, partidasLidasEm, falhasSap: falhas, alertas: ALERTAS }, null, 1), "utf8")
     console.log(`SAP: ${peps.length} PEPs lidos${mantidos.length ? ` e ${mantidos.length} mantidos` : ""}, ${rcsSaida.length} RCs (${lidas.size} conferidas na ME53N), ${pedidosPorNumero.size} pedidos, ${contratos.length} contratos (${contratos.reduce((s, c) => s + c.pedidos, 0)} pedidos neles)`)
     console.log(`SAP: pedidos ${n("aberto")} abertos, ${n("concluido")} concluídos, ${n("encerrado")} encerrados com saldo`)

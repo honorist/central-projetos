@@ -501,6 +501,15 @@ function gravarAlertasRotina(porFonte) {
   } catch { /* alertas são só aviso */ }
 }
 
+/**
+ * A falha é de login (sessão vencida, senha recusada)? Aí tentar de novo sozinho não adianta. Antes bastava a
+ * palavra "login" no fim do log, e toda coleta do SAP termina com "login e SAP Logon abertos pela coleta foram
+ * fechados": o SAP que travou em 02/12/2026 nunca ganhou a nova tentativa. Exportado para teste.
+ */
+export function faltaLogin(log) {
+  return /sem login|sess[aã]o[^\n]{0,60}vencida|sem a senha|senha[^\n]{0,60}(recusad|incorret|errad|inv[aá]lid|vencid|expirad)|login[^\n]{0,30}(falhou|recusad|inv[aá]lid|n[aã]o conclu)|logon duplicado|faltam SAP_|fa[cç]a (o )?login|entre na \S+ primeiro/i.test(String(log ?? ""))
+}
+
 function executar(tarefa, def) {
   fs.mkdirSync(TMP, { recursive: true })
   const e = { estado: "rodando", inicio: new Date().toISOString(), fim: null, log: "", codigo: null, alertas: [] }
@@ -534,7 +543,7 @@ function executar(tarefa, def) {
     }
     // falha que não é de login (memória, rede, tela lenta): uma nova tentativa sozinha daqui a 10 min;
     // a coleta continua de onde parou (as gravações parciais ficam)
-    if (final === "erro" && !e.retentativa && !/sem login|sess[aã]o.*vencida|senha|login/i.test(e.log.slice(-1500)) && FONTES.includes(tarefa)) {
+    if (final === "erro" && !e.retentativa && !faltaLogin(e.log.slice(-1500)) && FONTES.includes(tarefa)) {
       e.novaTentativaEm = new Date(Date.now() + RETENTATIVA_MS).toISOString()
       setTimeout(() => {
         if (execucoes.get(tarefa) !== e) return

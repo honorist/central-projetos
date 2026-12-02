@@ -149,9 +149,26 @@ export async function entradaComPrevia(listar, previas = lerPrevias()) {
   return { itens, previas, doCache: !novos.length }
 }
 
+/** Confere se o Outlook está online e, em "Trabalhar Offline", liga de novo (outlook-online.js). Nunca derruba a coleta. */
+export function garantirOutlookOnline() {
+  return new Promise(ok => execFile(CSCRIPT, ["//nologo", "//E:JScript", path.join(AQUI, "outlook-online.js")], { timeout: 90000, windowsHide: true },
+    (err, out) => { try { ok(JSON.parse(String(out).trim().split(/\r?\n/).pop())) } catch { ok({ ok: false, erro: err?.message ?? "sem resposta" }) } }))
+}
+
+/** Aviso para a tela quando o Outlook continua offline (os e-mails novos não chegam). Exportado para teste. */
+export function avisoOutlookOffline(r) {
+  if (!r?.ok || !r.offline) return ""
+  return `o Outlook está em "Trabalhar Offline" e não consegui ligar de novo: os e-mails novos não chegam (nem o código de acesso do sistema de demandas). No Outlook, guia Enviar/Receber, clique em "Trabalhar Offline" para desligar${r.erro ? ` (${r.erro})` : ""}`
+}
+
 async function coletar(saida) {
   const inicio = Date.now()
   const st = await outlook({ acao: "status" })
+  // Outlook em "Trabalhar Offline" não recebe e-mail (27/11 a 02/12/2026 ficou parado e ninguém viu): liga de novo
+  const on = await garantirOutlookOnline()
+  const aviso = avisoOutlookOffline(on)
+  if (aviso) console.log(`ALERTA: ${aviso}`)
+  if (on.religou) { console.log("  Outlook estava em Trabalhar Offline: religado; esperando 20 s os e-mails novos chegarem"); await new Promise(r => setTimeout(r, 20000)) }
   const [entrada, enviados] = await Promise.all([
     // todos os não lidos, sem janela de dias: não lido = ainda pendente (regra do usuário)
     entradaComPrevia(previa => outlook({ acao: "listar", pasta: "entrada", nao_lidos: true, limite: 200, previa })),

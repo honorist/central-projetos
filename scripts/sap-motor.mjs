@@ -104,11 +104,36 @@ export function gravarChamadas(pasta, { inicio, rotulo = "", lista = CHAMADAS } 
   } catch (e) { console.log(`  cronômetro das chamadas não foi gravado (${e.message})`) }
 }
 
+/**
+ * Janelas presas: deram "Tempo esgotado" uma vez e não recebem mais nada nesta coleta. Em 02/12/2026 as duas
+ * janelas congelaram juntas e a coleta seguiu mandando comando para elas: 12 x 4 min parados (20 min) até o SAP
+ * cair e nada ser gravado. Agora a chamada para uma janela presa falha na hora, a fila segue nas outras e, sem
+ * nenhuma, a coleta acaba logo (e a Central tenta de novo em 10 min).
+ */
+const TRAVADAS = new Set()
+export const MSG_TRAVADA = "janela do SAP travada (não respondeu e não recebe mais comandos nesta coleta)"
+export const sessaoTravada = id => TRAVADAS.has(id)
+export const haJanelaTravada = () => TRAVADAS.size > 0
+/** Só para teste. */
+export const _marcarTravada = (id, sim = true) => { if (sim) TRAVADAS.add(id); else TRAVADAS.delete(id) }
+
+/**
+ * Tempo máximo de uma chamada. Abrir transação, status e fechar levam segundos (o maior visto: 14 s); 4 min só
+ * para o que roda relatório (agir, ler, exportar) e para o login, que pode subir o SAP Logon. Exportado para teste.
+ */
+export const limiteDaChamada = entrada => (["abrir", "status", "fechar", "fechar_conexao"].includes(entrada.acao) ? 90000 : 240000)
+
 /** Uma chamada ao motor, cronometrada. */
 export async function motor(entrada, minha, rotulo) {
   const t0 = Date.now()
   let resposta
+  const janela = entrada.sessao ?? (entrada.acao === "fechar_conexao" ? null : minha)
+  if (janela && TRAVADAS.has(janela)) throw new Error(`${MSG_TRAVADA}: ${janela}`)
   try { return (resposta = await chamarMotor(entrada, minha)) }
+  catch (e) {
+    if (janela && /Tempo esgotado/.test(e.message)) TRAVADAS.add(janela)
+    throw e
+  }
   finally {
     CHAMADAS.push({ t: t0 - INICIO_PROCESSO, acao: entrada.acao, tcode: tcodeDaChamada(entrada, minha, resposta, undefined, rotulo), sessao: entrada.sessao ?? minha ?? resposta?.sessao?.id ?? "", ms: Date.now() - t0, ok: resposta !== undefined, ...(resposta?.__ms ? { dentro: resposta.__ms.total, tela: resposta.__ms.tela } : {}) })
   }
@@ -196,7 +221,7 @@ function chamarVivo(entrada, minha) {
       try { ok(respostaDoMotor(txt)) } catch (e) { falha(e) }
     }
     const aoSair = () => { largar(); desligarVivo("o processo fechou no meio de uma chamada"); falha(new Error("o motor do SAP fechou no meio da chamada")) }
-    tempo = setTimeout(() => { largar(); encerrarMotores(entrada.sessao); falha(new Error("Tempo esgotado no SAP (popup esperando clique?)")) }, 240000)
+    tempo = setTimeout(() => { largar(); encerrarMotores(entrada.sessao); falha(new Error("Tempo esgotado no SAP (popup esperando clique?)")) }, limiteDaChamada(entrada))
     m.filho.stdout.on("data", aoDado)
     m.filho.once("exit", aoSair)
     try { m.filho.stdin.write(Buffer.from(`${arq}|${saida}\r\n`, "utf16le")) } catch (e) { largar(); desligarVivo(`não aceitou a chamada: ${e.message}`); falha(new Error("o motor do SAP não aceitou a chamada")) }
@@ -215,7 +240,7 @@ function chamarMotor(entrada, minha) {
   const arq = arquivoDeEntrada(entrada, minha)
   return new Promise((ok, falha) => {
     execFile(CSCRIPT, ["//nologo", "//U", "//E:JScript", path.join(MCP_SAP, "sap.js"), arq],
-      { encoding: "buffer", timeout: 240000, windowsHide: true, maxBuffer: 64 << 20 },
+      { encoding: "buffer", timeout: limiteDaChamada(entrada), windowsHide: true, maxBuffer: 64 << 20 },
       (err, out) => {
         fs.rm(arq, () => {})
         const txt = out?.length ? out.toString("utf16le").replace(/^\uFEFF/, "") : ""
@@ -329,7 +354,8 @@ export class Sessao {
   /** colunas pelo nome técnico, inclusive escondidas (ex.: LOEKZ) */
   alvCampos(id, campos, max, modo) { return motor({ acao: "ler_alv_campos", sessao: this.id, id, campos, max, modo }, this.id) }
   tabela(a = {}) { return motor({ acao: "ler_tabela", sessao: this.id, ...a }, this.id) }
-  fechar() { return motor({ acao: "fechar", sessao: this.id }, this.id).catch(() => null) }
+  // janela presa: fechar também ficaria esperando; o SAP aberto pela coleta é fechado inteiro no encerrar
+  fechar() { return TRAVADAS.has(this.id) ? Promise.resolve(null) : motor({ acao: "fechar", sessao: this.id }, this.id).catch(() => null) }
 }
 
 const logonRodando = () => new Promise(ok => execFile("tasklist", ["/FI", "IMAGENAME eq saplogon.exe", "/NH"], { windowsHide: true },
@@ -350,6 +376,17 @@ export async function garantirLogado() {
 
 /** Fecha o que a coleta abriu: a conexão do login e, se foi ela que abriu, o SAP Logon. A sessão do usuário nunca. */
 export async function encerrar(aberto) {
+  if (TRAVADAS.size) {
+    // SAP travado: falar com ele (fechar a conexão, status) ficaria esperando de novo. O SAP Logon que a coleta
+    // abriu é fechado à força, para a nova tentativa começar limpa; o SAP do usuário nunca é tocado.
+    if (aberto?.logon) {
+      await new Promise(ok => execFile("taskkill", ["/F", "/IM", "saplogon.exe"], { windowsHide: true }, () => ok()))
+      return "o SAP travou: o SAP Logon aberto pela coleta foi fechado à força (a próxima tentativa abre de novo)"
+    }
+    return aberto?.conexao
+      ? "o SAP travou: a conexão aberta pela coleta ficou aberta no seu SAP Logon; feche essa janela do SAP"
+      : "o SAP travou nas janelas da coleta; o seu SAP ficou como estava (feche as janelas presas, se ficarem)"
+  }
   if (!aberto?.conexao) return "SAP já estava aberto por você: mantido"
   await motor({ acao: "fechar_conexao", conexao: aberto.conexao }, aberto.sessao).catch(() => null)
   if (aberto.logon) {

@@ -533,3 +533,20 @@ describe("orquestrador", () => {
     expect(fs.existsSync(trava)).toBe(false)
   }, 15000)
 })
+
+describe("nova tentativa sozinha: só não tenta de novo quando falta login (02/12/2026)", () => {
+  it("fim do log do SAP que travou ('login e SAP Logon ... fechados') ganha a nova tentativa", async () => {
+    const { faltaLogin } = await import("./atualizacao.mjs")
+    expect(faltaLogin("SAP: login e SAP Logon abertos pela coleta foram fechados\nALERTA: SAP não foi lido (o SAP travou ou foi fechado no meio da coleta)")).toBe(false)
+    expect(faltaLogin("SAP: o SAP travou: o SAP Logon aberto pela coleta foi fechado à força")).toBe(false)
+  })
+  it("sessão vencida, senha recusada ou login que não concluiu: não tenta de novo", async () => {
+    const { faltaLogin } = await import("./atualizacao.mjs")
+    expect(faltaLogin("Sessão da Demandas vencida: clique em Entrar na Demandas (aba Demandas)")).toBe(true)
+    expect(faltaLogin("A senha do cofre foi recusada pelo sistema de demandas (401)")).toBe(true)
+    expect(faltaLogin("Login no SAP nao concluiu: \"Nome ou senha incorreto\". Verifique a senha")).toBe(true)
+    expect(faltaLogin("GreenDocs: login recusado (HTTP 401)")).toBe(true)
+    expect(faltaLogin("Sem a senha do EngV10: grave em Integrações")).toBe(true)
+    expect(faltaLogin("Apareceu popup de logon duplicado no SAP")).toBe(true)
+  })
+})

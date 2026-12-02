@@ -346,4 +346,16 @@ const y = /contratada\sexemplo/
     expect(ign("scripts/_local", true)).toBe(true)
     expect(ign("config/central.exemplo.json", false)).toBe(false)
   })
+
+  it(".git/info/exclude pula só o que o git não acompanha (README e logos locais, 02/12/2026)", () => {
+    escrever(".gitignore", "dados/\n")
+    escrever(".git/info/exclude", "# local\n/README.md\npublic/\n/enviado.md\n")
+    const ign = lerIgnorados(raiz, { acompanhados: () => ["enviado.md", "public/logo.png"] })
+    expect(ign("README.md", false)).toBe(true)
+    expect(ign("enviado.md", false)).toBe(false) // já está no git: sempre verificado
+    expect(ign("public", true)).toBe(false) // pasta com arquivo do git dentro: entra na varredura
+    expect(ign("dados", true)).toBe(true)
+    // sem git: o exclude não vale
+    expect(lerIgnorados(raiz, { acompanhados: () => null })("README.md", false)).toBe(false)
+  })
 })

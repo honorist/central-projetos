@@ -166,3 +166,22 @@ describe("motor vivo (um processo por janela)", () => {
     expect(respostaDoMotor('{"ok":true,"sessoes":[]}')).toMatchObject({ sessoes: [] })
   })
 })
+
+describe("janela do SAP travada (02/12/2026: 12 x 4 min parados nas janelas presas)", () => {
+  it("abrir/status/fechar esperam até 90 s; relatório e login, 4 min", async () => {
+    const { limiteDaChamada } = await import("./sap-motor.mjs")
+    expect(limiteDaChamada({ acao: "abrir" })).toBe(90000)
+    expect(limiteDaChamada({ acao: "status" })).toBe(90000)
+    expect(limiteDaChamada({ acao: "agir" })).toBe(240000)
+    expect(limiteDaChamada({ acao: "logar" })).toBe(240000)
+  })
+  it("janela presa: a próxima chamada falha na hora, sem ir ao SAP", async () => {
+    const { motor, _marcarTravada, sessaoTravada } = await import("./sap-motor.mjs")
+    _marcarTravada("/app/con[9]/ses[9]")
+    expect(sessaoTravada("/app/con[9]/ses[9]")).toBe(true)
+    const t0 = Date.now()
+    await expect(motor({ acao: "abrir", tcode: "ME5A", sessao: "/app/con[9]/ses[9]" })).rejects.toThrow(/travada/)
+    expect(Date.now() - t0).toBeLessThan(500)
+    _marcarTravada("/app/con[9]/ses[9]", false)
+  })
+})

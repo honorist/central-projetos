@@ -490,3 +490,27 @@ describe("ME5A de um PEP falhou: as RCs dele ficam da coleta anterior (revisão 
     expect(rcsDePepsSemMe5a(anterior, [], [])).toEqual([])
   })
 })
+
+describe("fila nas janelas com janela travada (02/12/2026)", () => {
+  it("janela presa sai da fila e as outras terminam o serviço", async () => {
+    const { rodarFila } = await import("./sap-coletar.mjs")
+    const presas = new Set(), feitas = [], avisos = []
+    const tarefas = [1, 2, 3, 4, 5].map(n => async s => {
+      if (s.id === "a" && n === 1) { presas.add("a"); throw new Error("Tempo esgotado no SAP") }
+      feitas.push(`${n}@${s.id}`)
+    })
+    await rodarFila([{ id: "a" }, { id: "b" }], tarefas, "teste", undefined, { travada: id => presas.has(id), avisar: m => avisos.push(m) })
+    expect(feitas.map(f => f.split("@")[0]).sort()).toEqual(["2", "3", "4", "5"])
+    expect(feitas.every(f => f.endsWith("@b"))).toBe(true)
+    expect(avisos).toEqual(["teste: Tempo esgotado no SAP"])
+  })
+  it("todas presas: não espera nada, avisa quantos ficaram e a coleta não grava (sapCaiu)", async () => {
+    const { rodarFila, sapCaiu } = await import("./sap-coletar.mjs")
+    const avisos = []
+    let chamadas = 0
+    await rodarFila([{ id: "a" }, { id: "b" }], [1, 2, 3].map(() => async () => { chamadas++ }), "carteira", undefined, { travada: () => true, avisar: m => avisos.push(m) })
+    expect(chamadas).toBe(0)
+    expect(avisos[0]).toMatch(/o SAP travou.*3 item/)
+    expect(sapCaiu(avisos)).toBe(true)
+  })
+})

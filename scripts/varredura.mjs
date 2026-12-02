@@ -10,6 +10,7 @@
 // Uso: node scripts/varredura.mjs [--resumo]   (sai com 1 se achar algo, 2 se faltar a configuração ou
 // se a varredura ficaria fraca: nenhuma pessoa ou nenhum PEP em dados/)
 
+import { execFileSync } from "node:child_process"
 import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
@@ -122,10 +123,41 @@ function padraoParaRegex(padrao) {
   return new RegExp(ancorado ? `^${re}$` : `(?:^|/)${re}$`)
 }
 
-/** Lê o .gitignore da raiz e devolve (caminhoRelativo, ehPasta) => ignorado. Última regra que casa vale. */
-export function lerIgnorados(raiz) {
-  let linhas = []
-  try { linhas = fs.readFileSync(path.join(raiz, ".gitignore"), "utf8").split(/\r?\n/) } catch { /* sem .gitignore */ }
+/** Arquivos que o git acompanha (caminhos relativos à raiz), ou null sem git. */
+function arquivosDoGit(raiz) {
+  try { return execFileSync("git", ["ls-files", "-z"], { cwd: raiz, encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).split("\0").filter(Boolean) }
+  catch { return null }
+}
+
+/**
+ * Lê o .gitignore da raiz e devolve (caminhoRelativo, ehPasta) => ignorado. Última regra que casa vale.
+ * Também o .git/info/exclude (o que fica só neste PC: README e logos com nomes reais, 02/12/2026), mas só para
+ * o que o git NÃO acompanha: arquivo já enviado nunca escapa da varredura. Sem git, o exclude não vale.
+ */
+export function lerIgnorados(raiz, { acompanhados = () => arquivosDoGit(raiz) } = {}) {
+  const doGitignore = regrasDe(lerLinhas(path.join(raiz, ".gitignore")))
+  const doExclude = regrasDe(lerLinhas(path.join(raiz, ".git", "info", "exclude")))
+  const lista = doExclude.length ? acompanhados() : null
+  const arquivos = new Set(lista ?? [])
+  const pastas = new Set((lista ?? []).flatMap(f => f.split("/").slice(0, -1).map((_, i, ps) => ps.slice(0, i + 1).join("/"))))
+  return (rel, ehPasta) => {
+    if (casa(doGitignore, rel, ehPasta)) return true
+    if (!lista || (ehPasta ? pastas.has(rel) : arquivos.has(rel))) return false
+    return casa(doExclude, rel, ehPasta)
+  }
+}
+
+function lerLinhas(arq) {
+  try { return fs.readFileSync(arq, "utf8").split(/\r?\n/) } catch { return [] }
+}
+
+function casa(regras, rel, ehPasta) {
+  let ignorado = false
+  for (const r of regras) if ((!r.soPasta || ehPasta) && r.re.test(rel)) ignorado = !r.negar
+  return ignorado
+}
+
+function regrasDe(linhas) {
   const regras = []
   for (const bruta of linhas) {
     let l = bruta.replace(/\s+$/, "")
@@ -136,11 +168,7 @@ export function lerIgnorados(raiz) {
     if (soPasta) l = l.replace(/\/+$/, "")
     if (l) regras.push({ re: padraoParaRegex(l), negar, soPasta })
   }
-  return (rel, ehPasta) => {
-    let ignorado = false
-    for (const r of regras) if ((!r.soPasta || ehPasta) && r.re.test(rel)) ignorado = !r.negar
-    return ignorado
-  }
+  return regras
 }
 
 // ---------------------------------------------------------------- termos
