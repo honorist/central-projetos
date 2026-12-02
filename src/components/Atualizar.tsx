@@ -90,7 +90,8 @@ const ULTIMA = (ex?: { ultimaDuracaoMs?: number }) => (ex?.ultimaDuracaoMs ? ` �
 const textoPonte = (p: PonteExecucao) => textoAguardandoPc(p, Date.now())
 
 /** Topo da Central: dispara todos os sistemas ao mesmo tempo e mostra o painel da rodada. */
-export function BotaoAtualizarTudo() {
+/** comRotulo: mostra "Atualizar tudo" mesmo em tela estreita (rodapé do menu do celular, 02/12/2026). */
+export function BotaoAtualizarTudo({ comRotulo = false }: { comRotulo?: boolean } = {}) {
   const ex = useExecucoes()
   const [aberto, setAberto] = useState(false)
   const ativos = SISTEMAS.filter(f => ex[f]?.estado === "rodando" || ex[f]?.estado === "fila" || ex[f]?.estado === "ponte").length
@@ -99,7 +100,7 @@ export function BotaoAtualizarTudo() {
       <Button size="sm" variant="ghost" title="Atualiza todos os sistemas ao mesmo tempo (SAP, Zeev, GreenDocs, Alocados, EngV10, Outlook)"
         onClick={() => { if (!ativos) dispararAtualizacao("tudo"); setAberto(true) }}>
         {ativos ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-        <span className={ativos ? undefined : "hidden xl:inline"}>{ativos ? `Atualizando (${ativos})` : "Atualizar tudo"}</span>
+        <span className={ativos || comRotulo ? undefined : "hidden xl:inline"}>{ativos ? `Atualizando (${ativos})` : "Atualizar tudo"}</span>
       </Button>
       {ativos > 0 && <BotaoParar tarefa="tudo" />}
       <Button size="sm" variant="ghost" className="px-1.5 text-xs" onClick={() => setAberto(a => !a)} title="Andamento por sistema">{aberto ? "▲" : "▼"}</Button>
@@ -171,7 +172,7 @@ const PARTES_SAP = [
 
 export function PartesSap() {
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 pl-[8.5rem] pt-1">
+    <div className="flex w-full flex-wrap items-center gap-2 pt-1 md:pl-[8.5rem]">
       {PARTES_SAP.map(p => (
         <span key={p.tarefa} className="inline-flex items-center gap-1.5">
           <BotaoAtualizar tarefa={p.tarefa} rotulo={p.rotulo} compacto titulo={p.titulo} variante={p.tarefa === "sap" ? "default" : "outline"} />

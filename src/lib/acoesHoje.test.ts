@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Projeto, Snapshots, Tarefa } from "./tipos"
-import { acoesDoHoje, agruparPorPessoa, agruparPorSistema, montarCobrancaAcoes } from "./acoesHoje"
+import { acoesDoHoje, acoesTiradas, agruparPorPessoa, agruparPorSistema, montarCobrancaAcoes } from "./acoesHoje"
 
 const base = { criadoEm: "2026-10-01T00:00:00Z", atualizadoEm: "2026-10-01T00:00:00Z" }
 const HOJE = "2026-11-28"
@@ -91,9 +91,15 @@ describe("tarefa delegada, Zeev sem responsável e e-mails na Hoje (29/11/2026)"
     expect(z?.com).toBeUndefined()
     expect(z?.situacao).toMatch(/sem responsável identificado/)
   })
-  it("e-mails importantes: as 2 primeiras de pessoas.prioridadeEmail primeiro, depois por data; descartado fora", () => {
-    const emails = acoes.filter(a => a.tipo === "email")
-    expect(emails.map(a => a.chave)).toEqual(["email:e2", "email:e3", "email:e1"])
-    expect(emails[0]).toMatchObject({ comVoce: true, rota: "/email/e2" })
+  it("e-mails saíram da lista (pedido do usuário, 02/12/2026)", () => {
+    expect(acoes.filter(a => a.tipo === "email")).toEqual([])
+    expect(agruparPorSistema(acoes).map(g => g.chave)).not.toContain("email")
+  })
+  it("tirado da lista não volta; os tirados aparecem para pôr de volta", () => {
+    const args = { projetos, snaps: s, tarefas: [], hoje: HOJE }
+    const tirada = [{ tipo: "acao-hoje", chave: "zeev:800001" }] as never
+    expect(acoesDoHoje({ ...args, descartes: tirada }).find(a => a.chave === "zeev:800001")).toBeUndefined()
+    expect(acoesTiradas({ ...args, descartes: tirada }).map(a => a.chave)).toEqual(["zeev:800001"])
+    expect(acoesTiradas({ ...args, descartes: [] })).toEqual([])
   })
 })

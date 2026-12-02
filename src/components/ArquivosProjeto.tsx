@@ -233,7 +233,8 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
         void soltar(e.dataTransfer.files)
       }}>
       <div className="flex flex-wrap items-center gap-2">
-        <nav aria-label="Caminho da pasta" className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 text-sm">
+        {/* celular: o caminho fica numa linha inteira e os botões descem (02/12/2026) */}
+        <nav aria-label="Caminho da pasta" className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-0.5 text-sm md:basis-auto">
           <button type="button" className={cn("rounded px-1.5 py-0.5 hover:bg-accent", !trechos.length && "font-semibold")} onClick={() => entrar("")}>{p.pasta}</button>
           {trechos.map((t, i) => (
             <span key={i} className="flex items-center gap-0.5">

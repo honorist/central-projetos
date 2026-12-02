@@ -184,7 +184,8 @@ export interface Visao extends Base {
 /** Item de integração que o usuário mandou tirar da lista (ex.: email que não precisa de resposta). */
 export interface Descarte extends Base {
   /** "rc-contrato": RC de contrato que a coleta do SAP não deve mais reler na ME53N (chave = número da RC) */
-  tipo: "email" | "rc-contrato"
+  /** "acao-hoje": item que o usuário tirou de "O que pede ação" da Hoje (chave = chave da ação, ex.: "zeev:123"), 02/12/2026 */
+  tipo: "email" | "rc-contrato" | "acao-hoje"
   /** Id do item na origem (EntryID do Outlook ou o número da RC). */
   chave: string
   titulo?: string

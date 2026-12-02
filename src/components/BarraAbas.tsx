@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 /** secao: abas do mesmo assunto dentro do grupo, sob um título no menu (ex.: Contratos → Financeiro e Terceiros) */
-interface Aba { id: string; rotulo: string; icone: LucideIcon; grupo: string; secao?: string }
+export interface Aba { id: string; rotulo: string; icone: LucideIcon; grupo: string; secao?: string }
 /** Sub-área de uma aba, que entra no menu como item direto (ex.: Report mensal e Pessoas, de Projetos). */
 export interface SubAba { id: string; rotulo: string; icone: LucideIcon
   /** atalho que abre outro app numa janela própria em vez de navegar (ex.: Gestão FEL do estudo em destaque) */
@@ -33,7 +33,8 @@ export function BarraAbas({ abas, ativa, atalhos, subAbas = {}, sub }: {
   // atalho por aba ("g z"): o mapa vem como letra -> aba
   const atalhoDe = Object.fromEntries(Object.entries(atalhos).map(([letra, id]) => [id, `g ${letra}`]))
   return (
-    <nav className="flex w-full flex-wrap items-center gap-1" role="tablist" aria-label="Abas da Central">
+    // no celular (abaixo de md) as abas ficam no menu ☰ (MenuCelular), 02/12/2026
+    <nav className="hidden w-full flex-wrap items-center gap-1 md:flex" role="tablist" aria-label="Abas da Central">
       {gruposDoMenu(abas).map((g, i) => {
         const doGrupo = g.abas.some(a => a.id === ativa)
         const Icone = (doGrupo && subAtiva?.icone) || (g.abas.find(a => a.id === ativa) ?? g.abas[0]).icone

@@ -9,16 +9,14 @@ import { emailsDe } from "./pessoas"
 import { linhaRetomando, type CobrancaAnterior } from "./cobranca"
 import { data, dinheiroUsd, textoUsd } from "./format"
 import { diasEntre, documentosDoUsuario, parDaRc, tarefaAtrasada } from "./vinculos"
-import { rotaDoc, rotaEmail, rotaRc, rotaZeev } from "./links"
-import { config, regexNomeSolto, regexPrimeiroNome } from "@/lib/configPublica"
+import { rotaDoc, rotaRc, rotaZeev } from "./links"
+import { config, regexPrimeiroNome } from "@/lib/configPublica"
 
 export type TipoAcao = "rc" | "zeev" | "gd" | "todo" | "email"
 export const NOME_TIPO: Record<TipoAcao, string> = { rc: "RC", zeev: "Zeev", gd: "GreenDocs", todo: "To-do", email: "Email" }
 
 /** o usuário, pelo primeiro nome de pessoas.eu (tarefa com ele de responsável continua "com você") */
 const eu = () => regexPrimeiroNome(config().pessoas.eu)
-/** e-mails de quem vem primeiro (regra do resumo do dia): os 2 primeiros de pessoas.prioridadeEmail */
-const primeiroEmail = () => config().pessoas.prioridadeEmail.slice(0, 2).map(regexNomeSolto)
 
 export interface Acao {
   chave: string
@@ -117,20 +115,20 @@ export function acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes = [] }: 
     out.push(acaoDaTarefa(t, nomeProjeto, hoje))
   }
 
-  // e-mails importantes (não lidos e sem resposta, da coleta do Outlook), sem os desconsiderados;
-  // as 2 primeiras pessoas de pessoas.prioridadeEmail primeiro, depois o mais recente (29/11/2026)
-  const fora = new Set(descartes.filter(d => d.tipo === "email").map(d => d.chave))
-  const PRIMEIRO_EMAIL = primeiroEmail()
-  const prioridade = (de: string) => { const i = PRIMEIRO_EMAIL.findIndex(r => r.test(de)); return i < 0 ? PRIMEIRO_EMAIL.length : i }
-  const emails = (snaps.outlook?.emails ?? []).filter(e => !fora.has(e.id))
-    .sort((a, b) => prioridade(a.de ?? "") - prioridade(b.de ?? "") || String(b.recebido ?? "").localeCompare(String(a.recebido ?? "")))
-  const ordemEmail = new Map(emails.map((e, i) => [e.id, i]))
-  for (const e of emails) {
-    out.push({ chave: `email:${e.id}`, tipo: "email", codigo: "", titulo: e.assunto || "(sem assunto)", situacao: `de ${e.de ?? "?"}${e.recebido ? `, ${data(e.recebido.slice(0, 10))}` : ""}`, comVoce: true, area: false, dias: e.recebido ? diasEntre(e.recebido.slice(0, 10), hoje) : undefined, rota: rotaEmail(e.id) })
-  }
-  const ordenados = out.filter(a => a.tipo !== "email").sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1) || a.titulo.localeCompare(b.titulo, "pt-BR"))
-  // os e-mails mantêm a ordem deles (prioridade de quem mandou), depois das outras ações
-  return [...ordenados, ...out.filter(a => a.tipo === "email").sort((a, b) => (ordemEmail.get(a.chave.slice(6)) ?? 0) - (ordemEmail.get(b.chave.slice(6)) ?? 0))]
+  // e-mails saíram desta lista (pedido do usuário, 02/12/2026); continuam na Agenda/emails
+  // o que o usuário tirou da lista (botão em cada linha) não volta: descarte "acao-hoje" com a chave da ação
+  const tiradas = chavesTiradas(descartes)
+  return out.filter(a => !tiradas.has(a.chave)).sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1) || a.titulo.localeCompare(b.titulo, "pt-BR"))
+}
+
+/** Chaves das ações que o usuário tirou da lista "O que pede ação" (02/12/2026). */
+export const chavesTiradas = (descartes: Pick<Descarte, "tipo" | "chave">[]) => new Set(descartes.filter(d => d.tipo === "acao-hoje").map(d => d.chave))
+
+/** As tiradas da lista que ainda existem na origem (para "ver as tiradas" e pôr de volta). */
+export function acoesTiradas(args: Parameters<typeof acoesDoHoje>[0]): Acao[] {
+  const tiradas = chavesTiradas(args.descartes ?? [])
+  if (!tiradas.size) return []
+  return acoesDoHoje({ ...args, descartes: [] }).filter(a => tiradas.has(a.chave))
 }
 
 export interface Grupo { chave: string; titulo: string; comVoce: boolean; area: boolean; acoes: Acao[]; maisAntigo?: number }
@@ -151,7 +149,7 @@ export function agruparPorPessoa(acoes: Acao[]): Grupo[] {
 const TITULO_SISTEMA: Record<TipoAcao, string> = { rc: "RCs dos meus projetos", zeev: "Zeev", gd: "GreenDocs: comigo e termos", todo: "To-do", email: "Emails importantes" }
 /** Por sistema: RC, Zeev, GreenDocs e To-do, nessa ordem (o To-do aparece mesmo vazio, para o campo de nova tarefa). */
 export function agruparPorSistema(acoes: Acao[]): Grupo[] {
-  return (["rc", "zeev", "gd", "todo", "email"] as TipoAcao[]).map(t => ({ chave: t, titulo: TITULO_SISTEMA[t], comVoce: t === "todo", area: false, acoes: acoes.filter(a => a.tipo === t) }))
+  return (["rc", "zeev", "gd", "todo"] as TipoAcao[]).map(t => ({ chave: t, titulo: TITULO_SISTEMA[t], comVoce: t === "todo", area: false, acoes: acoes.filter(a => a.tipo === t) }))
     .filter(g => g.acoes.length || g.chave === "todo")
 }
 

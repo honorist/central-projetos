@@ -11,6 +11,7 @@ import { ir, lembrarRolagem, useRota } from "@/lib/rota"
 import { BotaoAtualizarTudo } from "@/components/Atualizar"
 import { BuscaGlobal } from "@/components/BuscaGlobal"
 import { BarraAbas } from "@/components/BarraAbas"
+import { MenuCelular } from "@/components/MenuCelular"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SinoNovidades } from "@/components/Novidades"
 import { useAvisosWindows } from "@/lib/useAvisosWindows"
@@ -306,6 +307,8 @@ function Central({ usuario }: { usuario: Usuario }) {
   // o report mensal fica dentro de Projetos (/projetos/report); o endereço antigo /reports cai lá
   const aba = rota[0] === "projeto" || rota[0] === "reports" ? "projetos" : (rota[0] ?? "hoje")
   const subProjetos = rota[0] === "reports" ? "report" : rota[1]
+  // sub-área aberta (Report, Pessoas, APPs), a mesma para o menu do desktop e o do celular
+  const subDoMenu = rota[0] !== "projeto" && (subProjetos === "report" || subProjetos === "pessoas" || subProjetos === "apps") ? subProjetos : undefined
 
   useEffect(() => {
     carregar()
@@ -339,10 +342,24 @@ function Central({ usuario }: { usuario: Usuario }) {
     <div className="min-h-screen bg-muted/40">
       {/* fica sempre no topo ao rolar a página (logo, busca e as abas) */}
       <header ref={topo} className="sticky top-0 z-40 border-b bg-card shadow-sm">
-        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-4 gap-y-2 px-3 lg:px-4 py-3">
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 md:py-3 lg:px-4">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 md:gap-x-4">
+          {/* celular (02/12/2026): as abas ficam no menu ☰; o topo é uma linha só */}
+          <MenuCelular abas={abasComNomes()} ativa={aba} subAbas={subAbas()} sub={subDoMenu}
+            rodape={<>
+              <BotaoAtualizarTudo comRotulo />
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="flex items-center rounded-full border">
+                  <Button variant="ghost" size="sm" className="h-8 rounded-full px-3 text-xs" onClick={() => mudarFonte(-5)} aria-label="Letra menor">A−</Button>
+                  <span className="px-1 text-xs text-muted-foreground">{fonte}%</span>
+                  <Button variant="ghost" size="sm" className="h-8 rounded-full px-3 text-sm font-bold" onClick={() => mudarFonte(5)} aria-label="Letra maior">A+</Button>
+                </span>
+                <Button variant="outline" size="sm" onClick={alternarDensidade}>{compacto ? <Rows4 className="size-4" /> : <Rows3 className="size-4" />}{compacto ? "Compacta" : "Confortável"}</Button>
+                <Button variant="outline" size="sm" onClick={alternarTema}>{escuro ? <Sun className="size-4" /> : <Moon className="size-4" />}Tema {escuro ? "claro" : "escuro"}</Button>
+              </div>
+            </>} />
           <button type="button" className="flex items-center gap-3 text-left" onClick={() => ir("/hoje")}>
-            <img src={escuro ? "/marca/logoBranco" : "/marca/logo"} alt={rotulo("empresa")} className="h-10 w-auto" onError={e => { e.currentTarget.style.display = "none" }} />
+            <img src={escuro ? "/marca/logoBranco" : "/marca/logo"} alt={rotulo("empresa")} className="h-8 w-auto md:h-10" onError={e => { e.currentTarget.style.display = "none" }} />
             {/* tela estreita: só o logo (o título não cabe ao lado da busca e dos botões) */}
             <div className="hidden sm:block">
               <p className="sobretitulo leading-none">{rotulo("empresa")} · Projetos de capital</p>
@@ -362,6 +379,8 @@ function Central({ usuario }: { usuario: Usuario }) {
             )}
             <IndicadorGravacao />
             <SinoNovidades />
+            {/* no celular estes dois ficam no rodapé do menu ☰ */}
+            <span className="hidden md:contents">
             <BotaoAtualizarTudo />
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
@@ -386,11 +405,11 @@ function Central({ usuario }: { usuario: Usuario }) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            </span>
             <MenuUsuario usuario={usuario} />
           </div>
           </div>
-          <BarraAbas abas={abasComNomes()} ativa={aba} atalhos={ATALHO_ABA} subAbas={subAbas()}
-            sub={rota[0] !== "projeto" && (subProjetos === "report" || subProjetos === "pessoas" || subProjetos === "apps") ? subProjetos : undefined} />
+          <BarraAbas abas={abasComNomes()} ativa={aba} atalhos={ATALHO_ABA} subAbas={subAbas()} sub={subDoMenu} />
         </div>
       </header>
       {carregado && aba !== "hoje" && aba !== "integracoes" && <AvisoDadoVelho />}
@@ -428,7 +447,7 @@ function Central({ usuario }: { usuario: Usuario }) {
             ) : aba === "terceiros" ? (
               <TerceirosView contrato={rota[1]} />
             ) : aba === "integracoes" ? (
-              <IntegracoesView />
+              <IntegracoesView sub={rota[1]} />
             ) : aba === "reunioes" ? (
               <ReunioesView rota={rota} />
             ) : (

@@ -84,6 +84,8 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
   const apps = useCentral(s => s.apps)
   const aba: Aba = ABAS.find(a => slugAba(a) === sub) ?? "Resumo"
   const setAba = (a: Aba) => ir(`/projeto/${id}${a === "Resumo" ? "" : `/${slugAba(a)}`}`)
+  // celular (02/12/2026): as abas rolam de lado; a ativa sempre fica à vista
+  useEffect(() => { document.getElementById(`aba-${slugAba(aba)}`)?.scrollIntoView({ inline: "nearest", block: "nearest" }) }, [aba])
   const p = projetos.find(x => x.id === id)
   // uma vez por snapshot, não a cada render (a página redesenha a cada tecla nos campos)
   const fin = useMemo(() => (p ? financeiroDoProjeto(p, snaps.sap) : null), [p, snaps.sap])
@@ -215,7 +217,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
       <div className="flex flex-wrap items-center gap-x-3">
       <p className="hidden max-w-[20ch] truncate font-[var(--font-brand)] text-sm font-extrabold xl:block" title={p.nome}>{p.nome}</p>
       {/* abas acessíveis: setas andam entre elas, só a ativa entra no Tab, cada uma aponta o seu painel */}
-      <nav className="flex min-w-0 flex-1 flex-wrap gap-x-1" role="tablist" aria-label="Seções do projeto"
+      <nav className="flex min-w-0 flex-1 gap-x-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] md:flex-wrap md:overflow-visible" role="tablist" aria-label="Seções do projeto"
         onKeyDown={e => {
           if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return
           e.preventDefault()

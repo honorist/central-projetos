@@ -10,6 +10,7 @@ import { data } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { Dias, Secao, Vazio } from "./comum"
 import { ir } from "@/lib/rota"
+import { ABAS_INTEGRACOES, abaIntegracoes, type AbaIntegracoes } from "@/lib/abasIntegracoes"
 import { BotaoAtualizar, EstadoExecucao, PainelAtualizacao } from "./Atualizar"
 import { SecaoPonte } from "./PontePainel"
 import { useLembrado } from "@/lib/lembrar"
@@ -56,7 +57,7 @@ export function AlertasColeta() {
           <AlertTriangle className="size-5 shrink-0" />
           <p className="flex-1"><b>Sem acesso a {login.map(f => nomesFonte()[f]).join(", ")}:</b> a sessão venceu ou a senha foi recusada. Grave a senha de novo e atualize.
             {login.includes("zeev") && " No Zeev, se pedir o código do celular, rode o login manual (node login-manual.mjs na pasta do MCP Zeev)."}</p>
-          <Button size="sm" onClick={() => { ir("/integracoes"); setTimeout(() => document.getElementById("senhas")?.scrollIntoView({ behavior: "smooth" }), 300) }}>Gravar senha</Button>
+          <Button size="sm" onClick={() => ir("/integracoes/senhas")}>Gravar senha</Button>
         </div>
       )}
       <FaixaNaoVerificado grupos={agruparAvisos(problemas, extras, disco)} />
@@ -165,8 +166,11 @@ export function ConteudoMeusDocs() {
 
 // --- Integrações --------------------------------------------------------------
 
-export function IntegracoesView() {
+export function IntegracoesView({ sub }: { sub?: string }) {
   const { status, snaps, conflitosArquivo, carregar } = useCentral(useShallow(s => ({ status: s.status, snaps: s.snaps, conflitosArquivo: s.conflitosArquivo, carregar: s.carregar })))
+  // 4 abas (02/12/2026): a página tinha 12 seções empilhadas; cada aba tem a rota /integracoes/<aba>
+  const aba = abaIntegracoes(sub)
+  const falhas = (Object.keys(nomesFonte()) as Fonte[]).filter(f => status?.fontes[f] && !status.fontes[f]!.ok).length
   const contagem: Record<Fonte, string> = {
     sap: snaps.sap ? `${snaps.sap.peps.length} PEPs, ${snaps.sap.rcs.length} RCs` : "",
     zeev: snaps.zeev ? `${snaps.zeev.solicitacoes.length} solicitações, ${snaps.zeev.tarefas.length} tarefas` : "",
@@ -180,6 +184,8 @@ export function IntegracoesView() {
   }
   return (
     <div className="space-y-4">
+      <AbasIntegracoes ativa={aba} falhas={falhas} />
+      {aba === "coletas" && (<>
       <AlertasColeta />
       <Secao titulo="Atualizar" acao={<BotaoAtualizar tarefa="tudo" rotulo="Atualizar tudo" variante="default" titulo="Todos os sistemas ao mesmo tempo" />}>
         <PainelAtualizacao />
@@ -218,25 +224,29 @@ export function IntegracoesView() {
         </table>
         </div>
       </Secao>
-      <SecaoPonte />
-      <div id="senhas" className="scroll-mt-4">
-        <Secao titulo="Senhas dos sistemas">
-          <SenhasSistemas />
-        </Secao>
-      </div>
-      {/* só o master vê (o painel confere quem está logado) */}
-      <UsuariosPainel />
-      <Secao titulo="IA: qual é usada e o uso de hoje (Groq grátis)">
-        <UsoIa />
+      <Secao titulo="Saúde das coletas" acao={<span className="text-xs text-muted-foreground">coleta automática às 8h e às 13h; falha que não é de senha tenta de novo em 10 min</span>}>
+        <SaudeIntegracoes />
       </Secao>
+      </>)}
+      {aba === "ponte" && (<>
+      <SecaoPonte />
       <Secao titulo="Os PCs da Central" acao={<span className="text-xs text-muted-foreground">cada PC se registra a cada 5 min na pasta compartilhada</span>}>
         <PainelPcs />
       </Secao>
       <Secao titulo="Este PC" acao={<span className="text-xs text-muted-foreground">o que está instalado e o que falta para a Central rodar aqui; o resultado fica em dados/_pcs</span>}>
         <PainelDiagnostico />
       </Secao>
-      <Secao titulo="Saúde das coletas" acao={<span className="text-xs text-muted-foreground">coleta automática às 8h e às 13h; falha que não é de senha tenta de novo em 10 min</span>}>
-        <SaudeIntegracoes />
+      </>)}
+      {aba === "acesso" && (<>
+      <Secao titulo="Senhas dos sistemas">
+        <SenhasSistemas />
+      </Secao>
+      {/* só o master vê (o painel confere quem está logado) */}
+      <UsuariosPainel />
+      </>)}
+      {aba === "registro" && (<>
+      <Secao titulo="IA: qual é usada e o uso de hoje (Groq grátis)">
+        <UsoIa />
       </Secao>
       <Secao titulo="O que a Central fez fora dela">
         <AuditoriaLista />
@@ -250,6 +260,31 @@ export function IntegracoesView() {
           </ul>
         </Secao>
       )}
+      </>)}
     </div>
+  )
+}
+
+/** Barra das abas da Integrações: mesmo visual das abas do projeto; rola de lado no celular; setas ← → andam. */
+function AbasIntegracoes({ ativa, falhas }: { ativa: AbaIntegracoes; falhas: number }) {
+  const ids = ABAS_INTEGRACOES.map(a => a.id)
+  return (
+    <nav className="-mb-1 flex gap-x-1 overflow-x-auto overflow-y-hidden border-b whitespace-nowrap [scrollbar-width:none]" role="tablist" aria-label="Seções da Integrações"
+      onKeyDown={e => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return
+        e.preventDefault()
+        const prox = ids[(ids.indexOf(ativa) + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length]
+        ir(`/integracoes/${prox}`)
+        requestAnimationFrame(() => document.getElementById(`aba-int-${prox}`)?.focus())
+      }}>
+      {ABAS_INTEGRACOES.map(a => (
+        <button key={a.id} id={`aba-int-${a.id}`} type="button" role="tab" aria-selected={ativa === a.id} tabIndex={ativa === a.id ? 0 : -1} onClick={() => ir(`/integracoes/${a.id}`)}
+          className={cn("-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-semibold transition-colors",
+            ativa === a.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+          {a.rotulo}
+          {a.id === "coletas" && falhas > 0 && <span className="rounded-full bg-[var(--selo-perigo-fundo)] px-1.5 text-2xs font-bold text-[var(--selo-perigo-texto)]" title={`${falhas} fonte(s) com falha`}>{falhas}</span>}
+        </button>
+      ))}
+    </nav>
   )
 }

@@ -4,10 +4,11 @@
 // rascunho de cobrança do bloco) ou Por sistema. Contas em lib/acoesHoje.
 
 import { useState, type ReactNode } from "react"
-import { AlarmClock, Check, FileClock, Mail, Receipt, Workflow } from "lucide-react"
+import { AlarmClock, Check, EyeOff, FileClock, Mail, Receipt, Undo2, Workflow } from "lucide-react"
+import { toast } from "sonner"
 import { useShallow } from "zustand/react/shallow"
 import type { Cobranca } from "@/lib/cobranca"
-import { NOME_TIPO, acoesDoHoje, agruparPorPessoa, agruparPorSistema, montarCobrancaAcoes, type Acao, type Grupo, type TipoAcao } from "@/lib/acoesHoje"
+import { NOME_TIPO, acoesDoHoje, acoesTiradas, agruparPorPessoa, agruparPorSistema, montarCobrancaAcoes, type Acao, type Grupo, type TipoAcao } from "@/lib/acoesHoje"
 import { textoSoma } from "@/lib/format"
 import { ValorUsd } from "./comum"
 import { rcsDoHoje } from "@/lib/hoje"
@@ -58,7 +59,8 @@ const TagQuem = ({ area }: { area: boolean }) => (
 )
 
 export function PainelAcoesHoje() {
-  const { projetos, snaps, tarefas, pessoas, salvar, descartes } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps, tarefas: s.tarefas, pessoas: s.pessoas, salvar: s.salvar, descartes: s.descartes })))
+  const { projetos, snaps, tarefas, pessoas, salvar, descartes, criar, remover } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps, tarefas: s.tarefas, pessoas: s.pessoas, salvar: s.salvar, descartes: s.descartes, criar: s.criar, remover: s.remover })))
+  const [verTiradas, setVerTiradas] = useState(false)
   const [visao, setVisao] = useLembrado<Visao>("hoje-acoes-visao", "lista")
   const [filtro, setFiltro] = useState<Filtro>("tudo")
   const [todas, setTodas] = useState(false)
@@ -90,6 +92,15 @@ export function PainelAcoesHoje() {
     setEmail({ quem, chaves, base: { ...c, texto } })
   }
   const concluir = (a: Acao) => a.tarefa && salvar("tarefas", { ...a.tarefa, status: "Feito", concluidaEm: hoje })
+  // tirar da lista (02/12/2026): some daqui e não volta (fica nos descartes, vale em qualquer aparelho); dá para desfazer
+  const tiradas = acoesTiradas({ projetos, snaps, tarefas, hoje, descartes })
+  const tirar = async (a: Acao) => {
+    const d = await criar("descartes", { tipo: "acao-hoje", chave: a.chave, titulo: `${a.codigo ? `${a.codigo} · ` : ""}${a.titulo}` })
+    if (d) toast.success("Tirado da lista", { description: a.titulo, action: { label: "Desfazer", onClick: () => void remover("descartes", d.id) } })
+  }
+  const voltar = (a: Acao) => {
+    for (const d of descartes.filter(x => x.tipo === "acao-hoje" && x.chave === a.chave)) void remover("descartes", d.id)
+  }
 
   const linha = (a: Acao, mostrarTipo = true, mostrarQuem = true) => (
     <tr key={a.chave} tabIndex={a.rota ? 0 : -1} role={a.rota ? "link" : undefined} onClick={() => a.rota && ir(a.rota)} onKeyDown={e => { if (e.key === "Enter" && a.rota) ir(a.rota) }}
@@ -105,7 +116,11 @@ export function PainelAcoesHoje() {
       </td>
       <td className="py-1.5 pr-3 text-right align-top text-sm font-bold whitespace-nowrap tabular-nums">{a.valor ? <ValorUsd usd={a.valor.usd} brl={a.valor.brl} usdBrl={snaps.sap?.cambio?.usdBrl} /> : ""}</td>
       <td className="py-1.5 pr-2 text-right align-top"><DiasParado dias={a.dias} todo={a.tipo === "todo"} /></td>
-      <td className="w-20 py-1.5 text-right align-top">
+      <td className="w-20 py-1.5 text-right align-top whitespace-nowrap">
+        {a.tipo !== "todo" && (
+          <button type="button" onClick={e => { e.stopPropagation(); void tirar(a) }} onKeyDown={e => e.stopPropagation()} title="Tirar da lista (não aparece mais aqui; dá para pôr de volta embaixo)"
+            aria-label={`Tirar ${a.titulo} da lista`} className="mr-1 inline-flex rounded-full p-1 align-middle text-muted-foreground hover:bg-muted hover:text-foreground"><EyeOff className="size-3.5" /></button>
+        )}
         {a.tipo === "todo" && (
           <button type="button" onClick={e => { e.stopPropagation(); concluir(a) }} title="Marcar como feita"
             className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-extrabold text-muted-foreground hover:border-[var(--marca-verde)] hover:text-[var(--marca-verde-escuro)]"><Check className="size-3" />Feita</button>
@@ -169,7 +184,7 @@ export function PainelAcoesHoje() {
         {visao === "lista" && (
           <>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {(["tudo", "rc", "zeev", "gd", "todo", "email"] as Filtro[]).map(t => (
+              {(["tudo", "rc", "zeev", "gd", "todo"] as Filtro[]).map(t => (
                 <button key={t} type="button" onClick={() => { setFiltro(t); setTodas(false) }} aria-pressed={filtro === t}
                   className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-extrabold", filtro === t ? "border-[var(--marca-verde)] bg-[var(--marca-verde)]/10 text-[var(--marca-verde-escuro)]" : "bg-card text-[var(--marca-carvao)]")}>
                   {t === "tudo" ? "Tudo" : <span className={cn("inline-flex items-center gap-1", COR_TIPO[t])}>{ICONE[t]}{NOME_TIPO[t]}</span>}
@@ -183,6 +198,24 @@ export function PainelAcoesHoje() {
               <button type="button" onClick={() => setTodas(v => !v)} className="mt-2 text-xs font-semibold text-primary hover:underline">{todas ? "mostrar menos" : `ver todos (${filtradas.length})`}</button>
             )}
           </>
+        )}
+        {tiradas.length > 0 && (
+          <div className="mt-2 border-t pt-2 text-xs text-muted-foreground">
+            <button type="button" onClick={() => setVerTiradas(v => !v)} className="font-semibold hover:text-foreground hover:underline">
+              {tiradas.length} {tiradas.length === 1 ? "tirado" : "tirados"} da lista · {verTiradas ? "esconder" : "ver"}
+            </button>
+            {verTiradas && (
+              <ul className="mt-1 space-y-0.5">
+                {tiradas.map(a => (
+                  <li key={a.chave} className="flex items-center gap-2">
+                    <span className={cn("inline-flex items-center gap-1 font-extrabold", COR_TIPO[a.tipo])}>{ICONE[a.tipo]}{NOME_TIPO[a.tipo]}</span>
+                    <span className="min-w-0 flex-1 truncate">{a.codigo && <>{a.codigo} · </>}{a.titulo}</span>
+                    <button type="button" onClick={() => voltar(a)} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-extrabold hover:text-foreground"><Undo2 className="size-3" />Pôr de volta</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         )}
       </section>
       {visao === "pessoa" && agruparPorPessoa(acoes).map(g => bloco(g, false))}
