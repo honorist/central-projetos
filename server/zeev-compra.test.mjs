@@ -284,3 +284,18 @@ describe("serviço por empresa (contrato) — 03/12/2026", () => {
     expect(() => z.conferir(rc, ctx)).not.toThrow()
   })
 })
+
+describe("padrões iniciais pela variável ZEEV_PADROES_COMPRA (nuvem)", () => {
+  it("sem arquivo, usa a variável; depois de gravar, vale o arquivo", async () => {
+    const dados = fs.mkdtempSync(path.join(os.tmpdir(), "padroes-env-"))
+    const inicial = JSON.stringify({ servicos: [{ nome: "A", final: "01", conta_contabil: "C" }], equipamento: { projeto: "P" } })
+    const p = criarPadroesCompra({ dados, chaves: CHAVES, inicial })
+    expect(await p.ler()).toEqual({ servicos: [{ nome: "A", final: "01", conta_contabil: "C" }], equipamento: { projeto: "P" } })
+    await p.gravar({ servicos: [], equipamento: { projeto: "Q" } })
+    expect(await p.ler()).toEqual({ servicos: [], equipamento: { projeto: "Q" } })
+  })
+  it("variável com JSON quebrado: vazio, sem derrubar", async () => {
+    const p = criarPadroesCompra({ dados: fs.mkdtempSync(path.join(os.tmpdir(), "padroes-env-")), chaves: CHAVES, inicial: "{x" })
+    expect(await p.ler()).toEqual({ servicos: [], equipamento: {} })
+  })
+})

@@ -189,14 +189,19 @@ async function chavesDoMcp() {
   return [...new Set(todos.map(c => c.chave))]
 }
 
-export function criarPadroesCompra({ dados, chaves }) {
+/** inicial: JSON dos padrões (variável ZEEV_PADROES_COMPRA; na nuvem) usado enquanto não houver o arquivo. */
+export function criarPadroesCompra({ dados, chaves, inicial = process.env.ZEEV_PADROES_COMPRA }) {
   const arquivo = path.join(dados, "zeev", "padroes-compra.json")
   let lista = chaves
   const aceitas = async () => (lista ??= await chavesDoMcp())
   return {
     async ler() {
       try {
-        const j = JSON.parse(await fs.readFile(arquivo, "utf8"))
+        let j
+        try { j = JSON.parse(await fs.readFile(arquivo, "utf8")) } catch (e) {
+          if (e.code !== "ENOENT" || !inicial) throw e
+          try { j = JSON.parse(inicial) } catch { return { servicos: [], equipamento: {} } }
+        }
         // o arquivo antigo tinha um serviço só: vira uma empresa
         const servicos = Array.isArray(j.servicos) ? j.servicos : j.servico ? [{ nome: "Serviço", final: "04", ...j.servico }] : []
         return { servicos, equipamento: j.equipamento ?? {} }
