@@ -1,5 +1,6 @@
 // Prévia do report mensal na tela: gera o PPTX numa pasta temporária (fora do OneDrive e da
-// pasta Report Mensal) e o PowerPoint deste PC exporta cada slide como PNG. A tela mostra as
+// pasta Report Mensal) e o PowerPoint deste PC exporta cada slide como PNG. Fora do Windows (a nuvem,
+// 03/12/2026: "spawn powershell.exe ENOENT"), o LibreOffice converte para PDF e o pdftoppm tira as imagens. A tela mostra as
 // imagens; baixar o PPTX de verdade é outro botão. Prévias com mais de 1 hora são apagadas.
 
 import crypto from "node:crypto"
@@ -24,10 +25,31 @@ try {
   $p.Close()
 } finally { if ($pp.Presentations.Count -eq 0) { $pp.Quit() } }`
 
-function exportarPng(arquivo, saida) {
-  return new Promise((ok, falha) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", SCRIPT],
-    { env: { ...process.env, CP_ARQ: arquivo, CP_SAIDA: saida }, windowsHide: true, timeout: 180000 },
-    (err, _out, errOut) => (err ? falha(new Error(`PowerPoint não gerou a prévia: ${String(errOut || err.message).trim().split(/\r?\n/)[0]}`)) : ok())))
+const executarPadrao = (cmd, args, opcoes) => new Promise((ok, falha) => execFile(cmd, args, { windowsHide: true, timeout: 180000, ...opcoes },
+  (err, _out, errOut) => (err ? falha(Object.assign(new Error(String(errOut || err.message).trim().split(/\r?\n/)[0]), { code: err.code })) : ok())))
+
+/** Cada slide do PPTX vira saida/slide<N>.png. */
+export async function exportarSlides(arquivo, saida, { plataforma = process.platform, executar = executarPadrao } = {}) {
+  if (plataforma === "win32") {
+    try {
+      await executar("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", SCRIPT], { env: { ...process.env, CP_ARQ: arquivo, CP_SAIDA: saida } })
+    } catch (e) { throw new Error(`PowerPoint não gerou a prévia: ${e.message}`) }
+    return
+  }
+  const pdf = path.join(saida, `${path.parse(arquivo).name}.pdf`)
+  try {
+    // perfil do LibreOffice na pasta da prévia: o HOME do contêiner pode não ser gravável
+    await executar("soffice", ["--headless", `-env:UserInstallation=file://${path.join(saida, "lo")}`, "--convert-to", "pdf", "--outdir", saida, arquivo], {})
+    await executar("pdftoppm", ["-png", "-r", "110", pdf, path.join(saida, "pag")], {})
+  } catch (e) {
+    if (e.code === "ENOENT") throw new Error("Este servidor não tem o LibreOffice para gerar a prévia: baixe a apresentação pelo botão do PPTX")
+    throw new Error(`A prévia não foi gerada: ${e.message}`)
+  }
+  // o pdftoppm numera pag-1.png ou pag-01.png (zeros conforme o total)
+  for (const n of fs.readdirSync(saida)) {
+    const m = /^pag-0*(\d+)\.png$/.exec(n)
+    if (m) fs.renameSync(path.join(saida, n), path.join(saida, `slide${Number(m[1])}.png`))
+  }
 }
 
 export function limparPrevias(agora = Date.now()) {
@@ -46,9 +68,9 @@ export async function gerarPrevia(dados, opcoes = {}) {
   const dir = path.join(PASTA_PREVIA, id)
   fs.mkdirSync(dir, { recursive: true })
   const arquivo = await gerarReportCliente(dados, { ...opcoes, raiz: dir })
-  await exportarPng(arquivo, dir)
+  await exportarSlides(arquivo, dir)
   const slides = fs.readdirSync(dir).filter(n => /^slide\d+\.png$/i.test(n)).length
-  if (!slides) throw new Error("O PowerPoint não exportou nenhum slide")
+  if (!slides) throw new Error("Nenhum slide foi exportado para a prévia")
   return { id, slides }
 }
 
