@@ -1,0 +1,4 @@
+# O railway up respeita o .gitignore. A Gestão FEL compilada (dist-fel, servida em /fel/) fica fora do git
+# (o fonte é outro projeto e tem nomes reais), mas precisa ir para a nuvem junto com a Central.
+!dist-fel/
+!dist-fel/**
