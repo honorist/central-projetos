@@ -27,7 +27,7 @@ import { TrocarSenhaObrigatoria } from "@/components/acesso/TrocarSenha"
 import { MenuUsuario } from "@/components/acesso/MenuUsuario"
 import { acessoEu, ErroSemLogin, ErroTrocarSenha, lerConfigPublica } from "@/lib/api"
 import { definirConfigPublica, nomesFonte, rotulo } from "@/lib/configPublica"
-import type { Usuario } from "@/lib/acesso"
+import { abaLiberada, primeiraAbaLiberada, type Usuario } from "@/lib/acesso"
 
 // cada aba carrega na primeira vez que é aberta: a Central abre mais rápido
 const ProjetosView = abaPreguicosa(() => import("@/components/ProjetosView").then(m => ({ default: m.ProjetosView })))
@@ -127,7 +127,7 @@ function useDensidade() {
 // "g" seguido da letra troca de aba (como no Gmail): g h = Hoje, g p = Projetos...
 const ATALHO_ABA: Record<string, (typeof ABAS)[number]["id"]> = { h: "hoje", p: "projetos", e: "estudos", d: "documentos", s: "status", a: "alocados", z: "zeev", m: "reunioes", t: "tarefas", f: "financeiro", r: "terceiros", i: "integracoes" }
 /** As abas com os nomes da configuração (fornecedor das demandas e contratada dos alocados). */
-const abasComNomes = () => ABAS.map(a => (a.id === "demandas" ? { ...a, rotulo: rotulo("demandas") } : a.id === "alocados" ? { ...a, rotulo: rotulo("alocados") } : a))
+const abasComNomes = (u?: Usuario) => ABAS.filter(a => abaLiberada(u, a.id)).map(a => (a.id === "demandas" ? { ...a, rotulo: rotulo("demandas") } : a.id === "alocados" ? { ...a, rotulo: rotulo("alocados") } : a))
 /** O que a tecla "?" mostra (a mesma lista que o useAtalhos atende). */
 const listaAtalhos = (): { grupo: string; itens: [string, string][] }[] => {
   const NOME_ABA = Object.fromEntries(abasComNomes().map(a => [a.id, a.rotulo])) as Record<(typeof ABAS)[number]["id"], string>
@@ -318,6 +318,10 @@ function Central({ usuario }: { usuario: Usuario }) {
     return () => window.removeEventListener("focus", verificarMudancas)
   }, [carregar, verificarMudancas])
   useEffect(() => { try { localStorage.setItem("central-ultima-aba", aba) } catch { /* só nesta sessão */ } }, [aba])
+  // tela que o master não liberou para este usuário (03/12/2026): vai para a primeira liberada
+  useEffect(() => {
+    if (ABAS.some(a => a.id === aba) && !abaLiberada(usuario, aba)) ir(`/${primeiraAbaLiberada(usuario, ABAS.map(a => a.id))}`)
+  }, [aba, usuario])
   // favoritos que estavam só no navegador deste PC passam a valer nos dois (uma vez)
   useEffect(() => { if (carregado && !falhaCarga) subirFavoritosLocais() }, [carregado, falhaCarga])
   // voltar para uma tela devolve a rolagem em que ela estava
@@ -345,7 +349,7 @@ function Central({ usuario }: { usuario: Usuario }) {
         <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 md:py-3 lg:px-4">
           <div className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 md:gap-x-4">
           {/* celular (02/12/2026): as abas ficam no menu ☰; o topo é uma linha só */}
-          <MenuCelular abas={abasComNomes()} ativa={aba} subAbas={subAbas()} sub={subDoMenu}
+          <MenuCelular abas={abasComNomes(usuario)} ativa={aba} subAbas={subAbas()} sub={subDoMenu}
             rodape={<>
               <BotaoAtualizarTudo comRotulo />
               <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -409,7 +413,7 @@ function Central({ usuario }: { usuario: Usuario }) {
             <MenuUsuario usuario={usuario} />
           </div>
           </div>
-          <BarraAbas abas={abasComNomes()} ativa={aba} atalhos={ATALHO_ABA} subAbas={subAbas()} sub={subDoMenu} />
+          <BarraAbas abas={abasComNomes(usuario)} ativa={aba} atalhos={ATALHO_ABA} subAbas={subAbas()} sub={subDoMenu} />
         </div>
       </header>
       {carregado && aba !== "hoje" && aba !== "integracoes" && <AvisoDadoVelho />}

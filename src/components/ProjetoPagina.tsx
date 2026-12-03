@@ -19,7 +19,7 @@ import { useShallow } from "zustand/react/shallow"
 import { Button } from "@/components/ui/button"
 import { useCentral } from "@/store/useCentral"
 import * as api from "@/lib/api"
-import { FASES, STATUS_PROJETO, type AlocadoProjeto, type GdItem, type Projeto, type Tarefa } from "@/lib/tipos"
+import { FASES, STATUS_PROJETO, type AlocadoProjeto, type AvancoFisico, type GdItem, type Projeto, type Tarefa, type ZeevItem } from "@/lib/tipos"
 import { alocadosDoProjeto, compromissosDoProjeto, docsDoProjeto, emailsDoProjeto, fastDoProjeto, financeiroDoProjeto, hojeISO, objetivoDoFast, termosDoProjeto, zeevDoProjeto, type Financeiro } from "@/lib/vinculos"
 import { retrabalhoPorEmpresa } from "@/lib/greendocs"
 import { useLembrado } from "@/lib/lembrar"
@@ -42,6 +42,12 @@ import { useVinculosDemandas } from "@/lib/useVinculosDemandas"
 import { EditarDemanda } from "./EditarDemanda"
 import { CartaoDemanda } from "./DemandasView"
 import { slugAba } from "@/lib/projetosLista"
+import { alertasDoProjeto, rcsEmAprovacao, type AbaDestino } from "@/lib/atencaoProjeto"
+import type { PrevisaoSaldo } from "@/lib/saudeProjeto"
+import { PainelAtencao } from "./projeto/PainelAtencao"
+import { CurvaSProjeto } from "./projeto/CurvaSProjeto"
+import { CurvaFinanceiraProjeto } from "./projeto/CurvaFinanceiraProjeto"
+import { RcsEmAprovacao } from "./projeto/RcsEmAprovacao"
 import { datasDoCronograma } from "@/lib/reportMensal"
 import { CampoCronograma, CampoPasta } from "./CampoCronograma"
 import { OrganogramaProjeto } from "./OrganogramaProjeto"
@@ -239,7 +245,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
       </div>
 
       <div role="tabpanel" id={`painel-${slugAba(aba)}`} aria-labelledby={`aba-${slugAba(aba)}`}>
-        {aba === "Resumo" && <Resumo p={p} fin={fin} docs={docs} muda={muda} irPara={setAba} />}
+        {aba === "Resumo" && <Resumo p={p} fin={fin} docs={docs} zeev={zeev} previsao={previsao} muda={muda} irPara={setAba} />}
         {aba === "Mapa" && <Suspense fallback={<Carregando tipo="cartoes" rotulo="Carregando o mapa" />}><MapaDoProjeto p={p} /></Suspense>}
         {aba === "Quadro" && <Suspense fallback={<Carregando tipo="cartoes" rotulo="Carregando o quadro" />}><QuadroProjeto key={p.id} p={p} /></Suspense>}
         {aba === "Equipe" && <OrganogramaProjeto p={p} muda={muda} />}
@@ -460,7 +466,7 @@ function CampoAlocados({ valor, opcoes, aoSalvar }: { valor?: string[]; opcoes: 
 }
 
 /** Resumo: recebe financeiro e documentos já calculados pela página (não refaz por render). */
-function Resumo({ p, fin, docs, muda, irPara }: { p: Projeto; fin: Financeiro; docs: GdItem[]; muda: (x: Partial<Projeto>) => void; irPara: (a: Aba) => void }) {
+function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fin: Financeiro; docs: GdItem[]; zeev: ZeevItem[]; previsao: PrevisaoSaldo | null; muda: (x: Partial<Projeto>) => void; irPara: (a: Aba) => void }) {
   const { snaps, tarefas } = useCentral(useShallow(s => ({ snaps: s.snaps, tarefas: s.tarefas })))
   const fast = fastDoProjeto(p, snaps.engv10)
   const equipe = alocadosDoProjeto(p, snaps.alocados)
@@ -474,17 +480,46 @@ function Resumo({ p, fin, docs, muda, irPara }: { p: Projeto; fin: Financeiro; d
   const moeda = fin.moeda ?? "USD"
   const usdBrl = snaps.sap?.cambio?.usdBrl
   const pct = (v: number) => (fin.budget > 0 ? Math.round((v / fin.budget) * 100) : 0)
+  // o que pede atenção (03/12/2026): o físico vem da curva S, que já lê o cronograma
+  const [fisico, setFisico] = useState<AvancoFisico | null>(null)
+  const alertas = useMemo(() => alertasDoProjeto({ p, fin, docs, tarefas, zeev, previsao, fisico, hoje: hojeISO() }), [p, fin, docs, tarefas, zeev, previsao, fisico])
+  const rcsAprovacao = useMemo(() => rcsEmAprovacao(fin.temDados ? fin.rcs : [], zeev, hojeISO()), [fin, zeev])
+  const irParaAlerta = (a: AbaDestino) => (a === "Resumo" ? document.getElementById("curva-s")?.scrollIntoView({ behavior: "smooth", block: "start" }) : irPara(a))
   return (
+    <div className="space-y-4">
+      <PainelAtencao alertas={alertas} irPara={irParaAlerta} />
+          <div className="cp-cascata grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <KpiUsd rotulo="Orçamento" valor={fin.budget} moeda={moeda} usdBrl={usdBrl} />
+            <KpiUsd rotulo="Realizado" valor={fin.temDados ? fin.real : 0} moeda={moeda} usdBrl={usdBrl} detalhe={fin.temDados ? `${pct(fin.real)}% do orçamento` : "sem coleta do SAP"} />
+            <KpiUsd rotulo="Compromissado" valor={fin.temDados ? fin.compromisso : 0} moeda={moeda} usdBrl={usdBrl} detalhe={fin.temDados ? `${pct(fin.compromisso)}% do orçamento` : "sem coleta do SAP"} />
+            <KpiUsd rotulo="Saldo" valor={fin.temDados ? fin.saldo : 0} moeda={moeda} usdBrl={usdBrl} tom={!fin.temDados ? "padrao" : fin.saldo < 0 ? "perigo" : "ok"} detalhe={fin.temDados ? undefined : "aguarda coleta do SAP"} />
+            <Kpi rotulo="Docs parados 7+ dias" valor={docsParados(docs).length} tom={docs.some(d => (d.diasParado ?? 0) >= 15) ? "perigo" : "padrao"} detalhe={`${docs.length} pendentes no total`} />
+          </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <CurvaSProjeto p={p} aoCarregar={setFisico} />
+        <CurvaFinanceiraProjeto p={p} moeda={moeda} usdBrl={usdBrl} />
+      </div>
+          {fin.temDados && <FisicoFinanceiroProjeto p={p} fin={{ orcamento: fin.budget, realizado: fin.real, compromisso: fin.compromisso }} />}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <RcsEmAprovacao rcs={rcsAprovacao} usdBrl={usdBrl} />
+          <Secao titulo="Documentos mais parados" acao={<Button variant="ghost" size="sm" onClick={() => irPara("Documentos")}>ver todos</Button>}>
+            {docs.length ? (
+              <ul className="cp-cascata space-y-1.5 text-sm">
+                {docs.slice(0, 5).map(d => (
+                  <li key={`${d.item}-${d.rev}`} className="flex items-center gap-2">
+                    <Dias dias={d.diasParado} />
+                    <button type="button" className="min-w-0 truncate text-left hover:text-primary hover:underline" title={`${d.titulo ?? d.item}${d.etapa ? ` · ${d.etapa}` : ""}`}
+                      onClick={() => (d.docId ? ir(`/documentos/${d.docId}`) : irPara("Documentos"))}>
+                      <b>{d.item}</b> com {d.comQuem ?? "?"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <Vazio acao={p.pep ? undefined : { rotulo: "Preencher o PEP", onClick: () => irParaCampo("PEP") }}>{p.pep ? "Nenhum documento pendente." : "Cadastre o PEP para ligar os documentos do GreenDocs."}</Vazio>}
+          </Secao>
+      </div>
     <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-4">
-        <div className="cp-cascata grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <KpiUsd rotulo="Orçamento" valor={fin.budget} moeda={moeda} usdBrl={usdBrl} />
-          <KpiUsd rotulo="Realizado" valor={fin.temDados ? fin.real : 0} moeda={moeda} usdBrl={usdBrl} detalhe={fin.temDados ? `${pct(fin.real)}% do orçamento` : "sem coleta do SAP"} />
-          <KpiUsd rotulo="Compromissado" valor={fin.temDados ? fin.compromisso : 0} moeda={moeda} usdBrl={usdBrl} detalhe={fin.temDados ? `${pct(fin.compromisso)}% do orçamento` : "sem coleta do SAP"} />
-          <KpiUsd rotulo="Saldo" valor={fin.temDados ? fin.saldo : 0} moeda={moeda} usdBrl={usdBrl} tom={!fin.temDados ? "padrao" : fin.saldo < 0 ? "perigo" : "ok"} detalhe={fin.temDados ? undefined : "aguarda coleta do SAP"} />
-          <Kpi rotulo="Docs parados 7+ dias" valor={docsParados(docs).length} tom={docs.some(d => (d.diasParado ?? 0) >= 15) ? "perigo" : "padrao"} detalhe={`${docs.length} pendentes no total`} />
-        </div>
-        {fin.temDados && <FisicoFinanceiroProjeto p={p} fin={{ orcamento: fin.budget, realizado: fin.real, compromisso: fin.compromisso }} />}
         <Secao titulo="Objetivos" acao={!p.objetivos && objetivoDoFast(fast) ? <span className="text-xs text-muted-foreground">vindo do FAST #{fast!.numero} no EngV10; edite para trocar</span> : undefined}>
           <CampoTexto multilinha valor={p.objetivos ?? objetivoDoFast(fast)} placeholder="Objetivos do projeto (vão no report mensal). Normalmente estão no TAP ou no business case do EngV10." aoSalvar={v => muda({ objetivos: v || undefined })} />
         </Secao>
@@ -534,21 +569,6 @@ function Resumo({ p, fin, docs, muda, irPara }: { p: Projeto; fin: Financeiro; d
         <Secao titulo="Próximas tarefas" acao={<Button variant="ghost" size="sm" onClick={() => irPara("Tarefas")}>ver todas</Button>}>
           <ListaTarefas mostrarProjeto={false} tarefas={abertas.slice(0, 6)} vazio="Nada pendente." />
         </Secao>
-        <Secao titulo="Documentos mais parados" acao={<Button variant="ghost" size="sm" onClick={() => irPara("Documentos")}>ver todos</Button>}>
-          {docs.length ? (
-            <ul className="cp-cascata space-y-1.5 text-sm">
-              {docs.slice(0, 5).map(d => (
-                <li key={`${d.item}-${d.rev}`} className="flex items-center gap-2">
-                  <Dias dias={d.diasParado} />
-                  <button type="button" className="min-w-0 truncate text-left hover:text-primary hover:underline" title={`${d.titulo ?? d.item}${d.etapa ? ` · ${d.etapa}` : ""}`}
-                    onClick={() => (d.docId ? ir(`/documentos/${d.docId}`) : irPara("Documentos"))}>
-                    <b>{d.item}</b> com {d.comQuem ?? "?"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : <Vazio acao={p.pep ? undefined : { rotulo: "Preencher o PEP", onClick: () => irParaCampo("PEP") }}>{p.pep ? "Nenhum documento pendente." : "Cadastre o PEP para ligar os documentos do GreenDocs."}</Vazio>}
-        </Secao>
         {(emails.length > 0 || compromissos.length > 0) && (
           <Secao titulo="E-mails e agenda">
             <ul className="cp-cascata space-y-1.5 text-sm">
@@ -586,6 +606,7 @@ function Resumo({ p, fin, docs, muda, irPara }: { p: Projeto; fin: Financeiro; d
           </Secao>
         )}
       </div>
+    </div>
     </div>
   )
 }

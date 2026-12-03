@@ -8,20 +8,24 @@ import { BotaoAtualizar } from "../Atualizar"
 import { Dias, Secao, ValorReaisTexto, Vazio } from "../comum"
 import { LinkRc } from "../Links"
 import { SeloColeta } from "../SeloColeta"
+import { BotaoNovaCompra } from "../zeev/NovaCompra"
 
 /** OS e requisições do Zeev ligadas ao projeto (PEP, RC ou centro de custo), com o painel interno a um clique. */
 export function BlocoZeev({ p, zeev }: { p: Projeto; zeev: ZeevItem[] }) {
   const snaps = useCentral(s => s.snaps)
   const [soAbertas, setSoAbertas] = useLembrado("projeto-zeev-abertas", true)
   if (!snaps.zeev) return <Vazio acao={<BotaoAtualizar tarefa="zeev" rotulo="Coletar o Zeev agora" compacto />}>Ainda não há coleta do Zeev.</Vazio>
-  if (!zeev.length) return <Vazio>Nenhuma solicitação do Zeev ligada a este projeto. A ligação é pelo PEP, pela RC do projeto ou pelos centros de custo cadastrados nas Propriedades.</Vazio>
+  if (!zeev.length) return <div className="space-y-2"><div className="flex justify-end"><BotaoNovaCompra projetoId={p.id} /></div><Vazio>Nenhuma solicitação do Zeev ligada a este projeto. A ligação é pelo PEP, pela RC do projeto ou pelos centros de custo cadastrados nas Propriedades.</Vazio></div>
   const lista = (soAbertas ? zeev.filter(z => z.aberta !== false) : zeev).slice().sort((a, b) => (b.dias ?? 0) - (a.dias ?? 0))
   const ehOs = (z: ZeevItem) => /\bOS\b|ordem de servi/i.test(z.processo ?? "")
   return (
     <Secao titulo={`Zeev (${lista.length})`} acao={
-      <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <input type="checkbox" checked={soAbertas} onChange={e => setSoAbertas(e.target.checked)} /> só em andamento <SeloColeta fonte="zeev" />
-      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <input type="checkbox" checked={soAbertas} onChange={e => setSoAbertas(e.target.checked)} /> só em andamento <SeloColeta fonte="zeev" />
+        </label>
+        <BotaoNovaCompra projetoId={p.id} />
+      </div>
     }>
       {!lista.length ? <Vazio>Nada em andamento; desmarque "só em andamento" para ver o histórico.</Vazio> : (
         <div className="overflow-x-auto">

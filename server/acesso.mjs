@@ -128,9 +128,28 @@ function exigirSenha(senha) {
   }
 }
 
+/** Telas do menu (ids de src/App.tsx), na ordem do menu: o que o master pode liberar para cada usuário (03/12/2026). */
+export const ABAS_CENTRAL = Object.freeze(["hoje", "projetos", "estudos", "documentos", "status", "zeev", "financeiro", "terceiros", "demandas", "alocados", "tarefas", "reunioes", "integracoes"])
+/** Papéis que a tela Usuários cria ou troca (o master só nasce pelo criarMaster). */
+export const PAPEIS_CRIAVEIS = Object.freeze(["editor", "leitor"])
+
+function exigirPapel(papel) {
+  if (!PAPEIS_CRIAVEIS.includes(papel)) throw new ErroAcesso(400, "Papel inválido")
+}
+
+/** Telas liberadas: sem repetição e na ordem do menu; null/undefined = todas. */
+function normalizarAbas(abas) {
+  if (abas === undefined || abas === null) return undefined
+  if (!Array.isArray(abas)) throw new ErroAcesso(400, "Telas inválidas")
+  const fora = abas.find(a => !ABAS_CENTRAL.includes(a))
+  if (fora !== undefined) throw new ErroAcesso(400, `Tela desconhecida: ${fora}`)
+  if (!abas.length) throw new ErroAcesso(400, "Escolha pelo menos uma tela")
+  return ABAS_CENTRAL.filter(a => abas.includes(a))
+}
+
 function publico(u) {
   const { sal: _sal, hash: _hash, sessaoVersao: _v, senhaDesde: _d, ...resto } = u
-  return resto
+  return { ...resto, podeComprarZeev: u.papel === "master" || u.podeComprarZeev === true }
 }
 
 export function criarAcesso({ dados, segredo, agora = Date.now, logar = logarPadrao }) {
@@ -294,17 +313,27 @@ export function criarAcesso({ dados, segredo, agora = Date.now, logar = logarPad
 
     listar: () => emMemoria().map(publico),
 
-    criarUsuario({ email, nome, senha }) {
+    criarUsuario({ email, nome, senha, papel = "editor", abas, podeComprarZeev = false }) {
+      exigirPapel(papel)
+      const abasOk = normalizarAbas(abas)
       const usuarios = carregar()
       if (usuarios.some(u => u.email === normalizarEmail(email))) throw new ErroAcesso(409, "Já existe um usuário com esse e-mail")
-      const u = novoUsuario({ email, nome, senha }, "editor", true)
+      const u = novoUsuario({ email, nome, senha }, papel, true)
+      if (abasOk) u.abas = abasOk
+      u.podeComprarZeev = podeComprarZeev === true
       gravar([...usuarios, u])
       return publico(u)
     },
 
-    alterarUsuario(id, { nome, ativo, senhaNova } = {}) {
+    alterarUsuario(id, { nome, ativo, senhaNova, papel, abas, podeComprarZeev } = {}) {
       const usuarios = carregar()
       const u = achar(usuarios, id)
+      if (papel !== undefined) {
+        if (u.papel === "master") throw new ErroAcesso(400, "O papel do master não muda")
+        exigirPapel(papel)
+      }
+      const abasOk = abas === undefined ? undefined : normalizarAbas(abas)
+      if (podeComprarZeev !== undefined && typeof podeComprarZeev !== "boolean") throw new ErroAcesso(400, "Valor inválido para podeComprarZeev")
       if (ativo !== undefined && typeof ativo !== "boolean") throw new ErroAcesso(400, "Valor inválido para ativo")
       if (ativo === false && u.papel === "master") throw new ErroAcesso(400, "O master não pode ser desativado")
       if (senhaNova !== undefined) exigirSenha(senhaNova)
@@ -313,6 +342,15 @@ export function criarAcesso({ dados, segredo, agora = Date.now, logar = logarPad
         u.ativo = !!ativo
         if (!u.ativo) u.sessaoVersao += 1
       }
+      if (papel !== undefined && papel !== u.papel) {
+        u.papel = papel
+        u.sessaoVersao += 1 // o papel novo vale a partir do próximo login
+      }
+      if (abas !== undefined) {
+        if (abasOk) u.abas = abasOk
+        else delete u.abas
+      }
+      if (podeComprarZeev !== undefined) u.podeComprarZeev = podeComprarZeev
       if (senhaNova !== undefined) {
         definirSenha(u, senhaNova)
         u.sessaoVersao += 1

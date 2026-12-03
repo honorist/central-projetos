@@ -1,4 +1,5 @@
 // Tela Usuários em Integrações (29/11/2026), só para o master: criar, redefinir senha, desativar e reativar.
+// 03/12/2026: papel (Edita tudo ou Só lê), telas liberadas e "Pode montar compras no Zeev".
 
 import { useCallback, useEffect, useState } from "react"
 import { Loader2, UserPlus } from "lucide-react"
@@ -8,12 +9,101 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Secao } from "@/components/comum"
 import { acessoEu, alterarUsuario, criarUsuario, listarUsuarios } from "@/lib/api"
 import { confirmar } from "@/lib/confirmar"
-import { eMaster, problemaDaSenha, ROTULO_PAPEL, type Usuario } from "@/lib/acesso"
+import { eMaster, problemaDaSenha, ROTULO_PAPEL, TELAS_MENU, type Usuario } from "@/lib/acesso"
 import { cn } from "@/lib/utils"
 import { CampoAcesso, ErroAcesso } from "./TelaLogin"
 
 const AVISO_SENHA = "Passe a senha inicial para a pessoa. No primeiro acesso ela troca."
 const quando = (iso?: string) => iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "nunca"
+
+/** O que o master escolhe para cada usuário (fora o master). */
+interface Permissao { papel: "editor" | "leitor"; todas: boolean; abas: string[]; compra: boolean }
+const permissaoDe = (u?: Usuario): Permissao => ({
+  papel: u?.papel === "leitor" ? "leitor" : "editor",
+  todas: !u?.abas,
+  abas: u?.abas ?? TELAS_MENU.map(t => t.id),
+  compra: u?.podeComprarZeev === true,
+})
+/** Para a API: "todas" vira null (alterar) ou fica de fora (criar). */
+const paraApi = (p: Permissao) => ({ papel: p.papel, abas: p.todas ? null : p.abas, podeComprarZeev: p.compra })
+const GRUPOS_TELAS = [...new Set(TELAS_MENU.map(t => t.grupo))]
+
+/** Papel, telas liberadas (por grupo do menu) e compra no Zeev. */
+function CamposPermissao({ valor, muda }: { valor: Permissao; muda: (p: Permissao) => void }) {
+  const marcar = (id: string, sim: boolean) => muda({ ...valor, abas: sim ? [...valor.abas, id] : valor.abas.filter(x => x !== id) })
+  return (
+    <div className="space-y-3 text-sm">
+      <fieldset className="space-y-1">
+        <legend className="mb-1 text-xs font-bold uppercase text-muted-foreground">Papel</legend>
+        {(["editor", "leitor"] as const).map(p => (
+          <label key={p} className="flex items-center gap-2">
+            <input type="radio" name="papel" checked={valor.papel === p} onChange={() => muda({ ...valor, papel: p })} />
+            <span><b>{ROTULO_PAPEL[p]}</b> <span className="text-muted-foreground">{p === "leitor" ? "vê, mas não grava nada" : "vê e edita"}</span></span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="space-y-1">
+        <legend className="mb-1 text-xs font-bold uppercase text-muted-foreground">Telas que ele vê</legend>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={valor.todas} onChange={e => muda({ ...valor, todas: e.target.checked })} /><b>Todas</b></label>
+        {!valor.todas && (
+          <div className="grid gap-x-4 gap-y-2 pl-1 sm:grid-cols-2">
+            {GRUPOS_TELAS.map(g => (
+              <div key={g}>
+                <p className="text-2xs font-bold uppercase text-muted-foreground">{g}</p>
+                {TELAS_MENU.filter(t => t.grupo === g).map(t => (
+                  <label key={t.id} className="flex items-center gap-2"><input type="checkbox" checked={valor.abas.includes(t.id)} onChange={e => marcar(t.id, e.target.checked)} />{t.rotulo}</label>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </fieldset>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={valor.compra} disabled={valor.papel === "leitor"} onChange={e => muda({ ...valor, compra: e.target.checked })} />Pode montar compras no Zeev</label>
+      <p className="text-xs text-muted-foreground">Esconder uma tela tira ela do menu desta pessoa. O "Só lê" é garantido pelo servidor: nada que ela fizer grava.</p>
+    </div>
+  )
+}
+
+/** Problema na permissão escolhida ("" quando pode gravar). */
+const problemaDaPermissao = (p: Permissao) => (!p.todas && !p.abas.length ? "Escolha pelo menos uma tela" : "")
+
+/** Janela "Permissões" de um usuário que já existe. */
+function DialogoPermissoes({ usuario, onFechar, aoGravar }: { usuario: Usuario | null; onFechar: () => void; aoGravar: () => void }) {
+  const [valor, setValor] = useState(() => permissaoDe(usuario ?? undefined))
+  const [antes, setAntes] = useState(usuario)
+  const [erro, setErro] = useState("")
+  const [ocupado, setOcupado] = useState(false)
+  if (antes !== usuario) { setAntes(usuario); setValor(permissaoDe(usuario ?? undefined)); setErro(""); setOcupado(false) }
+  return (
+    <Dialog open={!!usuario} onOpenChange={a => !a && onFechar()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Permissões</DialogTitle>
+          <DialogDescription>{usuario && <><b>{usuario.nome}</b> ({usuario.email}). </>}Trocar o papel encerra as sessões dele: entra de novo já com o papel novo.</DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={async e => {
+          e.preventDefault()
+          if (!usuario) return
+          const problema = problemaDaPermissao(valor)
+          if (problema) { setErro(problema); return }
+          setErro(""); setOcupado(true)
+          try {
+            await alterarUsuario(usuario.id, paraApi({ ...valor, compra: valor.papel === "leitor" ? false : valor.compra }))
+            toast.success("Permissões gravadas.")
+            aoGravar(); onFechar()
+          } catch (x) { setErro((x as Error).message); setOcupado(false) }
+        }}>
+          <CamposPermissao valor={valor} muda={setValor} />
+          <ErroAcesso texto={erro} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={onFechar}>Cancelar</Button>
+            <Button type="submit" disabled={ocupado}>{ocupado && <Loader2 className="size-4 animate-spin" />}Gravar</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 /** Janela do "Novo usuário" (com nome e e-mail) ou do "Redefinir senha" (só a senha inicial). */
 function DialogoSenhaInicial({ alvo, onFechar, aoGravar }: {
@@ -27,13 +117,14 @@ function DialogoSenhaInicial({ alvo, onFechar, aoGravar }: {
   const [repetir, setRepetir] = useState("")
   const [erro, setErro] = useState("")
   const [ocupado, setOcupado] = useState(false)
+  const [permissao, setPermissao] = useState(() => permissaoDe())
   const [antes, setAntes] = useState(alvo)
   // janela aberta de novo: começa vazia (ajuste de estado no render, como o IndicadorGravacao)
-  if (antes !== alvo) { setAntes(alvo); setNome(""); setEmail(""); setSenha(""); setRepetir(""); setErro(""); setOcupado(false) }
+  if (antes !== alvo) { setAntes(alvo); setNome(""); setEmail(""); setSenha(""); setRepetir(""); setErro(""); setOcupado(false); setPermissao(permissaoDe()) }
   const novo = alvo?.tipo === "novo"
   return (
     <Dialog open={!!alvo} onOpenChange={a => !a && onFechar()}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className={novo ? "max-h-[90vh] overflow-y-auto sm:max-w-md" : "sm:max-w-sm"}>
         <DialogHeader>
           <DialogTitle>{novo ? "Novo usuário" : "Redefinir senha"}</DialogTitle>
           <DialogDescription>{alvo?.tipo === "redefinir" && <><b>{alvo.usuario.nome}</b> ({alvo.usuario.email}). </>}{AVISO_SENHA}</DialogDescription>
@@ -41,11 +132,14 @@ function DialogoSenhaInicial({ alvo, onFechar, aoGravar }: {
         <form className="space-y-4" onSubmit={async e => {
           e.preventDefault()
           if (!alvo) return
-          const problema = problemaDaSenha(senha, repetir)
+          const problema = problemaDaSenha(senha, repetir) || (alvo.tipo === "novo" ? problemaDaPermissao(permissao) : "")
           if (problema) { setErro(problema); return }
           setErro(""); setOcupado(true)
           try {
-            if (alvo.tipo === "novo") await criarUsuario({ nome, email, senha })
+            if (alvo.tipo === "novo") {
+              const { abas, ...resto } = paraApi({ ...permissao, compra: permissao.papel === "leitor" ? false : permissao.compra })
+              await criarUsuario({ nome, email, senha, ...resto, ...(abas ? { abas } : {}) })
+            }
             else await alterarUsuario(alvo.usuario.id, { senhaNova: senha })
             toast.success(alvo.tipo === "novo" ? "Usuário criado." : "Senha redefinida. As sessões dele foram encerradas.")
             aoGravar(); onFechar()
@@ -55,6 +149,7 @@ function DialogoSenhaInicial({ alvo, onFechar, aoGravar }: {
           {novo && <CampoAcesso id="usuario-email" rotulo="E-mail" type="email" autoComplete="off" inputMode="email" value={email} onChange={e => setEmail(e.target.value)} />}
           <CampoAcesso id="usuario-senha" rotulo="Senha inicial" type="password" autoComplete="new-password" autoFocus={!novo} value={senha} onChange={e => setSenha(e.target.value)} />
           <CampoAcesso id="usuario-repetir" rotulo="Repetir a senha" type="password" autoComplete="new-password" value={repetir} onChange={e => setRepetir(e.target.value)} />
+          {novo && <CamposPermissao valor={permissao} muda={setPermissao} />}
           <ErroAcesso texto={erro} />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onFechar}>Cancelar</Button>
@@ -79,6 +174,7 @@ function ListaUsuarios() {
   const [lista, setLista] = useState<Usuario[] | null>(null)
   const [erro, setErro] = useState("")
   const [alvo, setAlvo] = useState<{ tipo: "novo" } | { tipo: "redefinir"; usuario: Usuario } | null>(null)
+  const [permissoes, setPermissoes] = useState<Usuario | null>(null)
   const recarregar = useCallback(() => {
     listarUsuarios().then(l => { setLista(l); setErro("") }).catch(e => setErro((e as Error).message))
   }, [])
@@ -100,13 +196,14 @@ function ListaUsuarios() {
                 <tr key={u.id} className="border-t">
                   <td className="py-1.5 pr-3 font-semibold">{u.nome}</td>
                   <td className="pr-3">{u.email}</td>
-                  <td className="pr-3">{ROTULO_PAPEL[u.papel]}</td>
+                  <td className="pr-3">{ROTULO_PAPEL[u.papel]}{u.abas && <span className="text-xs text-muted-foreground"> · {u.abas.length} {u.abas.length === 1 ? "tela" : "telas"}</span>}{u.podeComprarZeev && !eMaster(u) && <span className="text-xs text-muted-foreground"> · compra no Zeev</span>}</td>
                   <td className="whitespace-nowrap pr-3 text-xs text-muted-foreground">{quando(u.ultimoAcesso)}</td>
                   <td className="pr-3"><Situacao ativo={u.ativo} /></td>
                   <td className="py-1.5">
                     {/* o master troca a própria senha pelo menu do topo e não pode ser desativado */}
                     {!eMaster(u) && (
                       <div className="flex flex-wrap justify-end gap-2">
+                        <Button variant="outline" size="sm" onClick={() => setPermissoes(u)}>Permissões</Button>
                         <Button variant="outline" size="sm" onClick={() => setAlvo({ tipo: "redefinir", usuario: u })}>Redefinir senha</Button>
                         {u.ativo
                           ? <Button variant="outline" size="sm" onClick={() => mudarAtivo(u, false)}>Desativar</Button>
@@ -121,6 +218,7 @@ function ListaUsuarios() {
         </div>
       )}
       <DialogoSenhaInicial alvo={alvo} onFechar={() => setAlvo(null)} aoGravar={recarregar} />
+      <DialogoPermissoes usuario={permissoes} onFechar={() => setPermissoes(null)} aoGravar={recarregar} />
     </Secao>
   )
 }

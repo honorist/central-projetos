@@ -3,7 +3,7 @@ import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { comUsuario, usuarioAtual } from "./acesso-contexto.mjs"
-import { assinarSessao, conferirSenha, criarAcesso, ErroAcesso, hashSenha, lerSessao, segredosLocais } from "./acesso.mjs"
+import { ABAS_CENTRAL, assinarSessao, conferirSenha, criarAcesso, ErroAcesso, hashSenha, lerSessao, segredosLocais } from "./acesso.mjs"
 
 const pasta = () => fs.mkdtempSync(path.join(os.tmpdir(), "central-acesso-"))
 const SENHA = "senha-forte-1"
@@ -389,5 +389,61 @@ describe("contexto do usuário", () => {
     const u = { id: "1", email: "a@x.com" }
     expect(comUsuario(u, () => usuarioAtual())).toBe(u)
     expect(usuarioAtual()).toBeUndefined()
+  })
+})
+
+describe("papéis, telas liberadas e compra no Zeev (03/12/2026)", () => {
+  const comMaster = () => {
+    const r = novo()
+    const m = r.acesso.criarMaster({ email: "m@x.com", nome: "M", senha: SENHA })
+    return { ...r, m }
+  }
+  it("criarUsuario com papel leitor grava e lista papel leitor", () => {
+    const { acesso } = comMaster()
+    const u = acesso.criarUsuario({ email: "l@x.com", nome: "L", senha: SENHA, papel: "leitor" })
+    expect(u.papel).toBe("leitor")
+    expect(acesso.listar().find(x => x.id === u.id).papel).toBe("leitor")
+  })
+  it("criarUsuario sem papel continua editor e sem abas (todas)", () => {
+    const { acesso } = comMaster()
+    const u = acesso.criarUsuario({ email: "e@x.com", nome: "E", senha: SENHA })
+    expect(u.papel).toBe("editor")
+    expect(u.abas).toBeUndefined()
+    expect(u.podeComprarZeev).toBe(false)
+  })
+  it("papel master na criação ou na alteração: Papel inválido", () => {
+    const { acesso } = comMaster()
+    expect(() => acesso.criarUsuario({ email: "z@x.com", nome: "Z", senha: SENHA, papel: "master" })).toThrow("Papel inválido")
+    const u = acesso.criarUsuario({ email: "e@x.com", nome: "E", senha: SENHA })
+    expect(() => acesso.alterarUsuario(u.id, { papel: "master" })).toThrow("Papel inválido")
+    expect(() => acesso.alterarUsuario(u.id, { papel: "chefe" })).toThrow("Papel inválido")
+  })
+  it("alterar o master com papel: O papel do master não muda", () => {
+    const { acesso, m } = comMaster()
+    expect(() => acesso.alterarUsuario(m.id, { papel: "leitor" })).toThrow("O papel do master não muda")
+  })
+  it("abas com id desconhecido ou vazia são recusadas; válidas ficam na ordem do menu", () => {
+    const { acesso } = comMaster()
+    expect(() => acesso.criarUsuario({ email: "a@x.com", nome: "A", senha: SENHA, abas: ["xyz"] })).toThrow("Tela desconhecida: xyz")
+    expect(() => acesso.criarUsuario({ email: "a@x.com", nome: "A", senha: SENHA, abas: [] })).toThrow("Escolha pelo menos uma tela")
+    const u = acesso.criarUsuario({ email: "a@x.com", nome: "A", senha: SENHA, abas: ["zeev", "projetos", "zeev"] })
+    expect(u.abas).toEqual(["projetos", "zeev"])
+    expect(acesso.alterarUsuario(u.id, { abas: null }).abas).toBeUndefined()
+    expect(ABAS_CENTRAL[0]).toBe("hoje")
+  })
+  it("podeComprarZeev grava; o master sempre pode", () => {
+    const { acesso, m } = comMaster()
+    const u = acesso.criarUsuario({ email: "c@x.com", nome: "C", senha: SENHA, podeComprarZeev: true })
+    expect(u.podeComprarZeev).toBe(true)
+    expect(acesso.alterarUsuario(u.id, { podeComprarZeev: false }).podeComprarZeev).toBe(false)
+    expect(acesso.listar().find(x => x.id === m.id).podeComprarZeev).toBe(true)
+  })
+  it("trocar o papel derruba a sessão antiga", () => {
+    const { acesso } = comMaster()
+    acesso.criarUsuario({ email: "e@x.com", nome: "E", senha: SENHA })
+    const { token, usuario } = acesso.entrar("e@x.com", SENHA)
+    expect(acesso.usuarioDaSessao(token)).not.toBeNull()
+    acesso.alterarUsuario(usuario.id, { papel: "leitor" })
+    expect(acesso.usuarioDaSessao(token)).toBeNull()
   })
 })

@@ -39,7 +39,7 @@ const RODADAS = new Set(["tudo", "rapido", "web", "sap-rodada"])
  * Ações que a nuvem pede ao PC com dados e resposta (02/12/2026): o sistema de demandas só abre no PC (MCP e a
  * sessão da Cloudflare ficam lá). A nuvem manda os campos, o PC faz pelo mesmo código de sempre e devolve o resultado.
  */
-export const ACOES_PONTE = ["demandas:sessao", "demandas:criar", "demandas:detalhe", "demandas:editar", "greendocs:previa", "greendocs:baixar"]
+export const ACOES_PONTE = ["demandas:sessao", "demandas:criar", "demandas:detalhe", "demandas:editar", "greendocs:previa", "greendocs:baixar", "zeev:validar", "zeev:preencher"]
 export const ehAcao = tarefa => ACOES_PONTE.includes(tarefa)
 export const LIMITE_CARGA = 64 * 1024
 // resposta de uma ação: a prévia do GreenDocs de um projeto com 1.167 documentos tinha 419 KB e a nuvem recusava

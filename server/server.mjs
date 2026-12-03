@@ -19,7 +19,10 @@ import { criarAuditoria } from "./auditoria.mjs"
 import { iniciarOutlookAuto } from "./outlook-auto.mjs"
 import { criarResumoFast } from "./resumo-fast.mjs"
 import { criarAtas } from "./atas.mjs"
-import { perguntarIa } from "./ia-padrao.mjs"
+import { ia, perguntarIa } from "./ia-padrao.mjs"
+import { criarPadroesCompra, criarZeevCompra } from "./zeev-compra.mjs"
+import { criarRotasZeevCompra } from "./rotas/zeev-compra.mjs"
+import { atenderAcaoZeevCompra, criarZeevCompraPelaPonte } from "./zeev-compra-nuvem.mjs"
 import { criarDesenhosGreendocs } from "./greendocs-desenhos.mjs"
 import { atenderAcaoGreendocs, criarDesenhosPelaPonte } from "./greendocs-nuvem.mjs"
 import { lerDivisoes } from "./divisoes.mjs"
@@ -41,11 +44,12 @@ import { criarRotasColecoes } from "./rotas/colecoes.mjs"
 import { criarVigiaSessoes } from "./sessoes.mjs"
 import { criarAcesso, ErroAcesso, pastaLocal, segredosLocais } from "./acesso.mjs"
 import { comUsuario } from "./acesso-contexto.mjs"
+import { escritaPermitida, SO_LEITURA } from "./permissoes.mjs"
 import { criarRotasAcesso, lerCookieSessao, pedidoLocal, ROTAS_PUBLICAS, tokenConfere } from "./rotas/acesso.mjs"
 import { criarPonte } from "./ponte.mjs"
 import { criarPontePc } from "./ponte-pc.mjs"
 import { criarRotasPonte, ROTAS_PONTE_CHAVE } from "./rotas/ponte.mjs"
-import { arquivoMarca, configPublica, obterConfig } from "./config.mjs"
+import { arquivoMarca, configPublica, obterConfig, primeiroNome } from "./config.mjs"
 import { ehLoopback, enderecoDeEscuta, hostsAceitos, lerHosts, origemPermitida, origensAceitas } from "./origem.mjs"
 
 // quedas (exceção não tratada, promessa rejeitada) vão para o log persistente antes de cair
@@ -88,6 +92,17 @@ const anexosFel = criarAnexosFel(DADOS)
 const anexosApp = criarAnexosApp(DADOS)
 const quadros = criarQuadros(DADOS)
 const demandasLocal = criarDemandas({ dados: DADOS, perguntar: pedido => perguntarIa(pedido, 300000) })
+// Nova compra no Zeev (03/12/2026): os textos só pelo Groq (pedido do usuário: "independente do Claude");
+// sem a chave, a compra sai com o texto modelo
+const padroesCompra = criarPadroesCompra({ dados: DADOS })
+const zeevCompraLocal = criarZeevCompra({
+  perguntar: async pedido => {
+    if ((await ia.qual()).motor !== "groq") throw new Error("a chave do Groq não está gravada em Integrações")
+    return ia.perguntar(pedido, 60000)
+  },
+  padroes: padroesCompra,
+  consultor: primeiroNome(obterConfig().pessoas.eu),
+})
 
 /** Módulo do GreenDocs logado com a senha do cofre (login uma vez; novo=true força login de novo). */
 async function entrarGreendocs(novo = false) {
@@ -125,6 +140,9 @@ if (ponte) usarPonte(ponte)
 const demandas = ponte ? criarDemandasPelaPonte({ ponte, local: demandasLocal }) : demandasLocal
 // "Trazer do GreenDocs": na nuvem o PC baixa para a pasta do OneDrive dele (02/12/2026)
 const desenhosGd = ponte ? criarDesenhosPelaPonte({ ponte }) : desenhosGdLocal
+// Nova compra no Zeev: na nuvem validar e preencher vão pela ponte (o MCP e o Chrome só existem no PC)
+const zeevCompra = ponte ? criarZeevCompraPelaPonte({ ponte, local: zeevCompraLocal }) : zeevCompraLocal
+const acaoZeevCompra = atenderAcaoZeevCompra({ zeevCompra: zeevCompraLocal })
 const acaoDemandas = atenderAcaoDemandas({ demandas: demandasLocal, ambiente: () => cofre.ambiente("demandas") })
 // depois de baixar, a lista das pastas vai de novo para a nuvem (os arquivos novos aparecem na aba Arquivos)
 const acaoGreendocs = atenderAcaoGreendocs({ desenhosGd: desenhosGdLocal, aoBaixar: () => { try { iniciarTarefa("arquivos") } catch { /* já rodando */ } } })
@@ -136,7 +154,7 @@ const pontePc = NUVEM ? null : criarPontePc({
   lerSnapshot: async fonte => { try { return JSON.parse((await fs.readFile(path.join(DADOS, "integracoes", fonte, "ultimo.json"), "utf8")).replace(/^﻿/, "")) } catch { return null } },
   alertasDe: alertasDaExecucao,
   // ações que a nuvem pede com dados (criar, abrir e editar demanda), feitas aqui com a senha do cofre deste PC
-  acoes: (tarefa, carga, extra) => (tarefa.startsWith("greendocs:") ? acaoGreendocs : acaoDemandas)(tarefa, carga, extra),
+  acoes: (tarefa, carga, extra) => (tarefa.startsWith("greendocs:") ? acaoGreendocs : tarefa.startsWith("zeev:") ? acaoZeevCompra : acaoDemandas)(tarefa, carga, extra),
 })
 if (pontePc) quandoTarefaTerminar((tarefa, info) => pontePc.aoTerminar(tarefa, info))
 
@@ -152,6 +170,7 @@ const ROTEADORES = [
   },
   // gravou ou apagou a url e a chave da ponte (PC): o laço lê o cofre de novo
   criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, aoMudarCredencial: id => { if (pontePc && (id === "ponte" || id === null)) pontePc.recarregar().catch(() => {}) } }),
+  criarRotasZeevCompra({ zeevCompra, padroes: padroesCompra, armazem, auditar }),
   criarRotasIntegracoes({ DADOS, auditar, cofre, entrarGreendocs, arquivoGreendocs, resumosFast, demandas }),
   criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd, quadros }),
   criarRotasReportsApps({ armazem, auditar, atas, fotosReport, anexosFel, anexosApp }),
@@ -317,6 +336,8 @@ async function tratar(req, res) {
     const usuario = portao(req, res, url)
     if (usuario === false) return
     if (usuario === null) return await despachar(req, res, url)
+    // o leitor (03/12/2026) só lê: qualquer escrita na API volta 403, menos a própria senha e sair
+    if (url.pathname.startsWith("/api/") && !escritaPermitida(usuario, req.method, url.pathname)) return responder(res, 403, { erro: SO_LEITURA, soLeitura: true })
     return await comUsuario(usuario, () => {
       // quem gravou o quê: método e rota, nunca o corpo
       if (req.method !== "GET") auditar("escrita", { metodo: req.method, rota: url.pathname })

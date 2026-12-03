@@ -13,6 +13,7 @@ import { urlZeev, grupoDe, ignorado, type GrupoZeev } from "@/lib/zeev"
 import { BotaoAtualizar, EstadoExecucao } from "./Atualizar"
 import { Vazio } from "./comum"
 import { ComigoAgora } from "./zeev/ComigoAgora"
+import { BotaoNovaCompra } from "./zeev/NovaCompra"
 import { ListaZeev } from "./zeev/Listas"
 import { PainelZeev } from "./zeev/PainelZeev"
 import { ir } from "@/lib/rota"
@@ -51,6 +52,7 @@ export function ZeevView({ numero }: { numero?: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <BotaoAtualizar tarefa="zeev" rotulo="Atualizar" titulo="Lê o Zeev direto: tarefas, solicitações e o formulário das OS e compras" />
         <EstadoExecucao tarefa="zeev" />
+        <BotaoNovaCompra />
         <Button size="sm" variant="ghost" className="ml-auto" onClick={() => window.open(urlZeev(), "_blank", "noreferrer")}><ExternalLink className="size-4" />Abrir o Zeev</Button>
       </div>
 

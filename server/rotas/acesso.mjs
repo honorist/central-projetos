@@ -119,16 +119,16 @@ export function criarRotasAcesso({ acesso, auditar }) {
       if (eu.papel !== "master") { responder(res, 403, { erro: "Só o master gerencia os usuários" }); return true }
       if (!c && metodo === "GET") { responder(res, 200, acesso.listar()); return true }
       if (!c && metodo === "POST") {
-        const { email, nome, senha } = await lerCorpoAcesso(req)
-        const usuario = acesso.criarUsuario({ email, nome, senha })
-        auditar("acesso-usuario-criado", { id: usuario.id, email: usuario.email })
+        const { email, nome, senha, papel, abas, podeComprarZeev } = await lerCorpoAcesso(req)
+        const usuario = acesso.criarUsuario({ email, nome, senha, papel, abas, podeComprarZeev })
+        auditar("acesso-usuario-criado", { id: usuario.id, email: usuario.email, papel: usuario.papel })
         responder(res, 201, { usuario })
         return true
       }
       if (c && metodo === "PUT") {
-        const { nome, ativo, senhaNova } = await lerCorpoAcesso(req)
-        const usuario = acesso.alterarUsuario(c, { nome, ativo, senhaNova })
-        const campos = [nome !== undefined && "nome", ativo !== undefined && "ativo", senhaNova !== undefined && "senha"].filter(Boolean)
+        const { nome, ativo, senhaNova, papel, abas, podeComprarZeev } = await lerCorpoAcesso(req)
+        const usuario = acesso.alterarUsuario(c, { nome, ativo, senhaNova, papel, abas, podeComprarZeev })
+        const campos = [nome !== undefined && "nome", ativo !== undefined && "ativo", senhaNova !== undefined && "senha", papel !== undefined && "papel", abas !== undefined && "telas", podeComprarZeev !== undefined && "compraZeev"].filter(Boolean)
         auditar("acesso-usuario-alterado", { id: usuario.id, email: usuario.email, campos })
         responder(res, 200, { usuario })
         return true

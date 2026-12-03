@@ -447,3 +447,45 @@ describe("ponte com o PC (nuvem: CENTRAL_PONTE_NUVEM=1)", () => {
     expect((await comChave("GET", "/api/ponte/pedido")).status).toBe(200)
   })
 })
+
+describe("usuário só de leitura (03/12/2026)", () => {
+  it("o leitor troca a senha e lê, mas não grava (403 soLeitura)", async () => {
+    const criar = await pedir("POST", "/api/acesso/usuarios", JSON.stringify({ email: "leitor@teste.com", nome: "Leitor", senha: "senha-inicial-1", papel: "leitor" }))
+    expect(criar.status).toBe(201)
+    const entrou = await comCookie(null, "POST", "/api/acesso/entrar", { email: "leitor@teste.com", senha: "senha-inicial-1" })
+    expect(entrou.status).toBe(200)
+    const troca = await comCookie(cookieDe(entrou), "POST", "/api/acesso/minha-senha", { atual: "senha-inicial-1", nova: "senha-do-leitor-1" })
+    expect(troca.status).toBe(200)
+    const cookie = cookieDe(troca)
+    expect((await comCookie(cookie, "GET", "/api/projetos")).status).toBe(200)
+    const gravar = await comCookie(cookie, "POST", "/api/projetos", { dados: { nome: "Não pode" } })
+    expect(gravar.status).toBe(403)
+    expect(await gravar.json()).toEqual({ erro: "Seu usuário é só de leitura", soLeitura: true })
+  })
+})
+
+describe("compra no Zeev: quem pode (03/12/2026)", () => {
+  it("o master lê os padrões; editor sem a marca recebe 403", async () => {
+    expect((await pedir("GET", "/api/zeev/compra/padroes")).status).toBe(200)
+    await pedir("POST", "/api/acesso/usuarios", JSON.stringify({ email: "editor-zeev@teste.com", nome: "Ed", senha: "senha-inicial-1" }))
+    const entrou = await comCookie(null, "POST", "/api/acesso/entrar", { email: "editor-zeev@teste.com", senha: "senha-inicial-1" })
+    const troca = await comCookie(cookieDe(entrou), "POST", "/api/acesso/minha-senha", { atual: "senha-inicial-1", nova: "senha-do-editor-1" })
+    const r = await comCookie(cookieDe(troca), "GET", "/api/zeev/compra/padroes")
+    expect(r.status).toBe(403)
+    expect((await r.json()).erro).toBe("Seu usuário não monta compras no Zeev")
+  })
+  it("validar e preencher recusam RC que não é a do projeto (PEP de fora)", async () => {
+    const p = await (await pedir("POST", "/api/projetos", JSON.stringify({ dados: { nome: "Compra Teste", area: "Geral", pep: "504-E.99.9.00001" } }))).json()
+    const rc = { processo: "rc-capex", valores: { tipo_requisicao: "ZRSV", justificativa: "x" }, linhas: [{ elemento_pep: "504-E.11.1.00002.703.03" }] }
+    for (const rota of ["validar", "preencher"]) {
+      const r = await pedir("POST", `/api/zeev/compra/${rota}`, JSON.stringify({ rc, projetoId: p.id, pep: "504-E.99.9.00001.703.03" }))
+      expect(r.status).toBe(400)
+    }
+    const semProjeto = await pedir("POST", "/api/zeev/compra/preencher", JSON.stringify({ rc, projetoId: "p_naoexiste", pep: "504-E.99.9.00001.703.03" }))
+    expect(semProjeto.status).toBe(404)
+  })
+  it("gerar sem projeto conhecido: 404", async () => {
+    const r = await pedir("POST", "/api/zeev/compra/gerar", JSON.stringify({ projetoId: "p_naoexiste", tipo: "servico", itens: [] }))
+    expect(r.status).toBe(404)
+  })
+})

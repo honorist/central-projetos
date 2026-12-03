@@ -22,6 +22,7 @@ export function MenuUsuario({ usuario }: { usuario: Usuario }) {
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" title={`${usuario.email}${VERSAO ? ` · Central ${VERSAO}` : ""}`} className="max-w-56 gap-1.5">
             <UserRound className="size-4 shrink-0" /><span className="hidden truncate sm:inline">{usuario.nome}</span>
+            {usuario.papel === "leitor" && <span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs font-bold text-muted-foreground">Só leitura</span>}
             {/* versão desta compilação (02/12/2026): sobe a cada atualização */}
             {VERSAO && <span className="text-2xs font-normal tabular-nums text-muted-foreground">{VERSAO}</span>}
           </Button>

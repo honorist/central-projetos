@@ -62,9 +62,9 @@ export const minhaSenha = (atual: string, nova: string) =>
 export const sairDeTodos = () => chamar<void>("/api/acesso/sair-de-todos", { method: "POST", body: "{}" })
 /** Tela Usuários (só master). */
 export const listarUsuarios = () => chamar<Usuario[]>("/api/acesso/usuarios")
-export const criarUsuario = (dados: { email: string; nome: string; senha: string }) =>
+export const criarUsuario = (dados: { email: string; nome: string; senha: string; papel?: "editor" | "leitor"; abas?: string[]; podeComprarZeev?: boolean }) =>
   chamar<{ usuario: Usuario }>("/api/acesso/usuarios", postar(dados)).then(r => r.usuario)
-export const alterarUsuario = (id: string, dados: { nome?: string; ativo?: boolean; senhaNova?: string }) =>
+export const alterarUsuario = (id: string, dados: { nome?: string; ativo?: boolean; senhaNova?: string; papel?: "editor" | "leitor"; abas?: string[] | null; podeComprarZeev?: boolean }) =>
   chamar<{ usuario: Usuario }>(`/api/acesso/usuarios/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(dados) }).then(r => r.usuario)
 
 export function listar<T>(colecao: Colecao) {
@@ -562,3 +562,18 @@ export const editarDemanda = (codigo: string, campos: EdicaoDemanda, confirmado:
     { method: "PUT", body: JSON.stringify({ ...campos, confirmado }), signal: AbortSignal.timeout(ESPERA_DEMANDA_MS) })
 export const melhorarDemanda = (codigo: string, campos: EdicaoDemanda & { informacoes: { texto: string }[]; projeto: string }) =>
   chamar<{ descricao: string }>(`${rotaDemanda(codigo)}/melhorar`, { method: "POST", body: JSON.stringify(campos), signal: AbortSignal.timeout(320000) })
+
+// --- Nova compra no Zeev (03/12/2026): server/rotas/zeev-compra.mjs ------------------------------
+export interface RcZeev { processo: "rc-capex"; valores: Record<string, string>; linhas: Record<string, string>[] }
+export interface CompraGerada { rc: RcZeev; textos: { justificativa: string; descricoes: string[] }; motorTexto: "ia" | "modelo"; avisoTexto?: string }
+export interface PadroesCompra { servico: Record<string, string>; equipamento: Record<string, string> }
+/** Gerar e o Zeev demoram (a IA e o formulário ao vivo; pela nuvem passa pelo PC): até 4 min. */
+const LONGO = () => AbortSignal.timeout(240000)
+export const gerarCompra = (dados: { projetoId: string; pep: string; tipo: "servico" | "equipamento"; itens: import("./novaCompra").ItemApi[]; observacao?: string; datas?: Record<string, string> }) =>
+  chamar<CompraGerada>("/api/zeev/compra/gerar", { ...postar(dados), signal: LONGO() })
+export const validarCompra = (rc: RcZeev, projetoId: string, pep: string) =>
+  chamar<{ ok: boolean; erros: string[]; avisos: string[]; resumo: { rotulo: string; valor: string }[] }>("/api/zeev/compra/validar", { ...postar({ rc, projetoId, pep }), signal: LONGO() })
+export const preencherCompra = (rc: RcZeev, projetoId: string, pep: string) =>
+  chamar<{ ok: boolean; preenchidos: string[]; vazios: string[]; erros?: string[]; aviso_final?: string }>("/api/zeev/compra/preencher", { ...postar({ rc, projetoId, pep }), signal: LONGO() })
+export const lerPadroesCompra = () => chamar<PadroesCompra>("/api/zeev/compra/padroes")
+export const gravarPadroesCompra = (p: PadroesCompra) => chamar<PadroesCompra>("/api/zeev/compra/padroes", { method: "PUT", body: JSON.stringify(p) })
