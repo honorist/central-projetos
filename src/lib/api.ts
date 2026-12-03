@@ -566,10 +566,12 @@ export const melhorarDemanda = (codigo: string, campos: EdicaoDemanda & { inform
 // --- Nova compra no Zeev (03/12/2026): server/rotas/zeev-compra.mjs ------------------------------
 export interface RcZeev { processo: "rc-capex"; valores: Record<string, string>; linhas: Record<string, string>[] }
 export interface CompraGerada { rc: RcZeev; textos: { justificativa: string; descricoes: string[] }; motorTexto: "ia" | "modelo"; avisoTexto?: string }
-export interface PadroesCompra { servico: Record<string, string>; equipamento: Record<string, string> }
+/** Uma empresa (contrato) de serviço: nome, final do PEP (01, 04 ou 05) e os campos do formulário. */
+export type EmpresaServico = { nome: string; final: string } & Record<string, string>
+export interface PadroesCompra { servicos: EmpresaServico[]; equipamento: Record<string, string> }
 /** Gerar e o Zeev demoram (a IA e o formulário ao vivo; pela nuvem passa pelo PC): até 4 min. */
 const LONGO = () => AbortSignal.timeout(240000)
-export const gerarCompra = (dados: { projetoId: string; pep: string; tipo: "servico" | "equipamento"; itens: import("./novaCompra").ItemApi[]; observacao?: string; datas?: Record<string, string> }) =>
+export const gerarCompra = (dados: { projetoId: string; pep: string; contrato?: string; tipo: "servico" | "equipamento"; itens: import("./novaCompra").ItemApi[]; observacao?: string; datas?: Record<string, string> }) =>
   chamar<CompraGerada>("/api/zeev/compra/gerar", { ...postar(dados), signal: LONGO() })
 export const validarCompra = (rc: RcZeev, projetoId: string, pep: string) =>
   chamar<{ ok: boolean; erros: string[]; avisos: string[]; resumo: { rotulo: string; valor: string }[] }>("/api/zeev/compra/validar", { ...postar({ rc, projetoId, pep }), signal: LONGO() })

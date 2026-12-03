@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import * as api from "@/lib/api"
 import { podeComprarZeev } from "@/lib/acesso"
 import { formatBRL } from "@/lib/format"
-import { pepsSugeridos, problemaDoPep, problemasDosItens, separarPorTipo, totalDaCompra, type ItemCompra, type TipoCompra } from "@/lib/novaCompra"
+import { FINAL_EQUIPAMENTO, pepAutomatico, pepsSugeridos, problemaDoPep, problemasDosItens, separarPorTipo, totalDaCompra, type ItemCompra, type TipoCompra } from "@/lib/novaCompra"
 import { cn } from "@/lib/utils"
 import { useCentral } from "@/store/useCentral"
 import { PadroesCompra } from "./PadroesCompra"
@@ -49,12 +49,20 @@ function NovaCompra({ projetoIdInicial, onFechar }: { projetoIdInicial?: string;
   const [projetoId, setProjetoId] = useState(projetoIdInicial ?? "")
   const projeto = ativos.find(p => p.id === projetoId)
   const [tipo, setTipo] = useState<TipoCompra>("servico")
-  // o projeto fica com o PEP raiz; a compra vai num PEP folha (até o último nível) debaixo dele
-  const sugestoesDe = (p?: typeof projeto) => (p ? pepsSugeridos(p, (pepsSap ?? []).map(x => x.pep)) : [])
-  /** O cadastro já completo, ou a única folha do SAP; senão a pessoa escolhe. */
-  const pepPadrao = (p?: typeof projeto) => { const s = sugestoesDe(p); return p?.pep && p.pep.split(".").length >= 6 ? p.pep : s.length === 1 ? s[0] : "" }
-  const [pep, setPep] = useState(() => pepPadrao(projeto))
-  const sugeridos = sugestoesDe(projeto)
+  // empresas (contratos) de serviço, dos Padrões da compra
+  const [empresas, setEmpresas] = useState<api.EmpresaServico[]>([])
+  const [contrato, setContrato] = useState("")
+  const carregarEmpresas = () => api.lerPadroesCompra().then(p => { setEmpresas(p.servicos); if (p.servicos.length === 1) setContrato(p.servicos[0].nome) }).catch(() => setEmpresas([]))
+  useEffect(() => { carregarEmpresas() }, [])
+  const empresa = empresas.find(e => e.nome === contrato)
+  // o PEP inteiro sai sozinho: a área do projeto + o final do tipo (03 equipamento; no serviço, o da empresa)
+  const listaSap = useMemo(() => (pepsSap ?? []).map(x => x.pep), [pepsSap])
+  const final = tipo === "equipamento" ? FINAL_EQUIPAMENTO : (empresa?.final ?? "04")
+  const pepAuto = projeto ? pepAutomatico(projeto, listaSap, final) : null
+  const [pepManual, setPepManual] = useState<string | null>(null)
+  const pep = pepManual ?? pepAuto ?? ""
+  const setPep = (v: string) => setPepManual(v)
+  const sugeridos = projeto ? pepsSugeridos(projeto, listaSap) : []
   const [itens, setItens] = useState<ItemCompra[]>([vazio()])
   const [observacao, setObservacao] = useState("")
   const [passo, setPasso] = useState<Passo>("itens")
@@ -69,7 +77,11 @@ function NovaCompra({ projetoIdInicial, onFechar }: { projetoIdInicial?: string;
   const [padroes, setPadroes] = useState(false)
 
   const problemaPep = projeto ? problemaDoPep(pep, projeto) : null
-  const problemas = [...(projeto ? (problemaPep ? [problemaPep] : []) : ["Escolha o projeto"]), ...problemasDosItens(tipo, itens)]
+  const problemas = [
+    ...(projeto ? (problemaPep ? [problemaPep] : []) : ["Escolha o projeto"]),
+    ...(tipo === "servico" && !empresa ? [empresas.length ? "Escolha a empresa do serviço" : "Cadastre a empresa do serviço em Padrões da compra"] : []),
+    ...problemasDosItens(tipo, itens),
+  ]
   const total = totalDaCompra(itens)
   const muda = (i: number, x: Partial<ItemCompra>) => setItens(l => l.map((it, k) => (k === i ? { ...it, ...x } : it)))
 
@@ -77,7 +89,7 @@ function NovaCompra({ projetoIdInicial, onFechar }: { projetoIdInicial?: string;
     if (problemas.length || !projeto) return
     setOcupado("gerar"); setErro("")
     try {
-      const g = await api.gerarCompra({ projetoId: projeto.id, pep: pep.trim(), tipo, itens: separarPorTipo(itens), observacao })
+      const g = await api.gerarCompra({ projetoId: projeto.id, pep: pep.trim(), ...(tipo === "servico" ? { contrato } : {}), tipo, itens: separarPorTipo(itens), observacao })
       const { texto: t } = separarBloco(g.rc.valores.justificativa ?? "")
       setGerada(g); setTexto(t); setDescricoes(g.rc.linhas.map(l => l.descricao ?? ""))
       setDatas(Object.fromEntries(ROTULOS_DATAS.map(([k]) => [k, g.rc.valores[k] ?? ""])))
@@ -130,18 +142,26 @@ function NovaCompra({ projetoIdInicial, onFechar }: { projetoIdInicial?: string;
             <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
               <label className="text-sm">
                 <span className="mb-1 block text-xs font-bold uppercase text-muted-foreground">Projeto</span>
-                <select className="h-9 w-full rounded-md border bg-transparent px-2 text-sm" value={projetoId} onChange={e => { setProjetoId(e.target.value); setPep(pepPadrao(ativos.find(p => p.id === e.target.value))) }}>
+                <select className="h-9 w-full rounded-md border bg-transparent px-2 text-sm" value={projetoId} onChange={e => { setProjetoId(e.target.value); setPepManual(null) }}>
                   <option value="">Escolha o projeto...</option>
                   {ativos.map(p => <option key={p.id} value={p.id}>{p.nome}{p.pep ? ` · ${p.pep}` : " · sem PEP"}</option>)}
                 </select>
               </label>
-              {projeto && (
+              {projeto && (pepManual === null && pepAuto ? (
+                <p className="text-sm sm:col-span-2">
+                  <span className="text-xs font-bold uppercase text-muted-foreground">PEP da compra: </span>
+                  <span className="font-mono font-semibold">{pepAuto}</span>
+                  <span className="text-xs text-muted-foreground"> (montado pela Central) </span>
+                  <button type="button" className="text-xs font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setPepManual(pepAuto)}>trocar</button>
+                </p>
+              ) : (
                 <label className="text-sm sm:col-span-2">
                   <span className="mb-1 block text-xs font-bold uppercase text-muted-foreground">PEP da compra (até o último nível)</span>
                   <Input list="peps-da-compra" className="font-mono" placeholder={`${projeto.pep ?? "000-X.00.0.00000"}.000.00`} value={pep} onChange={e => setPep(e.target.value)} />
                   <datalist id="peps-da-compra">{sugeridos.map(x => <option key={x} value={x} />)}</datalist>
+                  {pepManual !== null && pepAuto && <button type="button" className="mt-1 text-xs font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setPepManual(null)}>voltar ao automático ({pepAuto})</button>}
                 </label>
-              )}
+              ))}
               <fieldset className="text-sm">
                 <legend className="mb-1 text-xs font-bold uppercase text-muted-foreground">Tipo</legend>
                 <div className="inline-flex rounded-md border p-0.5">
@@ -153,6 +173,15 @@ function NovaCompra({ projetoIdInicial, onFechar }: { projetoIdInicial?: string;
                   ))}
                 </div>
               </fieldset>
+              {tipo === "servico" && (
+                <label className="text-sm sm:col-span-2">
+                  <span className="mb-1 block text-xs font-bold uppercase text-muted-foreground">Empresa (contrato)</span>
+                  <select className="h-9 w-full rounded-md border bg-transparent px-2 text-sm" value={contrato} onChange={e => setContrato(e.target.value)}>
+                    <option value="">{empresas.length ? "Escolha a empresa..." : "Nenhuma cadastrada: abra Padrões da compra"}</option>
+                    {empresas.map(e => <option key={e.nome} value={e.nome}>{e.nome}{e.contrato_sap ? ` · contrato ${e.contrato_sap}` : ""}</option>)}
+                  </select>
+                </label>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -277,7 +306,7 @@ function NovaCompra({ projetoIdInicial, onFechar }: { projetoIdInicial?: string;
           </div>
         )}
       </DialogContent>
-      {padroes && <PadroesCompra onFechar={() => setPadroes(false)} />}
+      {padroes && <PadroesCompra onFechar={() => { setPadroes(false); carregarEmpresas() }} />}
     </Dialog>
   )
 }

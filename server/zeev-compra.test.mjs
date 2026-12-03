@@ -8,7 +8,7 @@ const PEP = "504-E.99.9.00001.703.03"
 const projeto = { nome: "Projeto Teste", pep: PEP }
 const CHAVES = ["gestor_tecnico", "conta_contabil", "grupo_mercadoria", "gestor_contrato", "orgao", "atividade", "processo_area", "codigo_servico", "contrato_sap", "projeto", "organizacao_compra"]
 const padroes = {
-  servico: { gestor_tecnico: "Fulano", conta_contabil: "Conta X", grupo_mercadoria: "GM1", gestor_contrato: "123", orgao: "Eng", atividade: "A1", processo_area: "P1", codigo_servico: "S1", contrato_sap: "x - Outro", projeto: "Proj Zeev" },
+  servicos: [{ nome: "Empresa A", final: "01", gestor_tecnico: "Fulano", conta_contabil: "Conta X", grupo_mercadoria: "GM1", gestor_contrato: "123", orgao: "Eng", atividade: "A1", processo_area: "P1", codigo_servico: "S1", contrato_sap: "x - Outro", projeto: "Proj Zeev" }],
   equipamento: { gestor_tecnico: "Fulano", conta_contabil: "Conta Y", organizacao_compra: "CR60", projeto: "Proj Zeev" },
 }
 
@@ -106,13 +106,13 @@ describe("criarPadroesCompra", () => {
   const dados = () => fs.mkdtempSync(path.join(os.tmpdir(), "central-zeev-"))
   it("sem arquivo devolve vazio; gravar e ler devolvem o mesmo", async () => {
     const p = criarPadroesCompra({ dados: dados(), chaves: CHAVES })
-    expect(await p.ler()).toEqual({ servico: {}, equipamento: {} })
+    expect(await p.ler()).toEqual({ servicos: [], equipamento: {} })
     await p.gravar(padroes)
     expect(await p.ler()).toEqual(padroes)
   })
   it("chave fora da lista é recusada", async () => {
     const p = criarPadroesCompra({ dados: dados(), chaves: CHAVES })
-    await expect(p.gravar({ servico: { x: "1" }, equipamento: {} })).rejects.toThrow("Campo desconhecido: x")
+    await expect(p.gravar({ servicos: [{ nome: "A", final: "01", x: "1" }], equipamento: {} })).rejects.toThrow("Campo desconhecido: x")
   })
 })
 
@@ -235,7 +235,7 @@ describe("MCP do Zeev em ZEEV_MCP_DIR", () => {
     process.env.ZEEV_MCP_DIR = dir
     try {
       const p = criarPadroesCompra({ dados: fs.mkdtempSync(path.join(os.tmpdir(), "dados-")) })
-      expect(await p.gravar({ servico: { so_daqui: "1" } })).toEqual({ servico: { so_daqui: "1" }, equipamento: {} })
+      expect(await p.gravar({ equipamento: { so_daqui: "1" } })).toEqual({ servicos: [], equipamento: { so_daqui: "1" } })
     } finally { if (antes === undefined) delete process.env.ZEEV_MCP_DIR; else process.env.ZEEV_MCP_DIR = antes }
   })
 })
@@ -246,5 +246,41 @@ describe("pedidoTextos", () => {
     const t = pedidoTextos({ tipo: "equipamento", itens: [{ descricao: "Cabo" }], projeto: { nome: "Projeto Teste" } })
     expect(t).toContain("Não invente motivo")
     expect(t).toContain("Se não houver observação, diga apenas o que é e para que serve no projeto")
+  })
+})
+
+describe("serviço por empresa (contrato) — 03/12/2026", () => {
+  const dois = { ...padroes, servicos: [padroes.servicos[0], { nome: "Empresa B", final: "04", organizacao_compra: "CR60", conta_contabil: "Conta M", codigo_servico: "S2", contrato_sap: "y" }] }
+  const itens = [{ descricao: "Montagem", quantidade: 1, valor: 100 }]
+  const textos = { justificativa: "J.", descricoes: ["Montagem"] }
+  it("a empresa escolhida define organização, conta, código do serviço e contrato", () => {
+    const rc = montarRc({ tipo: "servico", contrato: "Empresa B", itens, projeto, padroes: dois, textos, consultor: "Ana", hoje: "2026-12-03" })
+    expect(rc.valores).toMatchObject({ organizacao_compra: "CR60", conta_contabil: "Conta M" })
+    expect(rc.linhas[0]).toMatchObject({ codigo_servico: "S2", contrato_sap: "y" })
+  })
+  it("com várias empresas e nenhuma escolhida: pede a empresa", () => {
+    expect(() => montarRc({ tipo: "servico", itens, projeto, padroes: dois, textos, consultor: "Ana", hoje: "2026-12-03" })).toThrow("Escolha a empresa do serviço")
+  })
+  it("sem organização na empresa: CR11", () => {
+    const rc = montarRc({ tipo: "servico", contrato: "Empresa A", itens, projeto, padroes: dois, textos, consultor: "Ana", hoje: "2026-12-03" })
+    expect(rc.valores.organizacao_compra).toBe("CR11")
+  })
+  it("padrões: o arquivo antigo (um serviço só) vira uma empresa; gravar confere nome e final", async () => {
+    const dados = fs.mkdtempSync(path.join(os.tmpdir(), "padroes-"))
+    fs.mkdirSync(path.join(dados, "zeev"))
+    fs.writeFileSync(path.join(dados, "zeev", "padroes-compra.json"), JSON.stringify({ servico: { conta_contabil: "C" }, equipamento: {} }))
+    const p = criarPadroesCompra({ dados, chaves: CHAVES })
+    expect(await p.ler()).toEqual({ servicos: [{ nome: "Serviço", final: "04", conta_contabil: "C" }], equipamento: {} })
+    await expect(p.gravar({ servicos: [{ nome: " ", final: "01" }], equipamento: {} })).rejects.toThrow("Dê um nome à empresa 1")
+    await expect(p.gravar({ servicos: [{ nome: "A", final: "09" }], equipamento: {} })).rejects.toThrow("Final do PEP inválido em A")
+    await expect(p.gravar({ servicos: [{ nome: "A", final: "01" }, { nome: "a", final: "04" }], equipamento: {} })).rejects.toThrow("Empresa repetida: a")
+    expect(await p.gravar({ servicos: [{ nome: "A", final: "01", conta_contabil: "C" }], equipamento: { projeto: "P" } })).toEqual({ servicos: [{ nome: "A", final: "01", conta_contabil: "C" }], equipamento: { projeto: "P" } })
+  })
+  it("conferir aceita organização de compra da empresa (não é mais fixa CR11)", async () => {
+    const RAIZ = { id: "p_teste", nome: "Projeto Teste", pep: "504-E.99.9.00001" }
+    const z = criarZeevCompra({ perguntar: async () => '{"justificativa":"T.","descricoes":["M"]}', importarMcp: async () => ({}), padroes: { ler: async () => dois }, consultor: "Ana", hoje: () => "2026-12-03" })
+    const ctx = { projeto: RAIZ, pep: "504-E.99.9.00001.771.04" }
+    const { rc } = await z.gerar({ ...ctx, tipo: "servico", contrato: "Empresa B", itens })
+    expect(() => z.conferir(rc, ctx)).not.toThrow()
   })
 })

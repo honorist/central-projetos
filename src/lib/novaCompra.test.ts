@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { lerValorBR, pepsSugeridos, problemaDoPep, problemasDosItens, separarPorTipo, totalDaCompra, type ItemCompra } from "./novaCompra"
+import { lerValorBR, pepAutomatico, pepsSugeridos, problemaDoPep, problemasDosItens, separarPorTipo, totalDaCompra, type ItemCompra } from "./novaCompra"
 import type { Projeto } from "./tipos"
 
 describe("lerValorBR (mesma regra do servidor)", () => {
@@ -59,5 +59,22 @@ describe("pepsSugeridos", () => {
   it("os PEPs completos do SAP debaixo do projeto, sem repetir", () => {
     const p = { id: "p_x", nome: "X", pep: "504-E.99.9.00001" } as unknown as Projeto
     expect(pepsSugeridos(p, ["504-E.99.9.00001", "504-E.99.9.00001.703.03", "504-E.99.9.00001.703.03", "504-E.11.1.00002.703.03"])).toEqual(["504-E.99.9.00001.703.03"])
+  })
+})
+
+describe("pepAutomatico", () => {
+  const p = { id: "p_x", nome: "X", pep: "504-E.99.9.00001" } as unknown as Projeto
+  it("raiz + a área do SAP + o final do tipo", () => {
+    expect(pepAutomatico(p, ["504-E.99.9.00001", "504-E.99.9.00001.771"], "03")).toBe("504-E.99.9.00001.771.03")
+  })
+  it("cadastro já na área: usa direto", () => {
+    expect(pepAutomatico({ ...p, pep: "504-E.99.9.00001.771" }, [], "01")).toBe("504-E.99.9.00001.771.01")
+  })
+  it("folhas do SAP também mostram a área", () => {
+    expect(pepAutomatico(p, ["504-E.99.9.00001.771.02"], "04")).toBe("504-E.99.9.00001.771.04")
+  })
+  it("sem área ou com mais de uma: null (a pessoa escolhe)", () => {
+    expect(pepAutomatico(p, ["504-E.99.9.00001"], "03")).toBeNull()
+    expect(pepAutomatico(p, ["504-E.99.9.00001.771", "504-E.99.9.00001.773"], "03")).toBeNull()
   })
 })

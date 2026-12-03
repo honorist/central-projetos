@@ -66,3 +66,21 @@ export function problemaDoPep(pep: string, p: Projeto): string | null {
 /** Sugestões para o campo: os PEPs completos do SAP que são do projeto, sem repetir. */
 export const pepsSugeridos = (p: Projeto, pepsSap: string[]) =>
   [...new Set(pepsSap.filter(x => pepCompleto(x) && pepPertence(x, p)))].sort()
+
+/** Final do PEP folha pela estrutura do SAP: 01 Engenharia, 02 Materiais, 03 Equipamentos, 04 Serviços, 05 Gerenciamento. */
+export const FINAL_EQUIPAMENTO = "03"
+
+/**
+ * O PEP inteiro da compra, sem a pessoa digitar (pedido do usuário, 03/12/2026): a área do projeto (o nível
+ * debaixo da raiz, ex.: 504-E.99.9.00001.771, do cadastro ou dos PEPs do SAP) mais o final do tipo de compra.
+ * null quando não dá para saber a área (nenhuma ou mais de uma).
+ */
+export function pepAutomatico(p: Projeto, pepsSap: string[], final: string): string | null {
+  const areas = new Set<string>()
+  for (const x of [p.pep ?? "", ...(p.pepsFilhos ?? []), ...pepsSap]) {
+    const partes = x.trim().split(".")
+    if (partes.length < 5 || !pepPertence(x, p)) continue
+    areas.add(partes.slice(0, 5).join("."))
+  }
+  return areas.size === 1 ? `${[...areas][0]}.${final}` : null
+}

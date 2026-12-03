@@ -31,11 +31,11 @@ export function criarRotasZeevCompra({ zeevCompra, padroes, armazem, auditar }) 
       return true
     }
     if (c === "gerar" && m === "POST") {
-      const { projetoId, pep, tipo, itens, observacao, datas } = await corpo(req)
+      const { projetoId, pep, tipo, contrato, itens, observacao, datas } = await corpo(req)
       // nome e PEP raiz sempre do cadastro do projeto; o PEP folha escolhido tem de estar debaixo dele
       const projeto = await projetoDe(projetoId)
       if (!projeto) { responder(res, 404, { erro: "Projeto não encontrado" }); return true }
-      responder(res, 200, await zeevCompra.gerar({ projeto, pep, tipo, itens, observacao, datas }))
+      responder(res, 200, await zeevCompra.gerar({ projeto, pep, tipo, contrato, itens, observacao, datas }))
       return true
     }
     if ((c === "validar" || c === "preencher") && m === "POST") {

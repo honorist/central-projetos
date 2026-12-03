@@ -62,6 +62,9 @@ export function pepDaCompra(projeto, pep) {
   return t
 }
 
+/** Final do PEP folha (estrutura do SAP): 01 Engenharia, 02 Materiais, 03 Equipamentos, 04 Serviços, 05 Gerenciamento. */
+export const FINAIS_SERVICO = ["01", "04", "05"]
+
 const CHAVES_DATAS = ["data_remessa", "inicio_servico", "termino_servico"]
 /** Só as três datas, em dd/mm/aaaa (o resto dos valores é da Central). */
 export function conferirDatas(datas) {
@@ -75,9 +78,9 @@ export function conferirDatas(datas) {
 }
 
 const TIPO_REQ = { servico: "ZRSV", equipamento: "ZRDT" }
-/** Campos do formulário que vêm da tela Padrões, por tipo: [cabeçalho, linha]. */
+/** Campos do formulário que vêm da tela Padrões, por tipo: [cabeçalho, linha]. No serviço, por empresa (contrato). */
 const DOS_PADROES = {
-  servico: [["gestor_tecnico", "conta_contabil", "grupo_mercadoria", "gestor_contrato", "orgao", "atividade", "processo_area"], ["codigo_servico", "contrato_sap", "projeto"]],
+  servico: [["gestor_tecnico", "conta_contabil", "grupo_mercadoria", "gestor_contrato", "orgao", "atividade", "processo_area", "organizacao_compra"], ["codigo_servico", "contrato_sap", "projeto"]],
   equipamento: [["gestor_tecnico", "conta_contabil", "organizacao_compra"], ["projeto"]],
 }
 
@@ -96,8 +99,18 @@ export function datasPadrao(hoje) {
 const soPreenchidos = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ""))
 
 /** A RC-CAPEX pronta para o zeev_preencher (valores e linhas pelas chaves do processos/rc-capex.json). */
-export function montarRc({ tipo, itens, projeto, padroes, textos, consultor, hoje, datas }) {
-  const pad = padroes?.[tipo] ?? {}
+/** Os padrões do serviço vêm da empresa escolhida; com uma empresa só, ela vale sem escolher. */
+export function padroesDoTipo(padroes, tipo, contrato) {
+  if (tipo !== "servico") return padroes?.equipamento ?? {}
+  const lista = padroes?.servicos ?? []
+  const nome = String(contrato ?? "").trim().toLowerCase()
+  const achada = nome ? lista.find(c => c.nome.toLowerCase() === nome) : lista.length === 1 ? lista[0] : undefined
+  if (!achada) throw new ErroValidacao(lista.length ? "Escolha a empresa do serviço" : "Cadastre a empresa do serviço em Padrões da compra")
+  return achada
+}
+
+export function montarRc({ tipo, contrato, itens, projeto, padroes, textos, consultor, hoje, datas }) {
+  const pad = padroesDoTipo(padroes, tipo, contrato)
   const [cab, lin] = DOS_PADROES[tipo]
   const valores = soPreenchidos({
     tipo_requisicao: TIPO_REQ[tipo],
@@ -105,7 +118,7 @@ export function montarRc({ tipo, itens, projeto, padroes, textos, consultor, hoj
     centro: "4901",
     grupo_compradores: "G31",
     ...Object.fromEntries(cab.map(k => [k, pad[k]])),
-    ...(tipo === "servico" ? { organizacao_compra: "CR11" } : {}),
+    ...(tipo === "servico" ? { organizacao_compra: pad.organizacao_compra || "CR11" } : {}),
     ...datasPadrao(hoje),
     ...(datas ?? {}),
     justificativa: `${textos.justificativa.trim()}\n\n${blocoFinal({ projeto: projeto.nome, pep: projeto.pep, consultor })}`,
@@ -184,22 +197,35 @@ export function criarPadroesCompra({ dados, chaves }) {
     async ler() {
       try {
         const j = JSON.parse(await fs.readFile(arquivo, "utf8"))
-        return { servico: j.servico ?? {}, equipamento: j.equipamento ?? {} }
+        // o arquivo antigo tinha um serviço só: vira uma empresa
+        const servicos = Array.isArray(j.servicos) ? j.servicos : j.servico ? [{ nome: "Serviço", final: "04", ...j.servico }] : []
+        return { servicos, equipamento: j.equipamento ?? {} }
       } catch (e) {
-        if (e.code === "ENOENT") return { servico: {}, equipamento: {} }
+        if (e.code === "ENOENT") return { servicos: [], equipamento: {} }
         throw e
       }
     },
     async gravar(p) {
       const ok = await aceitas()
-      const limpo = {}
-      for (const tipo of ["servico", "equipamento"]) {
-        limpo[tipo] = {}
-        for (const [k, v] of Object.entries(p?.[tipo] ?? {})) {
+      const campos = o => {
+        const r = {}
+        for (const [k, v] of Object.entries(o ?? {})) {
           if (!ok.includes(k)) throw new ErroValidacao(`Campo desconhecido: ${k}`)
-          if (String(v ?? "").trim()) limpo[tipo][k] = String(v).trim()
+          if (String(v ?? "").trim()) r[k] = String(v).trim()
         }
+        return r
       }
+      const vistos = new Set()
+      const servicos = (Array.isArray(p?.servicos) ? p.servicos : []).map((c, i) => {
+        const { nome, final, ...resto } = c ?? {}
+        const n = String(nome ?? "").trim()
+        if (!n) throw new ErroValidacao(`Dê um nome à empresa ${i + 1}`)
+        if (vistos.has(n.toLowerCase())) throw new ErroValidacao(`Empresa repetida: ${n}`)
+        vistos.add(n.toLowerCase())
+        if (!FINAIS_SERVICO.includes(String(final))) throw new ErroValidacao(`Final do PEP inválido em ${n}`)
+        return { nome: n, final: String(final), ...campos(resto) }
+      })
+      const limpo = { servicos, equipamento: campos(p?.equipamento) }
       await gravarAtomico(arquivo, limpo)
       return limpo
     },
@@ -251,7 +277,7 @@ export function criarZeevCompra({ perguntar, importarMcp = importarPadrao, padro
   const mcp = async () => (await importarMcp()).prepararOuPreencher
   return {
     /** Monta a RC: itens conferidos, textos pela IA (ou o modelo) e os campos fixos e dos padrões. */
-    async gerar({ projeto: cadastro, pep, tipo, itens, observacao, datas }) {
+    async gerar({ projeto: cadastro, pep, tipo, contrato, itens, observacao, datas }) {
       if (!cadastro?.nome) throw new ErroValidacao("Projeto não encontrado")
       // o PEP do bloco e das linhas é o folha escolhido; o cadastro do projeto fica com a raiz
       const projeto = { ...cadastro, pep: pepDaCompra(cadastro, pep ?? cadastro.pep) }
@@ -265,7 +291,7 @@ export function criarZeevCompra({ perguntar, importarMcp = importarPadrao, padro
         motorTexto = "modelo"
         avisoTexto = `Texto modelo: a IA não respondeu (${String(e?.message ?? e).slice(0, 200)})`
       }
-      const rc = montarRc({ tipo, itens: ok, projeto, padroes: await padroes.ler(), textos, consultor, hoje: hoje(), datas: datasOk })
+      const rc = montarRc({ tipo, itens: ok, projeto, padroes: await padroes.ler(), textos, consultor, hoje: hoje(), datas: datasOk, contrato })
       return { rc, textos, motorTexto, ...(avisoTexto ? { avisoTexto } : {}) }
     },
     /**
@@ -278,7 +304,7 @@ export function criarZeevCompra({ perguntar, importarMcp = importarPadrao, padro
       const v = rc.valores ?? {}
       const tipo = Object.keys(TIPO_REQ).find(t => TIPO_REQ[t] === v.tipo_requisicao)
       if (!tipo) throw new ErroValidacao("Tipo de compra inválido")
-      const fixos = { tipo_projeto: "Carteira de engenharia", centro: "4901", grupo_compradores: "G31", ...(tipo === "servico" ? { organizacao_compra: "CR11" } : {}) }
+      const fixos = { tipo_projeto: "Carteira de engenharia", centro: "4901", grupo_compradores: "G31" }
       for (const [k, val] of Object.entries(fixos)) if (v[k] !== val) throw new ErroValidacao(`O campo ${k} é fixo da Central`)
       conferirDatas(Object.fromEntries(CHAVES_DATAS.filter(k => k in v).map(k => [k, v[k]])))
       const bloco = blocoFinal({ projeto: projeto.nome, pep: p, consultor })
