@@ -49,8 +49,8 @@ describe("alertasDoProjeto", () => {
     expect(alertasDoProjeto({ ...base, docs })[0]).toMatchObject({ nivel: "perigo", titulo: "1 documento(s) parado(s) há 15+ dias", irPara: "Documentos" })
   })
   it("documento parado diz com quem está e o botão é cobrar", () => {
-    const docs = [{ item: "A", diasParado: 20, comQuem: "Contratada" }, { item: "B", diasParado: 16, comQuem: "Contratada" }, { item: "C", diasParado: 15, comQuem: "Cliente" }] as GdItem[]
-    expect(alertasDoProjeto({ ...base, docs })[0]).toMatchObject({ detalhe: "Com Contratada (2), Cliente (1).", acao: "cobrar" })
+    const docs = [{ item: "A", diasParado: 20, comQuem: "Contratada" }, { item: "B", diasParado: 16, comQuem: "Contratada" }, { item: "C", diasParado: 15, comQuem: "Cliente, Contratada" }] as GdItem[]
+    expect(alertasDoProjeto({ ...base, docs })[0]).toMatchObject({ detalhe: "Com Contratada (3), Cliente (1).", acao: "cobrar" })
   })
   it("pasta da norma vazia em etapa já passada: perigo, leva aos Arquivos", () => {
     const norma = [{ chave: "02", rotulo: "Termo de Abertura", etapa: "Planejamento", arquivos: 0, situacao: "falta" }, { chave: "13/06", rotulo: "Comissionamento", etapa: "Comissionamento", arquivos: 0, situacao: "pendente" }] as const

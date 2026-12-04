@@ -5,6 +5,7 @@
 import { LIMITES_SAUDE, type PrevisaoSaldo } from "./saudeProjeto"
 import { diasEntre, tarefaAtrasada, type Financeiro } from "./vinculos"
 import { ehCompra, etapaAtual, primeiraLinha } from "./zeev"
+import { comQuemEsta, DIAS_DOC_PERIGO } from "./frentesProjeto"
 import type { LinhaNorma } from "./normaProjeto"
 import type { AvancoFisico, GdItem, Projeto, SapRc, Tarefa, ZeevItem } from "./tipos"
 
@@ -25,8 +26,7 @@ export interface RcEmAprovacao {
   dias?: number
 }
 
-/** Documento parado há tantos dias vira perigo. */
-export const DIAS_DOC_PERIGO = 15
+export { DIAS_DOC_PERIGO }
 /** Físico abaixo disto (p.p.) é perigo; entre isto e zero, aviso (as mesmas cores da tela Hoje). */
 const DESVIO_PERIGO = -5
 
@@ -94,9 +94,7 @@ export function alertasDoProjeto(e: {
 
   const parados = docs.filter(d => !d.concluido && (d.diasParado ?? 0) >= DIAS_DOC_PERIGO)
   if (parados.length) {
-    const quem = new Map<string, number>()
-    for (const d of parados) if (d.comQuem) quem.set(d.comQuem, (quem.get(d.comQuem) ?? 0) + 1)
-    const com = [...quem].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, q]) => `${n} (${q})`).join(", ")
+    const com = comQuemEsta(parados).slice(0, 3).map(([n, q]) => `${n} (${q})`).join(", ")
     add("docs", "perigo", `${parados.length} documento(s) parado(s) há ${DIAS_DOC_PERIGO}+ dias`, "Documentos", com ? `Com ${com}.` : undefined)
   }
 

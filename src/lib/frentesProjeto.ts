@@ -2,7 +2,7 @@
 // Só as contas; a tela está em components/projeto/FrentesProjeto. As frentes sem dados ficam cinza, à vista,
 // para o usuário saber que a Central ainda não olha aquilo.
 
-import { DIAS_DOC_PERIGO, type RcEmAprovacao } from "./atencaoProjeto"
+import type { RcEmAprovacao } from "./atencaoProjeto"
 import { resumoDocumentos, type EtapaNorma, type LinhaNorma } from "./normaProjeto"
 import { LIMITES_SAUDE, type PrevisaoSaldo } from "./saudeProjeto"
 import type { Financeiro } from "./vinculos"
@@ -14,14 +14,15 @@ export interface Frente { id: IdFrente; rotulo: string; tom: TomFrente; texto: s
 export interface NormaLida { etapa: EtapaNorma; linhas: LinhaNorma[]; cortado?: boolean }
 
 const DIAS_DOC_AVISO = 7
+/** Documento parado há tantos dias vira perigo. */
+export const DIAS_DOC_PERIGO = 15
 const SEM_DADOS = "Ainda não acompanhado pela Central"
 
-/** Quem está com mais documentos: "Fulano (3)". */
-export function maisCom(docs: GdItem[]): string | undefined {
+/** Quantos documentos estão com cada pessoa, mais primeiro. O "com quem" do GreenDocs pode trazer várias pessoas separadas por vírgula. */
+export function comQuemEsta(docs: GdItem[]): [string, number][] {
   const conta = new Map<string, number>()
-  for (const d of docs) if (d.comQuem) conta.set(d.comQuem, (conta.get(d.comQuem) ?? 0) + 1)
-  const [topo] = [...conta].sort((a, b) => b[1] - a[1])
-  return topo ? `${topo[0]} (${topo[1]})` : undefined
+  for (const d of docs) for (const n of (d.comQuem ?? "").split(",").map(x => x.trim()).filter(Boolean)) conta.set(n, (conta.get(n) ?? 0) + 1)
+  return [...conta].sort((a, b) => b[1] - a[1])
 }
 
 export function frentesDoProjeto(e: {
@@ -45,7 +46,8 @@ export function frentesDoProjeto(e: {
   {
     const p7 = docs.filter(d => (d.diasParado ?? 0) >= DIAS_DOC_AVISO).length
     const p15 = docs.filter(d => (d.diasParado ?? 0) >= DIAS_DOC_PERIGO).length
-    const quem = maisCom(docs)
+    const [topo] = comQuemEsta(docs)
+    const quem = topo && `${topo[0]} (${topo[1]})`
     if (!docs.length) add("desenhos", "Desenhos e documentos", "ok", ["Nenhum documento pendente no GreenDocs"])
     else add("desenhos", "Desenhos e documentos", p15 ? "perigo" : p7 ? "aviso" : "ok", [`${docs.length} pendentes`, p7 > 0 && `${p7} parados há ${DIAS_DOC_AVISO}+ dias`, quem && `mais com ${quem}`])
   }
@@ -68,7 +70,7 @@ export function frentesDoProjeto(e: {
   else {
     const curto = !previsao?.jaEstourou && previsao?.emDias !== undefined && previsao.emDias <= LIMITES_SAUDE.diasPrevisao
     add("financeiro", "Financeiro", fin.saldo < 0 || previsao?.jaEstourou ? "perigo" : curto ? "aviso" : "ok", [
-      `${Math.round(fin.consumoPct)}% do orçamento usado`,
+      `${fin.budget > 0 ? Math.round(((fin.real + fin.compromisso) / fin.budget) * 100) : 0}% do orçamento comprometido`,
       fin.saldo < 0 ? "saldo negativo" : previsao?.jaEstourou ? "saldo estoura no ritmo atual" : curto && `saldo acaba em ~${previsao!.emDias} dias`,
     ])
   }

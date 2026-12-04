@@ -32,6 +32,10 @@ describe("frentesDoProjeto", () => {
     expect(f({ ...base, docs: [docs[1]] }, "desenhos").tom).toBe("aviso")
     expect(f(base, "desenhos")).toMatchObject({ tom: "ok", texto: "Nenhum documento pendente no GreenDocs" })
   })
+  it("documento com várias pessoas conta uma vez para cada uma", () => {
+    const docs = [{ item: "A", comQuem: "Ana, Rui" }, { item: "B", comQuem: "Rui" }] as GdItem[]
+    expect(f({ ...base, docs }, "desenhos").texto).toBe("2 pendentes · mais com Rui (2)")
+  })
   it("compras: RC velha é perigo, RC nova é aviso, sem coleta fica cinza", () => {
     const rc = (dias: number) => ({ numero: "1", origem: "SAP", descricao: "", etapa: "", dias }) as RcEmAprovacao
     expect(f({ ...base, rcs: [rc(40), rc(2)] }, "compras")).toMatchObject({ tom: "perigo", texto: "2 RC(s) em aprovação, 1 há 30+ dias · 0 pedido(s) emitido(s)" })
@@ -40,9 +44,9 @@ describe("frentesDoProjeto", () => {
     expect(f({ ...base, fin: fin({ temDados: false }) }, "compras")).toMatchObject({ tom: "vazio", texto: "Sem coleta do SAP para este projeto" })
   })
   it("financeiro: saldo negativo é perigo; previsão curta é aviso", () => {
-    expect(f({ ...base, fin: fin({ saldo: -1, consumoPct: 101 }) }, "financeiro")).toMatchObject({ tom: "perigo", texto: "101% do orçamento usado · saldo negativo" })
-    expect(f({ ...base, previsao: { data: "2027-01-01", jaEstourou: false, emDias: 30 } }, "financeiro")).toMatchObject({ tom: "aviso", texto: "20% do orçamento usado · saldo acaba em ~30 dias" })
-    expect(f(base, "financeiro")).toMatchObject({ tom: "ok", texto: "20% do orçamento usado" })
+    expect(f({ ...base, fin: fin({ saldo: -1, real: 91 }) }, "financeiro")).toMatchObject({ tom: "perigo", texto: "101% do orçamento comprometido · saldo negativo" })
+    expect(f({ ...base, previsao: { data: "2027-01-01", jaEstourou: false, emDias: 30 } }, "financeiro")).toMatchObject({ tom: "aviso", texto: "20% do orçamento comprometido · saldo acaba em ~30 dias" })
+    expect(f(base, "financeiro")).toMatchObject({ tom: "ok", texto: "20% do orçamento comprometido" })
   })
   it("tags, chegadas e EAP ainda não têm dados: cinza", () => {
     for (const id of ["tags", "chegadas", "eap"]) expect(f(base, id)).toMatchObject({ tom: "vazio", texto: "Ainda não acompanhado pela Central" })
