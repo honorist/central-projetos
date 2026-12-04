@@ -1,3 +1,15 @@
 [
-  { "versao": "1.9.0", "data": "2026-12-02", "titulo": "Versão no topo", "itens": ["O número da versão aparece ao lado do seu nome, no PC e na nuvem."] }
+  {
+    "versao": "0.1.0",
+    "data": "2026-12-04",
+    "titulo": "Numeração nova, com o que entrou nos últimos dias",
+    "itens": [
+      "Projeto: Resumo de situação (etapas da norma, onde agir, frentes e EAP pelos pacotes do cronograma) e aba Cadastro. Saíram as abas Notas e Histórico.",
+      "Projeto: aba Materiais (TAG, código SAP, pesquisa e reserva), chegadas de material pelo SAP e compra no Zeev a partir do item.",
+      "Zeev: Nova compra monta o PEP inteiro e escolhe a empresa do serviço.",
+      "Acesso: usuários com papel e telas liberadas por pessoa.",
+      "GreenDocs: o menu Documentos passou a se chamar GreenDocs, e desenho migrado para o Meridian conta como concluído.",
+      "Toda versão nova passa a ter nota aqui, em O que mudou, no menu com o seu nome."
+    ]
+  }
 ]

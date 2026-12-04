@@ -1,18 +1,19 @@
 {
   "name": "central-projetos",
   "private": true,
-  "version": "1.9.0",
+  "version": "0.1.0",
   "type": "module",
   "engines": {
     "node": "24.x"
   },
   "scripts": {
     "dev": "concurrently -k -n api,web \"node server/server.mjs\" \"vite --open\"",
-    "build": "tsc -b && vite build",
+    "build": "node scripts/conferir-versao.mjs && tsc -b && vite build",
     "start": "node --max-old-space-size=256 --max-semi-space-size=4 server/server.mjs",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "conferir:versao": "node scripts/conferir-versao.mjs --commit",
     "status:dev": "concurrently -k -n api,web \"node status-app/servidor.mjs\" \"vite -c vite.status.config.ts\"",
     "empacotar:status": "node scripts/empacotar-status.mjs"
   },
