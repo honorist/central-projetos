@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url"
 import { PASTA_CRONOGRAMAS, lerCronograma, listarCronogramas } from "./cronograma-ler.mjs"
 import { AVISO_REDE } from "../server/cronogramas.mjs"
 import { criarArmazem } from "../server/armazem.mjs"
+import { copiarCronogramas } from "../server/cronograma-copiar.mjs"
 
 const DADOS = process.env.CENTRAL_DADOS ?? path.resolve(import.meta.dirname, "..", "dados")
 
@@ -33,6 +34,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const { registros } = await criarArmazem(DADOS).listar("projetos")
     const r = await coletar({ projetos: registros })
     for (const a of r.alertas) console.log(`ALERTA: ${a}`)
+    // o cronograma ligado vai também para a pasta "03 – Cronogramas" de cada projeto (04/12/2026)
+    const copia = await copiarCronogramas(registros)
+    for (const e of copia.erros) console.log(`ALERTA: cópia do cronograma, ${e}`)
+    if (copia.copiados) console.log(`${copia.copiados} cronograma(s) copiado(s) para a pasta do projeto`)
     await fs.writeFile(saida, JSON.stringify({ ...r, pc: os.hostname() }))
     console.log(`${r.arquivos.length} cronogramas na pasta, ${Object.keys(r.resumos).length} lidos`)
   } catch (e) {
