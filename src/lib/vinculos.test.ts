@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { Projeto, Snapshots, Tarefa } from "./tipos"
 import {
   alocadosDoProjeto, compromissosDoProjeto, diasEntre, docsDoProjeto, documentosDoUsuario, emailsDoProjeto, fastDoProjeto, financeiroDoProjeto, normalizarPep,
-  pepPertence, projetoDoAssunto, raizesDoProjeto, rcAberta, sugerirTarefas, tarefaAtrasada, termosDoProjeto, textoTemPep, valorUsdDaRc, zeevDoProjeto,
+  pepPertence, projetoDoAssunto, raizesDoProjeto, rcAberta, realSemPedido, sugerirTarefas, tarefaAtrasada, termosDoProjeto, textoTemPep, valorUsdDaRc, zeevDoProjeto,
 } from "./vinculos"
 
 const base = { criadoEm: "2026-10-01T00:00:00Z", atualizadoEm: "2026-10-01T00:00:00Z" }
@@ -254,5 +254,19 @@ describe("vinculos não importa documentosPainel (ciclo vinculos > documentosPai
     const { default: src } = await import("./vinculos.ts?raw")
     expect(src).not.toMatch(/from "\.\/documentosPainel"/)
     expect(src).toMatch(/etapaEncerrada } from "\.\/greendocs"/)
+  })
+})
+
+describe("realizado sem pedido (Termopares, 04/12/2026: US$ 392 no PEP e nenhuma linha nas compras)", () => {
+  const ped = (realUsd: number) => ({ pedido: "36" + realUsd, realUsd })
+  it("o realizado do PEP que nenhum pedido explica vira valor a mostrar", () => {
+    expect(realSemPedido({ real: 392, moeda: "USD", pedidos: [ped(0)] })).toBe(392)
+    expect(realSemPedido({ real: 1000, pedidos: [ped(600.4), ped(100)] })).toBe(299.6)
+  })
+  it("pedidos explicam tudo (ou mais), arredondamento do SAP e carteira em R$: nada a mostrar", () => {
+    expect(realSemPedido({ real: 700, moeda: "USD", pedidos: [ped(700.4)] })).toBe(0)
+    expect(realSemPedido({ real: 700, moeda: "USD", pedidos: [ped(900)] })).toBe(0)
+    expect(realSemPedido({ real: 0, moeda: "USD", pedidos: [] })).toBe(0)
+    expect(realSemPedido({ real: 5000, moeda: "BRL", pedidos: [] })).toBe(0)
   })
 })

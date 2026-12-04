@@ -8,7 +8,7 @@ import { curvaDoProjeto, curvaEmUsd, previsaoEstouro } from "@/lib/sap-serie"
 import type { Projeto, SapPedido, SapRc } from "@/lib/tipos"
 import { useSerieSap } from "@/lib/useSerieSap"
 import { cn } from "@/lib/utils"
-import { financeiroDoProjeto, valorUsdDaRc, type Financeiro } from "@/lib/vinculos"
+import { financeiroDoProjeto, realSemPedido, valorUsdDaRc, type Financeiro } from "@/lib/vinculos"
 import { useCentral } from "@/store/useCentral"
 import { ArquivosPedido } from "../ArquivosPedido"
 import { BotaoAtualizar } from "../Atualizar"
@@ -40,7 +40,8 @@ export function BlocoFinanceiro({ p, fin: finProp }: { p: Projeto; fin?: Finance
   const serie = useMemo(() => curvaDoProjeto(serieBruta, p), [serieBruta, p])
   const previsao = useMemo(() => previsaoEstouro(serie), [serie])
   const cambio = snaps.sap?.cambio?.usdBrl
-  const compras = useMemo(() => montarCompras(fin.pedidos, fin.rcs, cambio), [fin.pedidos, fin.rcs, cambio])
+  const compras = useMemo(() => montarCompras(fin.pedidos, fin.rcs, cambio, realSemPedido(fin)), [fin, cambio])
+  const nPedidos = compras.filter(c => !c.semPedido).length
   const resumo = useMemo(() => resumoRcs(fin.rcs), [fin.rcs])
   // arquivos da pasta do projeto: a coluna "Arquivos" das compras liga cada pedido a contrato, proposta e medições
   const [arquivos, setArquivos] = useState<api.ArquivoProjeto[] | null>(null)
@@ -111,7 +112,7 @@ export function BlocoFinanceiro({ p, fin: finProp }: { p: Projeto; fin?: Finance
           {serie.at(-1)?.cambio && <p className="mt-1 text-xs text-muted-foreground">Câmbio do dia da última coleta: R$ {serie.at(-1)!.cambio!.toLocaleString("pt-BR", { minimumFractionDigits: 4 })} por US$ (PTAX do Banco Central).</p>}
         </Secao>
       )}
-      <Secao titulo={`Compras do projeto (${compras.length} pedidos)`} acao={<span className="text-xs text-muted-foreground">cada RC aprovada vira pedido; aqui aparece uma vez só</span>}>
+      <Secao titulo={`Compras do projeto (${nPedidos} pedidos${nPedidos < compras.length ? " + realizado sem pedido" : ""})`} acao={<span className="text-xs text-muted-foreground">cada RC aprovada vira pedido; aqui aparece uma vez só</span>}>
         <TabelaCompras compras={compras} cambio={cambio} p={p} arquivos={arquivos} />
       </Secao>
       <Secao titulo={`RCs aguardando pedido (${aguardando.length})`} acao={
@@ -162,10 +163,14 @@ interface Compra {
   compromissoUsd?: number
   realBrl?: number
   compromissoBrl?: number
+  /** linha do realizado do PEP que não tem pedido de compra (lançamento direto no SAP) */
+  semPedido?: boolean
 }
 
-/** Junta pedidos (partidas da S_ALR) e as RCs que viraram pedido: uma linha por pedido. */
-function montarCompras(pedidos: SapPedido[], rcs: SapRc[], cambio?: number): Compra[] {
+const SEM_PEDIDO = "sem pedido"
+
+/** Junta pedidos (partidas da S_ALR) e as RCs que viraram pedido: uma linha por pedido, mais a do realizado sem pedido. */
+function montarCompras(pedidos: SapPedido[], rcs: SapRc[], cambio?: number, semPedidoUsd = 0): Compra[] {
   const m = new Map<string, Compra>()
   for (const pd of pedidos) {
     m.set(pd.pedido, { pedido: pd.pedido, descricao: pd.descricao, fornecedor: pd.fornecedor, fornecedorCodigo: pd.fornecedorCodigo, rcs: [...(pd.rcs ?? [])], realUsd: pd.realUsd, compromissoUsd: pd.compromissoUsd, realBrl: pd.realBrl, compromissoBrl: pd.compromissoBrl })
@@ -182,6 +187,7 @@ function montarCompras(pedidos: SapPedido[], rcs: SapRc[], cambio?: number): Com
     if (rc.moeda !== "USD") c.valorRcBrl = (c.valorRcBrl ?? 0) + rc.valor
     m.set(rc.pedido, c)
   }
+  if (semPedidoUsd > 0) m.set(SEM_PEDIDO, { pedido: SEM_PEDIDO, semPedido: true, rcs: [], descricao: "Realizado lançado direto no PEP, sem pedido de compra", realUsd: semPedidoUsd })
   return [...m.values()].sort((a, b) => ((b.realUsd ?? 0) + (b.compromissoUsd ?? 0)) - ((a.realUsd ?? 0) + (a.compromissoUsd ?? 0)))
 }
 
@@ -208,14 +214,14 @@ function TabelaCompras({ compras, cambio, p, arquivos }: { compras: Compra[]; ca
         <tbody className="cp-cascata">
           {ordenadas.map(c => (
             <tr key={c.pedido} className="border-t">
-              <td className="py-1 font-mono text-xs font-semibold"><LinkPedido pedido={c.pedido} /></td>
-              <td className="text-xs"><SituacaoPedido pedido={c.pedido} status={statusPedidos?.[c.pedido]} /><LiberacaoDoPedido lib={liberacao?.[c.pedido]} /></td>
+              <td className="py-1 font-mono text-xs font-semibold">{c.semPedido ? <span className="text-muted-foreground" title="O SAP mostra este valor no Realizado do PEP, mas sem pedido de compra e sem partida individual na S_ALR (lançamento direto: reserva de material, ordem, rateio)">sem pedido</span> : <LinkPedido pedido={c.pedido} />}</td>
+              <td className="text-xs">{c.semPedido ? "-" : <><SituacaoPedido pedido={c.pedido} status={statusPedidos?.[c.pedido]} /><LiberacaoDoPedido lib={liberacao?.[c.pedido]} /></>}</td>
               <td className="max-w-72 truncate" title={c.descricao}>{c.descricao ?? "-"}</td>
               <td className="max-w-52 truncate text-xs" title={[c.fornecedor, c.fornecedorCodigo && `código ${c.fornecedorCodigo}`].filter(Boolean).join(" · ")}>
                 {c.fornecedor ?? (c.fornecedorCodigo ? `Fornecedor ${c.fornecedorCodigo}` : "-")}
               </td>
-              <td className="font-mono text-xs">{c.rcs.length ? <ListaLinks tipo="rc" numeros={c.rcs} /> : <span className="text-muted-foreground" title="Pedido sem RC (compra direta)">sem RC</span>}</td>
-              {p.pasta && <td>{arquivos ? <ArquivosPedido p={p} pedido={c.pedido} fornecedor={c.fornecedor} arquivos={arquivos} /> : <span className="text-xs text-muted-foreground">...</span>}</td>}
+              <td className="font-mono text-xs">{c.semPedido ? "-" : c.rcs.length ? <ListaLinks tipo="rc" numeros={c.rcs} /> : <span className="text-muted-foreground" title="Pedido sem RC (compra direta)">sem RC</span>}</td>
+              {p.pasta && <td>{c.semPedido ? null : arquivos ?<ArquivosPedido p={p} pedido={c.pedido} fornecedor={c.fornecedor} arquivos={arquivos} /> : <span className="text-xs text-muted-foreground">...</span>}</td>}
               <td className="text-right tabular-nums text-xs text-muted-foreground whitespace-nowrap">{v(c.valorRcUsd, c.valorRcBrl)}</td>
               <td className="text-right tabular-nums whitespace-nowrap">{v(c.realUsd, c.realBrl)}</td>
               <td className="text-right tabular-nums font-semibold whitespace-nowrap">{v(c.compromissoUsd, c.compromissoBrl)}</td>

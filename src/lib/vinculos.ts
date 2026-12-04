@@ -113,6 +113,18 @@ export function financeiroDoProjeto(p: Projeto, sap: Snapshots["sap"]): Financei
   }
 }
 
+/**
+ * Realizado do PEP (US$) que nenhum pedido explica: lançamento direto no PEP, sem pedido de compra, ou que
+ * a S_ALR não abre em partidas. As compras do projeto mostram esse valor numa linha própria, para todo
+ * desembolso aparecer na lista (Termopares, 04/12/2026: US$ 392 realizados e nenhuma linha). Menos de
+ * US$ 1 é arredondamento da carteira; carteira em R$ não compara com o real em US$ dos pedidos.
+ */
+export function realSemPedido(fin: Pick<Financeiro, "real" | "moeda" | "pedidos">): number {
+  if ((fin.moeda ?? "USD") !== "USD") return 0
+  const dif = Math.round((fin.real - fin.pedidos.reduce((s, p) => s + (p.realUsd ?? 0), 0)) * 100) / 100
+  return dif >= 1 ? dif : 0
+}
+
 /** Aberta = ainda falta alguma etapa de liberação ou ainda não virou pedido (status B na ME5A = pedido criado). */
 /** Reais por dólar aceitáveis entre o valor da RC em R$ e o US$ guardado (fora disso o US$ está errado). */
 export const FAIXA_CAMBIO = { min: 3.5, max: 7 }
