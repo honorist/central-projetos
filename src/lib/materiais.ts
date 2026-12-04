@@ -17,6 +17,8 @@ export interface ItemMaterial {
   criadoEm?: string
   /** O que voltou: o TAG criado, o código do material ou o número da reserva. */
   retorno?: string
+  /** Pedido de compra do SAP em que este material entrou (para acompanhar a chegada). */
+  pedido?: string
 }
 
 export const ROTULO_TIPO: Record<TipoMaterial, string> = { tag: "TAGs", codigo: "Códigos de material", reserva: "Pesquisa e reserva" }

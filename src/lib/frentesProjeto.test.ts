@@ -57,7 +57,12 @@ describe("frentesDoProjeto", () => {
     const materiais = [{ id: "i", tipo: "tag" as const, aba: "A", tagPai: "T", campos: {}, situacao: "a-pedir" as const }]
     expect(f({ ...base, materiais, hoje: "2026-12-04" }, "tags")).toMatchObject({ tom: "aviso", texto: "0 de 1 criados · 1 a pedir" })
   })
-  it("chegadas e EAP ainda não têm dados: cinza", () => {
-    for (const id of ["chegadas", "eap"]) expect(f(base, id)).toMatchObject({ tom: "vazio", texto: "Ainda não acompanhado pela Central" })
+  it("chegadas: sem coleta fica cinza; com pedidos, quantos chegaram", () => {
+    expect(f(base, "chegadas")).toMatchObject({ tom: "vazio", texto: "Sem coleta do SAP para este projeto" })
+    const chegadas = [{ pedido: "1", situacao: "entregue" as const }, { pedido: "2", situacao: "aguardando" as const }]
+    expect(f({ ...base, chegadas }, "chegadas")).toMatchObject({ tom: "aviso", texto: "1 de 2 pedidos entregues · 1 aguardando entrega" })
+  })
+  it("EAP ainda não tem dados: cinza", () => {
+    for (const id of ["eap"]) expect(f(base, id)).toMatchObject({ tom: "vazio", texto: "Ainda não acompanhado pela Central" })
   })
 })

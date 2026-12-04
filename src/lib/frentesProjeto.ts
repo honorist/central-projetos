@@ -6,6 +6,7 @@ import type { RcEmAprovacao } from "./atencaoProjeto"
 import { resumoDocumentos, type EtapaNorma, type LinhaNorma } from "./normaProjeto"
 import { LIMITES_SAUDE, type PrevisaoSaldo } from "./saudeProjeto"
 import type { Financeiro } from "./vinculos"
+import { frenteChegadas, type Chegada } from "./chegadas"
 import { frenteMateriais, type ItemMaterial } from "./materiais"
 import type { GdItem } from "./tipos"
 
@@ -29,6 +30,8 @@ export function comQuemEsta(docs: GdItem[]): [string, number][] {
 export function frentesDoProjeto(e: {
   norma: NormaLida | null; semPastas?: string; docs: GdItem[]; rcs: RcEmAprovacao[]; fin: Financeiro; previsao?: PrevisaoSaldo | null
   materiais?: ItemMaterial[]; hoje?: string
+  /** Pedidos do projeto com a situação de entrega (lib/chegadas); sem coleta do SAP, a frente fica cinza. */
+  chegadas?: Chegada[]
 }): Frente[] {
   const { norma, docs, rcs, fin, previsao } = e
   const frentes: Frente[] = []
@@ -68,7 +71,8 @@ export function frentesDoProjeto(e: {
     ])
   }
 
-  add("chegadas", "Chegadas de material", "vazio", [SEM_DADOS])
+  if (!fin.temDados || !e.chegadas) add("chegadas", "Chegadas de material", "vazio", ["Sem coleta do SAP para este projeto"])
+  else { const c = frenteChegadas(e.chegadas); add("chegadas", "Chegadas de material", c.tom, [c.texto]) }
   add("eap", "EAP", "vazio", [SEM_DADOS])
 
   if (!fin.temDados) add("financeiro", "Financeiro", "vazio", ["Sem coleta do SAP para este projeto"])

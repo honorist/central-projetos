@@ -12,7 +12,11 @@ import { Input } from "@/components/ui/input"
 import * as api from "@/lib/api"
 import { data } from "@/lib/format"
 import { arvoreTagPai, DIAS_COBRAR, diasDoPedido, ROTULO_RETORNO, ROTULO_TIPO, tituloDoItem, type ItemMaterial, type TipoMaterial } from "@/lib/materiais"
-import type { Projeto } from "@/lib/tipos"
+import { chegadasDoProjeto, etapasDoItem, ROTULO_CHEGADA } from "@/lib/chegadas"
+import type { Projeto, SapPedido } from "@/lib/tipos"
+import { useCentral } from "@/store/useCentral"
+import { ListaLinks } from "../Links"
+import { BotaoNovaCompra } from "../zeev/NovaCompra"
 import { cn } from "@/lib/utils"
 import { hojeISO } from "@/lib/vinculos"
 import { Secao, Vazio } from "../comum"
@@ -30,7 +34,9 @@ function baixar(nome: string, base64: string) {
   URL.revokeObjectURL(url)
 }
 
-export function MateriaisProjeto({ p, muda }: { p: Projeto; muda: (x: Partial<Projeto>) => void }) {
+export function MateriaisProjeto({ p, muda, pedidos }: { p: Projeto; muda: (x: Partial<Projeto>) => void; /** Pedidos do SAP deste projeto. */ pedidos: SapPedido[] }) {
+  const statusPedidos = useCentral(s => s.snaps.sap?.statusPedidos)
+  const chegadas = useMemo(() => chegadasDoProjeto(pedidos, statusPedidos), [pedidos, statusPedidos])
   const itens = useMemo(() => p.materiais?.itens ?? [], [p.materiais])
   const [dados, setDados] = useState<api.DadosMateriais | null>(null)
   const [erro, setErro] = useState("")
@@ -88,6 +94,7 @@ export function MateriaisProjeto({ p, muda }: { p: Projeto; muda: (x: Partial<Pr
       <Secao titulo={`${ROTULO_TIPO[tipo]} (${doTipo.length})`} acao={escolhidos.length > 0 ? (
         <span className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">{escolhidos.length} escolhido(s)</span>
+          {tipo === "codigo" && escolhidos.every(i => i.retorno) && <BotaoNovaCompra projetoId={p.id} rotulo="Comprar no Zeev" itensIniciais={escolhidos.map(i => ({ descricao: tituloDoItem(i), quantidade: "1", valor: "", codigoMaterial: i.retorno! }))} />}
           <Button variant="outline" size="sm" disabled={!!ocupado} onClick={() => gerar("planilha")}>{ocupado === "planilha" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}Baixar planilha</Button>
           {dados?.outlook && <Button size="sm" disabled={!!ocupado} onClick={() => gerar("rascunho")}>{ocupado === "rascunho" ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />}Rascunho no Outlook</Button>}
         </span>
@@ -98,7 +105,7 @@ export function MateriaisProjeto({ p, muda }: { p: Projeto; muda: (x: Partial<Pr
               <thead className="text-left text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="w-8 py-1"><input type="checkbox" aria-label="Escolher todos" checked={marcados.length === doTipo.length} onChange={e => setMarcados(e.target.checked ? doTipo.map(i => i.id) : [])} /></th>
-                  <th>TAG-PAI</th><th>Descrição</th><th>Planilha</th><th>Situação</th><th>{ROTULO_RETORNO[tipo]}</th><th />
+                  <th>TAG-PAI</th><th>Descrição</th><th>Planilha</th><th>Situação</th><th>{ROTULO_RETORNO[tipo]}</th>{tipo === "codigo" && <th>Pedido de compra</th>}<th />
                 </tr>
               </thead>
               <tbody className="cp-cascata">
@@ -122,6 +129,15 @@ export function MateriaisProjeto({ p, muda }: { p: Projeto; muda: (x: Partial<Pr
                         <Input aria-label={ROTULO_RETORNO[tipo]} defaultValue={i.retorno ?? ""} key={i.retorno ?? ""} placeholder="cole aqui quando voltar" className="h-7 w-44 font-mono text-xs"
                           onBlur={e => { const v = e.target.value.trim(); if (v !== (i.retorno ?? "")) gravar(itens.map(x => (x.id === i.id ? { ...x, retorno: v || undefined, ...(v && x.situacao !== "criado" ? { situacao: "criado" as const, criadoEm: hoje } : {}) } : x))) }} />
                       </td>
+                      {tipo === "codigo" && (
+                        <td className="pr-2">
+                          <Input aria-label="Pedido de compra" defaultValue={i.pedido ?? ""} key={i.pedido ?? ""} placeholder="nº do pedido no SAP" className="h-7 w-36 font-mono text-xs"
+                            onBlur={e => { const v = e.target.value.trim(); if (v !== (i.pedido ?? "")) gravar(itens.map(x => (x.id === i.id ? { ...x, pedido: v || undefined } : x))) }} />
+                          <p className="mt-1 whitespace-nowrap text-xs">
+                            {etapasDoItem(i, statusPedidos).map((e, n) => <span key={e.rotulo} className={e.feito ? "font-semibold text-[var(--marca-verde-escuro)]" : "text-muted-foreground"}>{n > 0 && " → "}{e.feito ? "✓ " : ""}{e.rotulo}</span>)}
+                          </p>
+                        </td>
+                      )}
                       <td className="whitespace-nowrap text-right">
                         <Button variant="ghost" size="sm" aria-label="Editar" onClick={() => setEditando(i)}><Pencil className="size-3.5" /></Button>
                         <Button variant="ghost" size="sm" aria-label="Excluir" onClick={() => { gravar(itens.filter(x => x.id !== i.id)); toast("Item excluído", { action: { label: "Desfazer", onClick: () => gravar(itens) } }) }}><Trash2 className="size-3.5" /></Button>
@@ -133,6 +149,28 @@ export function MateriaisProjeto({ p, muda }: { p: Projeto; muda: (x: Partial<Pr
             </table>
           </div>
         )}
+      </Secao>
+
+      <Secao titulo={`Chegadas de material (${chegadas.length} pedidos do SAP)`}>
+        {!chegadas.length ? <Vazio>Nenhum pedido deste projeto na coleta do SAP.</Vazio> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="py-1">Pedido</th><th>Descrição</th><th>Fornecedor</th><th>Situação</th><th className="text-right">Entregue</th></tr></thead>
+              <tbody>
+                {chegadas.map(c => (
+                  <tr key={c.pedido} className="border-t align-top">
+                    <td className="whitespace-nowrap py-1.5 pr-3 font-mono text-xs"><ListaLinks tipo="pedido" numeros={[c.pedido]} /></td>
+                    <td className="pr-3">{c.descricao ?? "-"}</td>
+                    <td className="pr-3 text-xs">{c.fornecedor ?? "-"}</td>
+                    <td className={cn("whitespace-nowrap pr-3 text-xs font-semibold", c.situacao === "entregue" || c.situacao === "encerrado" ? "text-[var(--marca-verde-escuro)]" : c.situacao === "sem-leitura" ? "text-muted-foreground" : "text-[var(--selo-aviso-texto)]")}>{ROTULO_CHEGADA[c.situacao]}</td>
+                    <td className="text-right tabular-nums">{c.pct !== undefined ? `${c.pct}%` : "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-2 text-xs text-muted-foreground">Vem da entrada de mercadoria lida no SAP. A data prometida de entrega ainda não é coletada, por isso não há aviso de atraso.</p>
       </Secao>
 
       {itens.length > 0 && (

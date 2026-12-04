@@ -29,26 +29,30 @@ const CAMPOS_FIXOS_OCULTOS = new Set(["justificativa", "data_remessa", "inicio_s
 type Passo = "itens" | "conferir" | "aberto"
 
 /** Botão "Nova compra": só aparece para o master ou quem tem a permissão. */
-export function BotaoNovaCompra({ projetoId, tamanho = "sm" }: { projetoId?: string; tamanho?: "sm" | "default" }) {
+export function BotaoNovaCompra({ projetoId, tamanho = "sm", itensIniciais, rotulo = "Nova compra" }: {
+  projetoId?: string; tamanho?: "sm" | "default"
+  /** Itens já preenchidos (da aba Materiais: descrição e código SAP); a compra abre como equipamento. */
+  itensIniciais?: ItemCompra[]; rotulo?: string
+}) {
   const [pode, setPode] = useState(false)
   const [aberto, setAberto] = useState(false)
   useEffect(() => { api.acessoEu().then(u => setPode(podeComprarZeev(u))).catch(() => setPode(false)) }, [])
   if (!pode) return null
   return (
     <>
-      <Button size={tamanho} onClick={() => setAberto(true)}><ShoppingCart className="size-4" />Nova compra</Button>
-      {aberto && <NovaCompra projetoIdInicial={projetoId} onFechar={() => setAberto(false)} />}
+      <Button size={tamanho} onClick={() => setAberto(true)}><ShoppingCart className="size-4" />{rotulo}</Button>
+      {aberto && <NovaCompra projetoIdInicial={projetoId} itensIniciais={itensIniciais} onFechar={() => setAberto(false)} />}
     </>
   )
 }
 
-function NovaCompra({ projetoIdInicial, onFechar }: { projetoIdInicial?: string; onFechar: () => void }) {
+function NovaCompra({ projetoIdInicial, itensIniciais, onFechar }: { projetoIdInicial?: string; itensIniciais?: ItemCompra[]; onFechar: () => void }) {
   const projetos = useCentral(s => s.projetos)
   const pepsSap = useCentral(s => s.snaps.sap?.peps)
   const ativos = useMemo(() => projetos.filter(p => !p.arquivado).sort((a, b) => a.nome.localeCompare(b.nome)), [projetos])
   const [projetoId, setProjetoId] = useState(projetoIdInicial ?? "")
   const projeto = ativos.find(p => p.id === projetoId)
-  const [tipo, setTipo] = useState<TipoCompra>("servico")
+  const [tipo, setTipo] = useState<TipoCompra>(itensIniciais?.length ? "equipamento" : "servico")
   // empresas (contratos) de serviço, dos Padrões da compra
   const [empresas, setEmpresas] = useState<api.EmpresaServico[]>([])
   const [contrato, setContrato] = useState("")
@@ -63,7 +67,7 @@ function NovaCompra({ projetoIdInicial, onFechar }: { projetoIdInicial?: string;
   const pep = pepManual ?? pepAuto ?? ""
   const setPep = (v: string) => setPepManual(v)
   const sugeridos = projeto ? pepsSugeridos(projeto, listaSap) : []
-  const [itens, setItens] = useState<ItemCompra[]>([vazio()])
+  const [itens, setItens] = useState<ItemCompra[]>(itensIniciais?.length ? itensIniciais : [vazio()])
   const [observacao, setObservacao] = useState("")
   const [passo, setPasso] = useState<Passo>("itens")
   const [ocupado, setOcupado] = useState<"" | "gerar" | "validar" | "preencher">("")
