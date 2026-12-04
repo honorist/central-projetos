@@ -44,9 +44,9 @@ describe("alertasDoProjeto", () => {
     const fin = finBase({ temDados: false, saldo: -10, rcs: [rc({ criadaEm: "2026-01-01" })] })
     expect(alertasDoProjeto({ ...base, fin })).toEqual([])
   })
-  it("documento parado 15+ dias: perigo, leva aos Documentos", () => {
+  it("documento parado 15+ dias: perigo, leva ao GreenDocs", () => {
     const docs = [{ item: "A", diasParado: 15 }, { item: "B", diasParado: 14 }] as GdItem[]
-    expect(alertasDoProjeto({ ...base, docs })[0]).toMatchObject({ nivel: "perigo", titulo: "1 documento(s) parado(s) há 15+ dias", irPara: "Documentos" })
+    expect(alertasDoProjeto({ ...base, docs })[0]).toMatchObject({ nivel: "perigo", titulo: "1 documento(s) parado(s) há 15+ dias", irPara: "GreenDocs" })
   })
   it("documento parado diz com quem está e o botão é cobrar", () => {
     const docs = [{ item: "A", diasParado: 20, comQuem: "Contratada" }, { item: "B", diasParado: 16, comQuem: "Contratada" }, { item: "C", diasParado: 15, comQuem: "Cliente, Contratada" }] as GdItem[]

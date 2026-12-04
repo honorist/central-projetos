@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { acoesDoHoje } from "@/lib/acoesHoje"
 import { pautaDoProjeto, projetoDoCompromisso } from "@/lib/pauta"
 import { projetoAtivo } from "@/lib/projetoAtivo"
-import { slugAba } from "@/lib/projetosLista"
 import { ir } from "@/lib/rota"
 import type { Compromisso, Projeto } from "@/lib/tipos"
 import { hojeISO } from "@/lib/vinculos"
@@ -25,7 +24,7 @@ export function BotaoFazerAta({ c }: { c: Compromisso }) {
 
   async function criarAta(p: Projeto | null) {
     setEscolher(false)
-    const rota = p ? `/projeto/${p.id}/${slugAba("Notas")}` : "/reunioes"
+    const rota = p ? `/reunioes/projeto/${p.id}` : "/reunioes"
     const existente = notas.find(n => n.tipo === "Ata" && n.data === dia && n.titulo === titulo && (n.projetoId ?? null) === (p?.id ?? null))
     if (existente) { toast.info("A ata desta reunião já existe: abrindo."); ir(rota); return }
     const pauta = p ? pautaDoProjeto(p, acoesDoHoje({ projetos, snaps, tarefas, hoje: hojeISO(), descartes }), tarefas) : ""

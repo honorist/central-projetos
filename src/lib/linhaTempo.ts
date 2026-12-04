@@ -58,7 +58,7 @@ export function eventosDoProjeto(p: Projeto, snaps: Snapshots, tarefas: Tarefa[]
 
   for (const d of docsDoProjeto(p, snaps.greendocs)) {
     por(`${d.item}:${d.rev ?? ""}:${d.etapa ?? ""}`, d.desde, "greendocs", `${d.item}${d.rev ? ` rev ${d.rev}` : ""} entrou em ${d.etapa ?? "nova etapa"}`,
-      d.comQuem ? `com ${d.comQuem}` : undefined, d.docId ? `/documentos/${d.docId}` : `/projeto/${p.id}/documentos`)
+      d.comQuem ? `com ${d.comQuem}` : undefined, d.docId ? `/documentos/${d.docId}` : `/projeto/${p.id}/greendocs`)
   }
 
   const f = fastDoProjeto(p, snaps.engv10)

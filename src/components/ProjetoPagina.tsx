@@ -66,9 +66,7 @@ import { ListaTarefas, NovaTarefa } from "./TarefasView"
 import { abaPreguicosa } from "@/lib/abaPreguicosa"
 import { BlocoDocumentos } from "./projeto/BlocoDocumentos"
 import { BlocoFinanceiro } from "./projeto/BlocoFinanceiro"
-import { BlocoNotas } from "./projeto/BlocoNotas"
 import { BlocoZeev } from "./projeto/BlocoZeev"
-import { HistoricoProjeto } from "./projeto/HistoricoProjeto"
 import { LinhaDoTempoProjeto } from "./projeto/LinhaDoTempoProjeto"
 import { irParaCampo } from "./projeto/irParaCampo"
 import { docsParados } from "@/lib/projetosHoje"
@@ -86,7 +84,9 @@ const QuadroProjeto = abaPreguicosa(() => {
   return import("./QuadroProjeto").then(m => ({ default: m.QuadroProjeto }))
 })
 
-const ABAS = ["Resumo", "Cadastro", "Equipe", "Mapa", "Quadro", "Financeiro", "Zeev", "Materiais", "Documentos", "Mudanças", "APP", "Arquivos", "Tarefas", "Notas", "Linha do tempo", "Histórico"] as const
+const ABAS = ["Resumo", "Cadastro", "Equipe", "Mapa", "Quadro", "Financeiro", "Zeev", "Materiais", "GreenDocs", "Mudanças", "APP", "Arquivos", "Tarefas", "Linha do tempo"] as const
+// endereços antigos das abas (links já mandados, linha do tempo) continuam abrindo a aba certa
+const ABA_ANTIGA: Record<string, (typeof ABAS)[number]> = { documentos: "GreenDocs" }
 type Aba = (typeof ABAS)[number]
 
 // a sub-aba vive na URL (#/projeto/p_x/financeiro): voltar, recarregar e mandar o link funcionam (slugAba em lib/projetosLista)
@@ -96,7 +96,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
   const { projetos, tarefas, snaps, salvar, remover } = useCentral(useShallow(s => ({ projetos: s.projetos, tarefas: s.tarefas, snaps: s.snaps, salvar: s.salvar, remover: s.remover })))
   const salvando = useCentral(s => s.salvando)
   const apps = useCentral(s => s.apps)
-  const aba: Aba = ABAS.find(a => slugAba(a) === sub) ?? "Resumo"
+  const aba: Aba = ABAS.find(a => slugAba(a) === sub) ?? ABA_ANTIGA[sub ?? ""] ?? "Resumo"
   const setAba = (a: Aba) => ir(`/projeto/${id}${a === "Resumo" ? "" : `/${slugAba(a)}`}`)
   // celular (02/12/2026): as abas rolam de lado; a ativa sempre fica à vista
   useEffect(() => { document.getElementById(`aba-${slugAba(aba)}`)?.scrollIntoView({ inline: "nearest", block: "nearest" }) }, [aba])
@@ -143,7 +143,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
       const alvo = e.target as HTMLElement
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName) || alvo.isContentEditable || alvo.closest("[role=tablist]") || document.querySelector("[role=dialog]")) return
       e.preventDefault()
-      const atual = ABAS.find(a => slugAba(a) === sub) ?? "Resumo"
+      const atual = ABAS.find(a => slugAba(a) === sub) ?? ABA_ANTIGA[sub ?? ""] ?? "Resumo"
       const prox = ABAS[(ABAS.indexOf(atual) + (e.key === "ArrowRight" ? 1 : ABAS.length - 1)) % ABAS.length]
       ir(`/projeto/${id}${prox === "Resumo" ? "" : `/${slugAba(prox)}`}`)
     }
@@ -157,7 +157,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
   const abertas = tarefas.filter(t => t.projetoId === p.id && t.status !== "Feito" && !t.descartada)
   const contagem: Partial<Record<Aba, number>> = {
     Equipe: (p.equipe ?? []).length,
-    Documentos: docs.length,
+    GreenDocs: docs.length,
     Tarefas: abertas.length,
     Financeiro: fin.rcsAbertas.length,
     Zeev: zeev.filter(z => z.aberta !== false).length,
@@ -248,7 +248,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
           </button>
         ))}
       </nav>
-      {saude && <div className="shrink-0 pb-1"><Semaforo compacto saude={saude} aoClicar={k => setAba(k === "prazo" ? "Resumo" : k === "custo" || k === "rcs" ? "Financeiro" : k === "docs" ? "Documentos" : "Tarefas")} /></div>}
+      {saude && <div className="shrink-0 pb-1"><Semaforo compacto saude={saude} aoClicar={k => setAba(k === "prazo" ? "Resumo" : k === "custo" || k === "rcs" ? "Financeiro" : k === "docs" ? "GreenDocs" : "Tarefas")} /></div>}
       </div>
       </div>
 
@@ -261,14 +261,12 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
         {aba === "Financeiro" && <BlocoFinanceiro p={p} fin={fin} />}
         {aba === "Materiais" && <MateriaisProjeto p={p} muda={muda} pedidos={fin.pedidos} />}
         {aba === "Zeev" && <BlocoZeev p={p} zeev={zeev} />}
-        {aba === "Documentos" && <BlocoDocumentos p={p} docs={docs} />}
+        {aba === "GreenDocs" && <BlocoDocumentos p={p} docs={docs} />}
         {aba === "Mudanças" && <MudancasProjeto p={p} />}
         {aba === "APP" && <AppsDoProjeto p={p} />}
         {aba === "Arquivos" && <ArquivosProjeto key={p.id} p={p} />}
         {aba === "Tarefas" && <BlocoTarefas p={p} tarefas={tarefas} />}
-        {aba === "Notas" && <BlocoNotas p={p} />}
         {aba === "Linha do tempo" && <LinhaDoTempoProjeto p={p} />}
-        {aba === "Histórico" && <HistoricoProjeto p={p} />}
       </div>
     </div>
     </SoltarArquivos>
@@ -508,7 +506,7 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
   const pacotes = fisico && !("erro" in fisico) ? fisico.pacotes : undefined
   const frentes = useMemo(() => frentesDoProjeto({ norma, semPastas, docs, rcs: rcsAprovacao, fin, previsao, materiais: p.materiais?.itens, hoje: hojeISO(), chegadas, pacotes }), [norma, semPastas, docs, rcsAprovacao, fin, previsao, p.materiais, chegadas, pacotes])
   const irParaAlerta = (a: AbaDestino) => (a === "Resumo" ? document.getElementById("curva-s")?.scrollIntoView({ behavior: "smooth", block: "start" }) : irPara(a))
-  const abrirFrente = (id: IdFrente) => id === "eap" ? document.getElementById("eap")?.scrollIntoView({ behavior: "smooth", block: "start" }) : irPara(id === "documentos" || id === "comissionamento" || id === "encerramento" ? "Arquivos" : id === "desenhos" ? "Documentos" : id === "tags" || id === "chegadas" ? "Materiais" : "Financeiro")
+  const abrirFrente = (id: IdFrente) => id === "eap" ? document.getElementById("eap")?.scrollIntoView({ behavior: "smooth", block: "start" }) : irPara(id === "documentos" || id === "comissionamento" || id === "encerramento" ? "Arquivos" : id === "desenhos" ? "GreenDocs" : id === "tags" || id === "chegadas" ? "Materiais" : "Financeiro")
   return (
     <div className="space-y-4">
       <TrilhaNorma etapa={etapa} aoMudar={e => muda({ etapaNorma: e })} aoSeguirFase={p.etapaNorma ? () => muda({ etapaNorma: undefined }) : undefined} />
@@ -529,14 +527,14 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
           {fin.temDados && <FisicoFinanceiroProjeto p={p} fin={{ orcamento: fin.budget, realizado: fin.real, compromisso: fin.compromisso }} />}
       <div className="grid gap-4 lg:grid-cols-2">
         <RcsEmAprovacao rcs={rcsAprovacao} usdBrl={usdBrl} />
-          <Secao titulo="Documentos mais parados" acao={<Button variant="ghost" size="sm" onClick={() => irPara("Documentos")}>ver todos</Button>}>
+          <Secao titulo="Documentos mais parados" acao={<Button variant="ghost" size="sm" onClick={() => irPara("GreenDocs")}>ver todos</Button>}>
             {docs.length ? (
               <ul className="cp-cascata space-y-1.5 text-sm">
                 {docs.slice(0, 5).map(d => (
                   <li key={`${d.item}-${d.rev}`} className="flex items-center gap-2">
                     <Dias dias={d.diasParado} />
                     <button type="button" className="min-w-0 truncate text-left hover:text-primary hover:underline" title={`${d.titulo ?? d.item}${d.etapa ? ` · ${d.etapa}` : ""}`}
-                      onClick={() => (d.docId ? ir(`/documentos/${d.docId}`) : irPara("Documentos"))}>
+                      onClick={() => (d.docId ? ir(`/documentos/${d.docId}`) : irPara("GreenDocs"))}>
                       <b>{d.item}</b> com {d.comQuem ?? "?"}
                     </button>
                   </li>

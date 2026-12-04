@@ -10,12 +10,12 @@ import { comQuemEsta, DIAS_DOC_PERIGO } from "./frentesProjeto"
 import type { LinhaNorma } from "./normaProjeto"
 import type { AvancoFisico, GdItem, Projeto, SapRc, Tarefa, ZeevItem } from "./tipos"
 
-export type AbaDestino = "Resumo" | "Financeiro" | "Documentos" | "Tarefas" | "Arquivos" | "Materiais"
+export type AbaDestino = "Resumo" | "Financeiro" | "GreenDocs" | "Tarefas" | "Arquivos" | "Materiais"
 /** acao = o que o botão do alerta diz ("cobrar", "abrir pastas"...). */
 export interface Alerta { id: string; nivel: "perigo" | "aviso"; titulo: string; detalhe?: string; irPara: AbaDestino; acao: string }
 /** O Resumo mostra no máximo isto em "Onde agir agora". */
 export const MAX_ALERTAS = 7
-const ACAO: Record<AbaDestino, string> = { Resumo: "ver a curva", Financeiro: "ver", Documentos: "cobrar", Tarefas: "ver tarefas", Arquivos: "abrir pastas", Materiais: "ver" }
+const ACAO: Record<AbaDestino, string> = { Resumo: "ver a curva", Financeiro: "ver", GreenDocs: "cobrar", Tarefas: "ver tarefas", Arquivos: "abrir pastas", Materiais: "ver" }
 export interface RcEmAprovacao {
   numero: string
   origem: "SAP" | "Zeev"
@@ -96,7 +96,7 @@ export function alertasDoProjeto(e: {
   const parados = docs.filter(d => !d.concluido && (d.diasParado ?? 0) >= DIAS_DOC_PERIGO)
   if (parados.length) {
     const com = comQuemEsta(parados).slice(0, 3).map(([n, q]) => `${n} (${q})`).join(", ")
-    add("docs", "perigo", `${parados.length} documento(s) parado(s) há ${DIAS_DOC_PERIGO}+ dias`, "Documentos", com ? `Com ${com}.` : undefined)
+    add("docs", "perigo", `${parados.length} documento(s) parado(s) há ${DIAS_DOC_PERIGO}+ dias`, "GreenDocs", com ? `Com ${com}.` : undefined)
   }
 
   const vazias = (norma ?? []).filter(l => l.situacao === "falta")
