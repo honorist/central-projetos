@@ -33,7 +33,7 @@ const norm = (s?: string) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").
 // as abas do menu (mesma ordem do App), para "ir para" pelo teclado
 const ABAS_BUSCA = [
   ["hoje", "Hoje"], ["projetos", "Projetos"], ["projetos/report", "Report mensal"], ["projetos/pessoas", "Pessoas"], ["estudos", "Estudos"], ["financeiro", "Financeiro"],
-  ["documentos", "Documentos"], ["status", "Status Engenharia"], ["alocados", "Alocados"], ["zeev", "Zeev"], ["reunioes", "Mapa mental"],
+  ["documentos", "GreenDocs"], ["status", "Status Engenharia"], ["alocados", "Alocados"], ["zeev", "Zeev"], ["reunioes", "Mapa mental"],
   ["terceiros", "Rainbow"], ["tarefas", "Tarefas"], ["integracoes", "Integrações"],
 ] as const
 

@@ -63,6 +63,8 @@ describe("Documentos: papel pela etapa", () => {
   })
   it("Liberado é encerrado", () => {
     expect(["[DE] Liberado", "[DOC] Liberado", "[DE] Emissão"].map(etapaEncerrada)).toEqual([true, true, false])
+    // migrado para o Meridian: o processo terminou (04/12/2026)
+    expect(["[DE] Migrado para Meridian", "[DOC] Migrado para Meridian"].map(etapaEncerrada)).toEqual([true, true])
   })
 })
 

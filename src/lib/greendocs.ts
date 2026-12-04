@@ -3,8 +3,8 @@
 
 import type { GdItem } from "./tipos"
 
-/** Liberado: o fluxo terminou, não é pendência (30/11/2026). */
-export const etapaEncerrada = (etapa?: string) => /liberado/i.test(etapa ?? "")
+/** Liberado ou migrado para o Meridian: o fluxo terminou, não é pendência (30/11 e 04/12/2026). */
+export const etapaEncerrada = (etapa?: string) => /liberado|migrado para (o )?meridian/i.test(etapa ?? "")
 
 /** "0", "A", "B", "1"... -> quantas revisões já houve (0/A = primeira emissão). */
 export function numeroDaRevisao(rev?: string): number {

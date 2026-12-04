@@ -58,8 +58,8 @@ const ABAS = [
   { id: "projetos", rotulo: "Projetos", icone: FolderKanban, grupo: "Projetos" },
   { id: "estudos", rotulo: "Estudos", icone: Lightbulb, grupo: "Projetos" },
   // grupos com nomes que dizem o que tem dentro (pedido do usuário, 26/11/2026; antes Engenharia e Geral)
-  { id: "documentos", rotulo: "Documentos", icone: FileText, grupo: "Documentos" },
-  { id: "status", rotulo: "Status Engenharia", icone: Presentation, grupo: "Documentos" },
+  { id: "documentos", rotulo: "GreenDocs", icone: FileText, grupo: "GreenDocs" },
+  { id: "status", rotulo: "Status Engenharia", icone: Presentation, grupo: "GreenDocs" },
   { id: "zeev", rotulo: "Zeev", icone: Workflow, grupo: "Compras e contratos" },
   { id: "financeiro", rotulo: "Financeiro", icone: Wallet, grupo: "Compras e contratos" },
   // Rainbow (era "Terceiros"): pessoas, documentos e contratos de terceiros no Rainbow; a rota continua /terceiros
