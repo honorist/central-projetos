@@ -102,7 +102,7 @@ export function medicoesParaBaixar(projetos, historico, rcsSap, reg) {
 
 const cookieServe = (c, host) => { const d = String(c.domain ?? "").replace(/^\./, "").toLowerCase(); return host === d || host.endsWith(`.${d}`) }
 
-async function baixarAnexo(url, cookies) {
+export async function baixarAnexo(url, cookies) {
   // a url guardada é a de pré-visualização; o arquivo vem pela de download, com o mesmo código
   let atual = url.replace("/document/preview/", "/document/download/")
   for (let salto = 0; salto < 6; salto++) {

@@ -37,7 +37,7 @@ function coletor(arquivo, fonte, { extra = [], nome = fonte } = {}) {
 export const TAREFAS = {
   sap: { rotulo: "SAP", trava: "sap", passos: coletor("sap-coletar.mjs", "sap") },
   // depois de gravar o snapshot, as medições autorizadas (T12) vão para "10 – Medições" das pastas dos projetos
-  zeev: { rotulo: "Zeev", trava: "zeev", passos: () => [...coletor("zeev-coletar.mjs", "zeev")(), node(script("pasta-zeev-medicoes.mjs"))] },
+  zeev: { rotulo: "Zeev", trava: "zeev", passos: () => [...coletor("zeev-coletar.mjs", "zeev")(), node(script("pasta-zeev-medicoes.mjs")), node(script("pasta-zeev-os.mjs"))] },
   // depois de gravar o snapshot, os termos aprovados vão para as pastas dos projetos (02, 14, 15, 16)
   greendocs: { rotulo: "GreenDocs", trava: "greendocs", passos: () => [...coletor("greendocs-coletar.mjs", "greendocs")(), node(script("pasta-greendocs-termos.mjs")), node(script("pasta-greendocs-conferir.mjs"))] },
   alocados: { rotulo: `Alocados ${obterConfig().contratada.nome}`, trava: "alocados", passos: coletor("alocados-coletar.mjs", "alocados") },

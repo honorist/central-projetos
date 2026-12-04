@@ -36,7 +36,7 @@ describe("orquestrador", () => {
     const gd = passosNaPlataforma(TAREFAS.greendocs.passos(), "linux").map(p => path.basename(String(p.args[0])))
     expect(gd).toEqual(["greendocs-coletar.mjs", "gravar-snapshot.mjs"])
     // no Windows fica tudo como está
-    expect(passosNaPlataforma(TAREFAS.zeev.passos(), "win32").length).toBe(3)
+    expect(passosNaPlataforma(TAREFAS.zeev.passos(), "win32").length).toBe(4)
     expect(fontesDaRodada("tudo", "win32")).toEqual(FONTES)
     // cronogramas: a pasta da carteira está na rede da empresa, vai com o SAP (PC do trabalho), não na "web" (30/11/2026)
     expect(fontesDaRodada("web", "win32")).toEqual(FONTES.filter(f => f !== "sap" && f !== "cronogramas"))
