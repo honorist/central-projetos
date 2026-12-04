@@ -48,6 +48,7 @@ import { documentosDaNorma, etapaDoProjeto } from "@/lib/normaProjeto"
 import { arquivosProjeto } from "@/lib/api"
 import { TrilhaNorma } from "./projeto/TrilhaNorma"
 import { FrentesProjeto } from "./projeto/FrentesProjeto"
+import { MateriaisProjeto } from "./projeto/MateriaisProjeto"
 import type { PrevisaoSaldo } from "@/lib/saudeProjeto"
 import { PainelAtencao } from "./projeto/PainelAtencao"
 import { CurvaSProjeto } from "./projeto/CurvaSProjeto"
@@ -83,7 +84,7 @@ const QuadroProjeto = abaPreguicosa(() => {
   return import("./QuadroProjeto").then(m => ({ default: m.QuadroProjeto }))
 })
 
-const ABAS = ["Resumo", "Cadastro", "Equipe", "Mapa", "Quadro", "Financeiro", "Zeev", "Documentos", "Mudanças", "APP", "Arquivos", "Tarefas", "Notas", "Linha do tempo", "Histórico"] as const
+const ABAS = ["Resumo", "Cadastro", "Equipe", "Mapa", "Quadro", "Financeiro", "Zeev", "Materiais", "Documentos", "Mudanças", "APP", "Arquivos", "Tarefas", "Notas", "Linha do tempo", "Histórico"] as const
 type Aba = (typeof ABAS)[number]
 
 // a sub-aba vive na URL (#/projeto/p_x/financeiro): voltar, recarregar e mandar o link funcionam (slugAba em lib/projetosLista)
@@ -256,6 +257,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
         {aba === "Quadro" && <Suspense fallback={<Carregando tipo="cartoes" rotulo="Carregando o quadro" />}><QuadroProjeto key={p.id} p={p} /></Suspense>}
         {aba === "Equipe" && <OrganogramaProjeto p={p} muda={muda} />}
         {aba === "Financeiro" && <BlocoFinanceiro p={p} fin={fin} />}
+        {aba === "Materiais" && <MateriaisProjeto p={p} muda={muda} />}
         {aba === "Zeev" && <BlocoZeev p={p} zeev={zeev} />}
         {aba === "Documentos" && <BlocoDocumentos p={p} docs={docs} />}
         {aba === "Mudanças" && <MudancasProjeto p={p} />}
@@ -500,9 +502,9 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
   const [fisico, setFisico] = useState<AvancoFisico | null>(null)
   const alertas = useMemo(() => alertasDoProjeto({ p, fin, docs, tarefas, zeev, previsao, fisico, hoje: hojeISO(), norma: norma?.cortado ? null : norma?.linhas }), [p, fin, docs, tarefas, zeev, previsao, fisico, norma])
   const rcsAprovacao = useMemo(() => rcsEmAprovacao(fin.temDados ? fin.rcs : [], zeev, hojeISO()), [fin, zeev])
-  const frentes = useMemo(() => frentesDoProjeto({ norma, semPastas, docs, rcs: rcsAprovacao, fin, previsao }), [norma, semPastas, docs, rcsAprovacao, fin, previsao])
+  const frentes = useMemo(() => frentesDoProjeto({ norma, semPastas, docs, rcs: rcsAprovacao, fin, previsao, materiais: p.materiais?.itens, hoje: hojeISO() }), [norma, semPastas, docs, rcsAprovacao, fin, previsao, p.materiais])
   const irParaAlerta = (a: AbaDestino) => (a === "Resumo" ? document.getElementById("curva-s")?.scrollIntoView({ behavior: "smooth", block: "start" }) : irPara(a))
-  const abrirFrente = (id: IdFrente) => irPara(id === "documentos" ? "Arquivos" : id === "desenhos" ? "Documentos" : "Financeiro")
+  const abrirFrente = (id: IdFrente) => irPara(id === "documentos" ? "Arquivos" : id === "desenhos" ? "Documentos" : id === "tags" ? "Materiais" : "Financeiro")
   return (
     <div className="space-y-4">
       <TrilhaNorma etapa={etapa} aoMudar={e => muda({ etapaNorma: e })} aoSeguirFase={p.etapaNorma ? () => muda({ etapaNorma: undefined }) : undefined} />

@@ -5,16 +5,17 @@
 import { LIMITES_SAUDE, type PrevisaoSaldo } from "./saudeProjeto"
 import { diasEntre, tarefaAtrasada, type Financeiro } from "./vinculos"
 import { ehCompra, etapaAtual, primeiraLinha } from "./zeev"
+import { alertasDeMateriais } from "./materiais"
 import { comQuemEsta, DIAS_DOC_PERIGO } from "./frentesProjeto"
 import type { LinhaNorma } from "./normaProjeto"
 import type { AvancoFisico, GdItem, Projeto, SapRc, Tarefa, ZeevItem } from "./tipos"
 
-export type AbaDestino = "Resumo" | "Financeiro" | "Documentos" | "Tarefas" | "Arquivos"
+export type AbaDestino = "Resumo" | "Financeiro" | "Documentos" | "Tarefas" | "Arquivos" | "Materiais"
 /** acao = o que o botão do alerta diz ("cobrar", "abrir pastas"...). */
 export interface Alerta { id: string; nivel: "perigo" | "aviso"; titulo: string; detalhe?: string; irPara: AbaDestino; acao: string }
 /** O Resumo mostra no máximo isto em "Onde agir agora". */
 export const MAX_ALERTAS = 7
-const ACAO: Record<AbaDestino, string> = { Resumo: "ver a curva", Financeiro: "ver", Documentos: "cobrar", Tarefas: "ver tarefas", Arquivos: "abrir pastas" }
+const ACAO: Record<AbaDestino, string> = { Resumo: "ver a curva", Financeiro: "ver", Documentos: "cobrar", Tarefas: "ver tarefas", Arquivos: "abrir pastas", Materiais: "ver" }
 export interface RcEmAprovacao {
   numero: string
   origem: "SAP" | "Zeev"
@@ -100,6 +101,8 @@ export function alertasDoProjeto(e: {
 
   const vazias = (norma ?? []).filter(l => l.situacao === "falta")
   if (vazias.length) add("norma", "perigo", `${vazias.length} pasta(s) da norma vazia(s) em etapa já passada`, "Arquivos", `${vazias.slice(0, 3).map(l => `${l.chave.replace("/", ".")} ${l.rotulo}`).join(", ")}${vazias.length > 3 ? " e outras" : ""}.`)
+
+  for (const a of alertasDeMateriais(p.materiais?.itens ?? [], hoje)) lista.push({ ...a, irPara: "Materiais" })
 
   const atrasadas = tarefas.filter(t => t.projetoId === p.id && !t.descartada && tarefaAtrasada(t, hoje)).length
   if (atrasadas) add("tarefas", "aviso", `${atrasadas} tarefa(s) atrasada(s)`, "Tarefas")

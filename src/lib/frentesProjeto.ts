@@ -6,6 +6,7 @@ import type { RcEmAprovacao } from "./atencaoProjeto"
 import { resumoDocumentos, type EtapaNorma, type LinhaNorma } from "./normaProjeto"
 import { LIMITES_SAUDE, type PrevisaoSaldo } from "./saudeProjeto"
 import type { Financeiro } from "./vinculos"
+import { frenteMateriais, type ItemMaterial } from "./materiais"
 import type { GdItem } from "./tipos"
 
 export type TomFrente = "ok" | "aviso" | "perigo" | "vazio"
@@ -27,6 +28,7 @@ export function comQuemEsta(docs: GdItem[]): [string, number][] {
 
 export function frentesDoProjeto(e: {
   norma: NormaLida | null; semPastas?: string; docs: GdItem[]; rcs: RcEmAprovacao[]; fin: Financeiro; previsao?: PrevisaoSaldo | null
+  materiais?: ItemMaterial[]; hoje?: string
 }): Frente[] {
   const { norma, docs, rcs, fin, previsao } = e
   const frentes: Frente[] = []
@@ -52,7 +54,10 @@ export function frentesDoProjeto(e: {
     else add("desenhos", "Desenhos e documentos", p15 ? "perigo" : p7 ? "aviso" : "ok", [`${docs.length} pendentes`, p7 > 0 && `${p7} parados há ${DIAS_DOC_AVISO}+ dias`, quem && `mais com ${quem}`])
   }
 
-  add("tags", "Tags e materiais", "vazio", [SEM_DADOS])
+  {
+    const m = frenteMateriais(e.materiais ?? [], e.hoje ?? new Date().toISOString())
+    add("tags", "Tags e materiais", m.tom, [m.texto])
+  }
 
   if (!fin.temDados && !rcs.length) add("compras", "Compras", "vazio", ["Sem coleta do SAP para este projeto"])
   else {

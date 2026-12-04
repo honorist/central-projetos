@@ -52,7 +52,12 @@ describe("frentesDoProjeto", () => {
     expect(f({ ...base, previsao: { data: "2027-01-01", jaEstourou: false, emDias: 30 } }, "financeiro")).toMatchObject({ tom: "aviso", texto: "20% do orçamento comprometido · saldo acaba em ~30 dias" })
     expect(f(base, "financeiro")).toMatchObject({ tom: "ok", texto: "20% do orçamento comprometido" })
   })
-  it("tags, chegadas e EAP ainda não têm dados: cinza", () => {
-    for (const id of ["tags", "chegadas", "eap"]) expect(f(base, id)).toMatchObject({ tom: "vazio", texto: "Ainda não acompanhado pela Central" })
+  it("tags e materiais: cinza sem itens; com itens, a situação deles", () => {
+    expect(f(base, "tags")).toMatchObject({ tom: "vazio", texto: "Nenhum item cadastrado na aba Materiais" })
+    const materiais = [{ id: "i", tipo: "tag" as const, aba: "A", tagPai: "T", campos: {}, situacao: "a-pedir" as const }]
+    expect(f({ ...base, materiais, hoje: "2026-12-04" }, "tags")).toMatchObject({ tom: "aviso", texto: "0 de 1 criados · 1 a pedir" })
+  })
+  it("chegadas e EAP ainda não têm dados: cinza", () => {
+    for (const id of ["chegadas", "eap"]) expect(f(base, id)).toMatchObject({ tom: "vazio", texto: "Ainda não acompanhado pela Central" })
   })
 })

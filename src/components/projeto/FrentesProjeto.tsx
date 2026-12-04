@@ -34,7 +34,7 @@ export function FrentesProjeto({ frentes, norma, naoSeAplica, aoMarcar, aoAbrir 
       <ul className="cp-cascata divide-y">
         {frentes.map(f => {
           const docs = f.id === "documentos" && !!norma
-          const clicavel = f.tom !== "vazio"
+          const clicavel = f.tom !== "vazio" || f.id === "tags"
           const Seta = docs && aberto ? ChevronDown : ChevronRight
           return (
             <li key={f.id}>

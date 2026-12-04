@@ -569,6 +569,20 @@ export interface CompraGerada { rc: RcZeev; textos: { justificativa: string; des
 /** Uma empresa (contrato) de serviço: nome, final do PEP (01, 04 ou 05) e os campos do formulário. */
 export type EmpresaServico = { nome: string; final: string } & Record<string, string>
 export interface PadroesCompra { servicos: EmpresaServico[]; equipamento: Record<string, string> }
+// ---- tags e materiais (04/12/2026): modelos da planilha do técnico de materiais, destinatário e a planilha do pedido
+export interface ColunaModelo { titulo: string; exemplo: string; auto?: boolean }
+export interface ModeloMaterial { abas: { nome: string; colunas: ColunaModelo[] }[] }
+export interface ConfigMateriais { solicitante: string; consultor: string; para: string; cc: string }
+export interface DadosMateriais { modelos: Record<import("./materiais").TipoMaterial, ModeloMaterial | null>; config: ConfigMateriais; outlook: boolean }
+export const dadosMateriais = () => chamar<DadosMateriais>("/api/materiais")
+export const gravarConfigMateriais = (c: ConfigMateriais) => chamar<ConfigMateriais>("/api/materiais/config", { method: "PUT", body: JSON.stringify(c) })
+export const enviarModeloMaterial = (tipo: string, base64: string) =>
+  chamar<{ modelos: DadosMateriais["modelos"] }>(`/api/materiais/modelos/${encodeURIComponent(tipo)}`, { method: "PUT", body: JSON.stringify({ base64 }), signal: AbortSignal.timeout(120000) })
+export const planilhaMateriais = (projetoId: string, tipo: string, ids: string[]) =>
+  chamar<{ nome: string; base64: string }>("/api/materiais/planilha", { ...postar({ projetoId, tipo, ids }), signal: AbortSignal.timeout(120000) })
+export const rascunhoMateriais = (projetoId: string, tipo: string, ids: string[]) =>
+  chamar<{ ok: boolean; nome: string }>("/api/materiais/rascunho", { ...postar({ projetoId, tipo, ids }), signal: AbortSignal.timeout(120000) })
+
 /** Gerar e o Zeev demoram (a IA e o formulário ao vivo; pela nuvem passa pelo PC): até 4 min. */
 const LONGO = () => AbortSignal.timeout(240000)
 export const gerarCompra = (dados: { projetoId: string; pep: string; contrato?: string; tipo: "servico" | "equipamento"; itens: import("./novaCompra").ItemApi[]; observacao?: string; datas?: Record<string, string> }) =>

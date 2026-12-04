@@ -19,6 +19,8 @@ const PROJETO = {
   nome: "string", codigo: "string", fast: "number", pep: "string", pepsFilhos: "string[]",
   // etapa da norma de gestão e as pastas da norma que o projeto não precisa ter (04/12/2026)
   etapaNorma: ETAPAS_NORMA, pastasNaoSeAplica: "string[]",
+  // tags e materiais pedidos ao técnico de materiais: { itens: [{ id, tipo, aba, tagPai, campos, situacao, ... }] }
+  materiais: "objeto",
   fase: FASES, status: STATUS_PROJETO, prioridade: PRIORIDADES,
   responsavel: "string", area: "string", budget: "number", inicio: "data", fim: "data",
   tags: "string[]", descricao: "string", objetivos: "string", greendocsChaves: "string[]",

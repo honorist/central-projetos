@@ -32,6 +32,8 @@ export interface Projeto extends Base {
   etapaNorma?: "Estudo" | "Planejamento" | "Suprimentos" | "Engenharia" | "Implantação" | "Comissionamento" | "Encerramento"
   /** Pastas da norma que este projeto não precisa ter ("02", "13/06"). */
   pastasNaoSeAplica?: string[]
+  /** Tags e materiais pedidos ao técnico de materiais (lib/materiais). */
+  materiais?: { itens: import("./materiais").ItemMaterial[] }
   status?: StatusProjeto
   prioridade?: Prioridade
   responsavel?: string

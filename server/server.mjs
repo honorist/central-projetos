@@ -22,6 +22,9 @@ import { criarAtas } from "./atas.mjs"
 import { ia, perguntarIa } from "./ia-padrao.mjs"
 import { criarPadroesCompra, criarZeevCompra } from "./zeev-compra.mjs"
 import { criarRotasZeevCompra } from "./rotas/zeev-compra.mjs"
+import { criarRotasMateriais } from "./rotas/materiais.mjs"
+import { criarMateriais } from "./materiais.mjs"
+import { rascunhoNovo } from "../scripts/outlook-coletar.mjs"
 import { atenderAcaoZeevCompra, criarZeevCompraPelaPonte } from "./zeev-compra-nuvem.mjs"
 import { criarDesenhosGreendocs } from "./greendocs-desenhos.mjs"
 import { atenderAcaoGreendocs, criarDesenhosPelaPonte } from "./greendocs-nuvem.mjs"
@@ -171,6 +174,7 @@ const ROTEADORES = [
   // gravou ou apagou a url e a chave da ponte (PC): o laço lê o cofre de novo
   criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, aoMudarCredencial: id => { if (pontePc && (id === "ponte" || id === null)) pontePc.recarregar().catch(() => {}) } }),
   criarRotasZeevCompra({ zeevCompra, padroes: padroesCompra, armazem, auditar }),
+  criarRotasMateriais({ materiais: criarMateriais({ dados: DADOS }), armazem, auditar, rascunho: rascunhoNovo }),
   criarRotasIntegracoes({ DADOS, auditar, cofre, entrarGreendocs, arquivoGreendocs, resumosFast, demandas }),
   criarRotasProjetosArquivos({ DADOS, armazem, auditar, desenhosGd, quadros }),
   criarRotasReportsApps({ armazem, auditar, atas, fotosReport, anexosFel, anexosApp }),
