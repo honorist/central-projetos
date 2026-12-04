@@ -46,6 +46,22 @@ describe("cronograma (MS Project via MPXJ)", () => {
     expect(r.fonte).toMatch(/pesos/)
   })
 
+  it("pacotes da EAP: os níveis 1 e 2 que não são marco, com o % do modelo ou o do Project e os términos", () => {
+    const j = json()
+    j.tasks[1] = { ...j.tasks[1], number3: 45, finish: "2026-06-15T17:00:00.0", baseline_finish: "2026-04-30T17:00:00.0" }
+    j.tasks.push({ name: "Detalhe", outline_level: 3, percent_complete: 10 }, { name: "Fase 2", outline_level: 1, summary: true, percent_complete: 5 })
+    expect(resumoCronograma(j).pacotes).toEqual([
+      { nome: "Fase", nivel: 1, realizado: 45, termino: "2026-06-15", baseline: "2026-04-30" },
+      { nome: "Engenharia", nivel: 2, realizado: 100, termino: undefined, baseline: "2026-01-31" },
+      { nome: "Montagem", nivel: 2, realizado: 30, termino: undefined, baseline: "2026-04-30" },
+      { nome: "Fase 2", nivel: 1, realizado: 5, termino: undefined, baseline: undefined },
+    ])
+  })
+  it("pacotes da EAP: quando o nível 1 é só o próprio projeto, os pacotes começam no nível de baixo", () => {
+    const j = json()
+    j.tasks.push({ name: "Solda", outline_level: 3, percent_complete: 10 }, { name: "Marco fino", outline_level: 3, milestone: true })
+    expect(resumoCronograma(j).pacotes.map(p => [p.nome, p.nivel])).toEqual([["Engenharia", 1], ["Montagem", 1], ["Solda", 2]])
+  })
   it("só abre cronograma de dentro da pasta da carteira; a lista é só de nomes", () => {
     const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "central-crono-teste-"))
     fs.writeFileSync(path.join(pasta, "GB-1 - Meu projeto.mpp"), "x")

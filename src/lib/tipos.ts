@@ -298,6 +298,8 @@ export interface ResumoCronograma {
   inicio?: string
   /** início na linha de base */
   inicioBaseline?: string
+  /** EAP: tarefas de nível 1 e 2 do cronograma (lib/eap) */
+  pacotes?: import("./eap").PacoteEap[]
   curvaPrevista: { mes: string; previsto: number }[]
   /** realizado acumulado no fim de cada mês, do início real até a data de status (início e fim reais das tarefas) */
   curvaRealizada?: { mes: string; realizado: number }[]
@@ -950,6 +952,8 @@ export interface Paradas { G1: Parada; G2: Parada; atualizadoEm?: string }
 /** Avanço físico do cronograma ligado (resumo por projeto, /api/cronogramas/resumos). */
 export type AvancoFisico = {
   previsto?: number; realizado?: number; desvio?: number; dataStatus?: string
+  /** EAP: os pacotes do cronograma (lib/eap) */
+  pacotes?: import("./eap").PacoteEap[]
   /** curva S da tela Hoje (02/12/2026): planejado e real acumulados no fim de cada mês */
   curvaPrevista?: { mes: string; previsto: number }[]; curvaRealizada?: { mes: string; realizado: number }[]
 } | { erro: string }

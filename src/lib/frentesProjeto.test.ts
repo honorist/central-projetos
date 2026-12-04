@@ -10,8 +10,8 @@ const base = { norma: null, semPastas: "Ligue a pasta do projeto", docs: [] as G
 const f = (e: Parameters<typeof frentesDoProjeto>[0], id: string) => frentesDoProjeto(e).find(x => x.id === id)!
 
 describe("frentesDoProjeto", () => {
-  it("devolve as sete frentes, na ordem da tela", () => {
-    expect(frentesDoProjeto(base).map(x => x.id)).toEqual(["documentos", "desenhos", "tags", "compras", "chegadas", "eap", "financeiro"])
+  it("devolve as nove frentes, na ordem da tela", () => {
+    expect(frentesDoProjeto(base).map(x => x.id)).toEqual(["documentos", "desenhos", "tags", "compras", "chegadas", "eap", "comissionamento", "encerramento", "financeiro"])
   })
   it("documentos sem pasta lida: cinza, com o motivo", () => {
     expect(f(base, "documentos")).toMatchObject({ tom: "vazio", texto: "Ligue a pasta do projeto" })
@@ -62,7 +62,20 @@ describe("frentesDoProjeto", () => {
     const chegadas = [{ pedido: "1", situacao: "entregue" as const }, { pedido: "2", situacao: "aguardando" as const }]
     expect(f({ ...base, chegadas }, "chegadas")).toMatchObject({ tom: "aviso", texto: "1 de 2 pedidos entregues · 1 aguardando entrega" })
   })
-  it("EAP ainda não tem dados: cinza", () => {
-    for (const id of ["eap"]) expect(f(base, id)).toMatchObject({ tom: "vazio", texto: "Ainda não acompanhado pela Central" })
+  it("EAP: os pacotes do cronograma", () => {
+    expect(f({ ...base, pacotes: [{ nome: "Montagem", nivel: 1, realizado: 100 }], hoje: "2026-12-04" }, "eap")).toMatchObject({ tom: "ok", texto: "1 de 1 pacotes concluídos" })
+  })
+  it("comissionamento e encerramento: os documentos da etapa, pelas pastas", () => {
+    const l = (rotulo: string, etapa: "Comissionamento" | "Encerramento", situacao: "ok" | "falta" | "pendente" | "futuro" | "nsa") => ({ chave: rotulo, rotulo, etapa, arquivos: situacao === "ok" ? 1 : 0, situacao })
+    const com = (linhas: ReturnType<typeof l>[]) => f({ ...base, norma: { etapa: "Comissionamento", linhas } }, "comissionamento")
+    expect(f(base, "comissionamento")).toMatchObject({ tom: "vazio" })
+    expect(com([l("Planilha", "Comissionamento", "futuro"), l("Pendências", "Comissionamento", "futuro")])).toMatchObject({ tom: "vazio", texto: "Começa na etapa Comissionamento · 2 documentos previstos" })
+    expect(com([l("Planilha", "Comissionamento", "ok"), l("Pendências", "Comissionamento", "pendente"), l("Fora", "Comissionamento", "nsa")])).toMatchObject({ tom: "aviso", texto: "1 de 2 documentos · falta: Pendências" })
+    expect(com([l("Planilha", "Comissionamento", "ok"), l("Pendências", "Comissionamento", "falta")])).toMatchObject({ tom: "perigo", texto: "1 de 2 documentos · falta: Pendências" })
+    expect(com([l("Planilha", "Comissionamento", "ok")])).toMatchObject({ tom: "ok", texto: "1 de 1 documentos" })
+    expect(f({ ...base, norma: { etapa: "Encerramento", linhas: [l("TRP", "Encerramento", "ok"), l("Planilha", "Comissionamento", "falta")] } }, "encerramento")).toMatchObject({ tom: "ok", texto: "1 de 1 documentos" })
+  })
+  it("EAP sem cronograma: cinza", () => {
+    expect(f(base, "eap")).toMatchObject({ tom: "vazio", texto: "Ligue o cronograma do projeto para ver a EAP" })
   })
 })

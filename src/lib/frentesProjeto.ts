@@ -6,12 +6,13 @@ import type { RcEmAprovacao } from "./atencaoProjeto"
 import { resumoDocumentos, type EtapaNorma, type LinhaNorma } from "./normaProjeto"
 import { LIMITES_SAUDE, type PrevisaoSaldo } from "./saudeProjeto"
 import type { Financeiro } from "./vinculos"
+import { frenteEap, type PacoteEap } from "./eap"
 import { frenteChegadas, type Chegada } from "./chegadas"
 import { frenteMateriais, type ItemMaterial } from "./materiais"
 import type { GdItem } from "./tipos"
 
 export type TomFrente = "ok" | "aviso" | "perigo" | "vazio"
-export type IdFrente = "documentos" | "desenhos" | "tags" | "compras" | "chegadas" | "eap" | "financeiro"
+export type IdFrente = "documentos" | "desenhos" | "tags" | "compras" | "chegadas" | "eap" | "comissionamento" | "encerramento" | "financeiro"
 export interface Frente { id: IdFrente; rotulo: string; tom: TomFrente; texto: string }
 export interface NormaLida { etapa: EtapaNorma; linhas: LinhaNorma[]; cortado?: boolean }
 
@@ -32,6 +33,8 @@ export function frentesDoProjeto(e: {
   materiais?: ItemMaterial[]; hoje?: string
   /** Pedidos do projeto com a situação de entrega (lib/chegadas); sem coleta do SAP, a frente fica cinza. */
   chegadas?: Chegada[]
+  /** Pacotes da EAP, do cronograma ligado; sem cronograma, não vem. */
+  pacotes?: PacoteEap[]
 }): Frente[] {
   const { norma, docs, rcs, fin, previsao } = e
   const frentes: Frente[] = []
@@ -73,7 +76,18 @@ export function frentesDoProjeto(e: {
 
   if (!fin.temDados || !e.chegadas) add("chegadas", "Chegadas de material", "vazio", ["Sem coleta do SAP para este projeto"])
   else { const c = frenteChegadas(e.chegadas); add("chegadas", "Chegadas de material", c.tom, [c.texto]) }
-  add("eap", "EAP", "vazio", [SEM_DADOS])
+  {
+    const x = frenteEap(e.pacotes, e.hoje ?? new Date().toISOString())
+    add("eap", "EAP", x.tom, [x.texto])
+  }
+  // comissionamento e encerramento: os documentos que a norma pede na etapa, pelas pastas do projeto
+  for (const [id, etapa] of [["comissionamento", "Comissionamento"], ["encerramento", "Encerramento"]] as const) {
+    const ls = (norma?.linhas ?? []).filter(l => l.etapa === etapa && l.situacao !== "nsa")
+    if (!ls.length) { add(id, etapa, "vazio", [norma ? "Nada previsto nesta etapa" : (e.semPastas ?? SEM_DADOS)]); continue }
+    if (ls.every(l => l.situacao === "futuro")) { add(id, etapa, "vazio", [`Começa na etapa ${etapa}`, `${ls.length} documentos previstos`]); continue }
+    const faltam = ls.filter(l => l.situacao !== "ok")
+    add(id, etapa, ls.some(l => l.situacao === "falta") && !norma?.cortado ? "perigo" : faltam.length ? "aviso" : "ok", [`${ls.length - faltam.length} de ${ls.length} documentos`, faltam.length > 0 && `falta: ${faltam.map(l => l.rotulo).join(", ")}`])
+  }
 
   if (!fin.temDados) add("financeiro", "Financeiro", "vazio", ["Sem coleta do SAP para este projeto"])
   else {

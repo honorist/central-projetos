@@ -19,7 +19,7 @@ const LOCAL = path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), "App
 export const DIR_MPXJ = process.env.CENTRAL_MPXJ ?? path.join(LOCAL, "deps", "mpxj")
 const DIR_CACHE = path.join(LOCAL, "cronogramas")
 /** sobe quando o resumo ganha campo novo: o guardado de antes é refeito */
-const VERSAO_RESUMO = 3
+const VERSAO_RESUMO = 5
 /** Pasta da carteira: empresa.pastaCronogramas da configuração; CENTRAL_CRONOGRAMAS muda. Sem nenhuma, vazio (a leitura avisa). */
 function pastaDaConfig() {
   try { return obterConfig().empresa.pastaCronogramas ?? "" } catch { return "" }
@@ -127,12 +127,19 @@ export function resumoCronograma(json) {
   const marcos = tarefas.filter(t => t.milestone && t.outline_level !== 0).map(t => ({ nome: String(t.name ?? "").trim(), data: dia(t.finish ?? t.start), concluido: (num(t.percent_complete) ?? 0) >= 100 }))
     .filter(m => m.nome && m.data)
   const r1 = v => (v === undefined ? undefined : Math.round(v * 10) / 10)
+  // EAP: os pacotes são as tarefas de nível 1 e 2 (sem os marcos); o % é o do modelo ou, sem ele, o do Project
+  // (no modelo da Engenharia o nível 1 é uma linha só, o próprio projeto: aí os pacotes começam no nível de baixo)
+  const ehPacote = t => t.outline_level >= 1 && !t.milestone && String(t.name ?? "").trim()
+  const niveis = [...new Set(tarefas.filter(ehPacote).map(t => t.outline_level))].sort((a, b) => a - b)
+  const base = niveis.find(n => tarefas.filter(t => ehPacote(t) && t.outline_level === n).length > 1) ?? niveis[0] ?? 1
+  const pacotes = tarefas.filter(t => ehPacote(t) && (t.outline_level === base || t.outline_level === base + 1))
+    .map(t => ({ nome: String(t.name).trim(), nivel: t.outline_level - base + 1, realizado: r1(num(campo(json, t, /^%\s*Concl\.?\s*F[ií]s/i)) ?? num(t.percent_complete) ?? 0), termino: dia(t.finish), baseline: dia(t.baseline_finish) }))
   return {
     nome: String(topo.name ?? "").trim(), dataStatus,
     previsto: r1(previsto), realizado: r1(realizado), desvio: r1(previsto !== undefined && realizado !== undefined ? realizado - previsto : undefined),
     fonte: prevColuna !== undefined && realColuna !== undefined ? "colunas do modelo (% Prev./% Concl. Fís.)" : "pesos das tarefas",
     baseline: dia(topo.baseline_finish), tendencia: dia(topo.finish), inicio: dia(topo.start), inicioBaseline: dia(topo.baseline_start),
-    curvaPrevista, curvaRealizada, marcos,
+    curvaPrevista, curvaRealizada, marcos, pacotes,
   }
 }
 

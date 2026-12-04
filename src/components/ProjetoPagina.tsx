@@ -49,6 +49,7 @@ import { arquivosProjeto } from "@/lib/api"
 import { TrilhaNorma } from "./projeto/TrilhaNorma"
 import { FrentesProjeto } from "./projeto/FrentesProjeto"
 import { MateriaisProjeto } from "./projeto/MateriaisProjeto"
+import { EapProjeto } from "./projeto/EapProjeto"
 import { chegadasDoProjeto } from "@/lib/chegadas"
 import type { PrevisaoSaldo } from "@/lib/saudeProjeto"
 import { PainelAtencao } from "./projeto/PainelAtencao"
@@ -504,9 +505,10 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
   const alertas = useMemo(() => alertasDoProjeto({ p, fin, docs, tarefas, zeev, previsao, fisico, hoje: hojeISO(), norma: norma?.cortado ? null : norma?.linhas }), [p, fin, docs, tarefas, zeev, previsao, fisico, norma])
   const rcsAprovacao = useMemo(() => rcsEmAprovacao(fin.temDados ? fin.rcs : [], zeev, hojeISO()), [fin, zeev])
   const chegadas = useMemo(() => chegadasDoProjeto(fin.pedidos, snaps.sap?.statusPedidos), [fin.pedidos, snaps.sap?.statusPedidos])
-  const frentes = useMemo(() => frentesDoProjeto({ norma, semPastas, docs, rcs: rcsAprovacao, fin, previsao, materiais: p.materiais?.itens, hoje: hojeISO(), chegadas }), [norma, semPastas, docs, rcsAprovacao, fin, previsao, p.materiais, chegadas])
+  const pacotes = fisico && !("erro" in fisico) ? fisico.pacotes : undefined
+  const frentes = useMemo(() => frentesDoProjeto({ norma, semPastas, docs, rcs: rcsAprovacao, fin, previsao, materiais: p.materiais?.itens, hoje: hojeISO(), chegadas, pacotes }), [norma, semPastas, docs, rcsAprovacao, fin, previsao, p.materiais, chegadas, pacotes])
   const irParaAlerta = (a: AbaDestino) => (a === "Resumo" ? document.getElementById("curva-s")?.scrollIntoView({ behavior: "smooth", block: "start" }) : irPara(a))
-  const abrirFrente = (id: IdFrente) => irPara(id === "documentos" ? "Arquivos" : id === "desenhos" ? "Documentos" : id === "tags" || id === "chegadas" ? "Materiais" : "Financeiro")
+  const abrirFrente = (id: IdFrente) => id === "eap" ? document.getElementById("eap")?.scrollIntoView({ behavior: "smooth", block: "start" }) : irPara(id === "documentos" || id === "comissionamento" || id === "encerramento" ? "Arquivos" : id === "desenhos" ? "Documentos" : id === "tags" || id === "chegadas" ? "Materiais" : "Financeiro")
   return (
     <div className="space-y-4">
       <TrilhaNorma etapa={etapa} aoMudar={e => muda({ etapaNorma: e })} aoSeguirFase={p.etapaNorma ? () => muda({ etapaNorma: undefined }) : undefined} />
@@ -523,6 +525,7 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
         <CurvaSProjeto p={p} aoCarregar={setFisico} />
         <CurvaFinanceiraProjeto p={p} moeda={moeda} usdBrl={usdBrl} />
       </div>
+      {pacotes && <EapProjeto pacotes={pacotes} hoje={hojeISO()} />}
           {fin.temDados && <FisicoFinanceiroProjeto p={p} fin={{ orcamento: fin.budget, realizado: fin.real, compromisso: fin.compromisso }} />}
       <div className="grid gap-4 lg:grid-cols-2">
         <RcsEmAprovacao rcs={rcsAprovacao} usdBrl={usdBrl} />

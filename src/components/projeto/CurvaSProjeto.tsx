@@ -16,7 +16,7 @@ export function CurvaSProjeto({ p, aoCarregar }: { p: Projeto; aoCarregar?: (f: 
     if (!p.cronograma) { aoCarregar?.(null); return }
     let vivo = true
     api.cronogramaDoProjeto(p.id)
-      .then(r => { if (!vivo) return; setCrono(r); aoCarregar?.({ previsto: r.previsto, realizado: r.realizado, desvio: r.desvio, dataStatus: r.dataStatus }) })
+      .then(r => { if (!vivo) return; setCrono(r); aoCarregar?.({ previsto: r.previsto, realizado: r.realizado, desvio: r.desvio, dataStatus: r.dataStatus, pacotes: r.pacotes ?? [] }) })
       .catch(e => { if (!vivo) return; const erro = (e as Error).message; setCrono({ erro }); aoCarregar?.({ erro }) })
       .finally(() => vivo && setLendo(false))
     return () => { vivo = false }
