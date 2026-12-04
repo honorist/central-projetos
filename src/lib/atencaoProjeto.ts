@@ -5,10 +5,15 @@
 import { LIMITES_SAUDE, type PrevisaoSaldo } from "./saudeProjeto"
 import { diasEntre, tarefaAtrasada, type Financeiro } from "./vinculos"
 import { ehCompra, etapaAtual, primeiraLinha } from "./zeev"
+import type { LinhaNorma } from "./normaProjeto"
 import type { AvancoFisico, GdItem, Projeto, SapRc, Tarefa, ZeevItem } from "./tipos"
 
-export type AbaDestino = "Resumo" | "Financeiro" | "Documentos" | "Tarefas"
-export interface Alerta { id: string; nivel: "perigo" | "aviso"; titulo: string; detalhe?: string; irPara: AbaDestino }
+export type AbaDestino = "Resumo" | "Financeiro" | "Documentos" | "Tarefas" | "Arquivos"
+/** acao = o que o botão do alerta diz ("cobrar", "abrir pastas"...). */
+export interface Alerta { id: string; nivel: "perigo" | "aviso"; titulo: string; detalhe?: string; irPara: AbaDestino; acao: string }
+/** O Resumo mostra no máximo isto em "Onde agir agora". */
+export const MAX_ALERTAS = 7
+const ACAO: Record<AbaDestino, string> = { Resumo: "ver a curva", Financeiro: "ver", Documentos: "cobrar", Tarefas: "ver tarefas", Arquivos: "abrir pastas" }
 export interface RcEmAprovacao {
   numero: string
   origem: "SAP" | "Zeev"
@@ -61,10 +66,12 @@ export function rcsEmAprovacao(rcs: SapRc[], zeev: ZeevItem[], hoje: string): Rc
 export function alertasDoProjeto(e: {
   p: Projeto; fin: Financeiro; docs: GdItem[]; tarefas: Tarefa[]; zeev: ZeevItem[]
   previsao?: PrevisaoSaldo | null; fisico?: AvancoFisico | null; hoje: string
+  /** Pastas da norma já lidas (lib/normaProjeto); sem isto, sem alerta de pasta. */
+  norma?: LinhaNorma[] | null
 }): Alerta[] {
-  const { p, fin, docs, tarefas, zeev, previsao, fisico, hoje } = e
+  const { p, fin, docs, tarefas, zeev, previsao, fisico, hoje, norma } = e
   const lista: Alerta[] = []
-  const add = (id: string, nivel: Alerta["nivel"], titulo: string, irPara: AbaDestino, detalhe?: string) => lista.push({ id, nivel, titulo, irPara, ...(detalhe ? { detalhe } : {}) })
+  const add = (id: string, nivel: Alerta["nivel"], titulo: string, irPara: AbaDestino, detalhe?: string) => lista.push({ id, nivel, titulo, irPara, acao: id.startsWith("rcs") ? "cobrar" : ACAO[irPara], ...(detalhe ? { detalhe } : {}) })
 
   if (fin.temDados) {
     if (fin.saldo < 0) add("saldo", "perigo", "Saldo negativo", "Financeiro", "O realizado mais o compromissado passaram do orçamento.")
@@ -85,13 +92,21 @@ export function alertasDoProjeto(e: {
     if (rcs.length - velhas) add("rcs", "aviso", `${rcs.length - velhas} RC(s) em aprovação`, "Financeiro")
   }
 
-  const parados = docs.filter(d => !d.concluido && (d.diasParado ?? 0) >= DIAS_DOC_PERIGO).length
-  if (parados) add("docs", "perigo", `${parados} documento(s) parado(s) há ${DIAS_DOC_PERIGO}+ dias`, "Documentos")
+  const parados = docs.filter(d => !d.concluido && (d.diasParado ?? 0) >= DIAS_DOC_PERIGO)
+  if (parados.length) {
+    const quem = new Map<string, number>()
+    for (const d of parados) if (d.comQuem) quem.set(d.comQuem, (quem.get(d.comQuem) ?? 0) + 1)
+    const com = [...quem].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, q]) => `${n} (${q})`).join(", ")
+    add("docs", "perigo", `${parados.length} documento(s) parado(s) há ${DIAS_DOC_PERIGO}+ dias`, "Documentos", com ? `Com ${com}.` : undefined)
+  }
+
+  const vazias = (norma ?? []).filter(l => l.situacao === "falta")
+  if (vazias.length) add("norma", "perigo", `${vazias.length} pasta(s) da norma vazia(s) em etapa já passada`, "Arquivos", `${vazias.slice(0, 3).map(l => `${l.chave.replace("/", ".")} ${l.rotulo}`).join(", ")}${vazias.length > 3 ? " e outras" : ""}.`)
 
   const atrasadas = tarefas.filter(t => t.projetoId === p.id && !t.descartada && tarefaAtrasada(t, hoje)).length
   if (atrasadas) add("tarefas", "aviso", `${atrasadas} tarefa(s) atrasada(s)`, "Tarefas")
 
   if (p.fim && p.fim.slice(0, 10) < hoje && p.status !== "Concluído" && p.status !== "Cancelado") add("prazo", "perigo", "Prazo do projeto vencido", "Resumo", `O fim previsto era ${p.fim.slice(0, 10).split("-").reverse().join("/")}.`)
 
-  return [...lista.filter(a => a.nivel === "perigo"), ...lista.filter(a => a.nivel === "aviso")]
+  return [...lista.filter(a => a.nivel === "perigo"), ...lista.filter(a => a.nivel === "aviso")].slice(0, MAX_ALERTAS)
 }

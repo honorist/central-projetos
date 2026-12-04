@@ -90,7 +90,7 @@ export function regexPrimeiroNome(nome: string): RegExp {
   return new RegExp(partes.join(""), "i")
 }
 
-/** Nome palavra por palavra, sem acento ("Bruno Costa" -> /bruno.*costa/i): a regra da prioridade de e-mails. */
+/** Nome palavra por palavra, sem acento ("Bruno Quintanilha" -> /bruno.*costa/i): a regra da prioridade de e-mails. */
 export function regexNomeSolto(nome: string): RegExp {
   return new RegExp(semAcento(nome).trim().toLowerCase().split(/\s+/).map(escaparRegex).join(".*"), "i")
 }

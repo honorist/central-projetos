@@ -48,6 +48,14 @@ describe("alertasDoProjeto", () => {
     const docs = [{ item: "A", diasParado: 15 }, { item: "B", diasParado: 14 }] as GdItem[]
     expect(alertasDoProjeto({ ...base, docs })[0]).toMatchObject({ nivel: "perigo", titulo: "1 documento(s) parado(s) há 15+ dias", irPara: "Documentos" })
   })
+  it("documento parado diz com quem está e o botão é cobrar", () => {
+    const docs = [{ item: "A", diasParado: 20, comQuem: "Contratada" }, { item: "B", diasParado: 16, comQuem: "Contratada" }, { item: "C", diasParado: 15, comQuem: "Cliente" }] as GdItem[]
+    expect(alertasDoProjeto({ ...base, docs })[0]).toMatchObject({ detalhe: "Com Contratada (2), Cliente (1).", acao: "cobrar" })
+  })
+  it("pasta da norma vazia em etapa já passada: perigo, leva aos Arquivos", () => {
+    const norma = [{ chave: "02", rotulo: "Termo de Abertura", etapa: "Planejamento", arquivos: 0, situacao: "falta" }, { chave: "13/06", rotulo: "Comissionamento", etapa: "Comissionamento", arquivos: 0, situacao: "pendente" }] as const
+    expect(alertasDoProjeto({ ...base, norma: [...norma] })).toEqual([{ id: "norma", nivel: "perigo", titulo: "1 pasta(s) da norma vazia(s) em etapa já passada", irPara: "Arquivos", acao: "abrir pastas", detalhe: "02 Termo de Abertura." }])
+  })
   it("tarefa atrasada: aviso, leva às Tarefas", () => {
     const tarefas = [{ id: "t", projetoId: "p1", status: "A fazer", prazo: "2026-12-01" }, { id: "u", projetoId: "p1", status: "Feito", prazo: "2026-12-01" }, { id: "v", projetoId: "outro", status: "A fazer", prazo: "2026-12-01" }] as Tarefa[]
     expect(alertasDoProjeto({ ...base, tarefas })[0]).toMatchObject({ nivel: "aviso", titulo: "1 tarefa(s) atrasada(s)", irPara: "Tarefas" })

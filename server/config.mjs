@@ -169,7 +169,7 @@ export function regexPrimeiroNome(nome) {
 }
 
 /**
- * Nome de uma pessoa como expressão regular, palavra por palavra, sem acento ("Bruno Costa" -> /bruno.*costa/i),
+ * Nome de uma pessoa como expressão regular, palavra por palavra, sem acento ("Bruno Quintanilha" -> /bruno.*costa/i),
  * a regra da prioridade de e-mails.
  */
 export function regexNomeSolto(nome) {

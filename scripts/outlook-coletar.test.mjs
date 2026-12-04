@@ -3,7 +3,7 @@ import { entradaComPrevia, pontuar, selecionarEmails } from "./outlook-coletar.m
 
 describe("e-mails importantes (funções puras do coletor do Outlook)", () => {
   it("pontua: importância alta, sinalizado, remetente prioritário, enviado para mim e pedido de retorno", () => {
-    const e = { importancia: "alta", sinalizado: true, de: "Bruno Costa", para: "Ana Souza", assunto: "Favor confirmar o prazo?" }
+    const e = { importancia: "alta", sinalizado: true, de: "Bruno Quintanilha", para: "Ana Souza", assunto: "Favor confirmar o prazo?" }
     const p = pontuar(e)
     expect(p.pontos).toBe(3 + 3 + 3 + 2 + 1)
     expect(p.motivos).toEqual(["alta importância", "sinalizado", "remetente prioritário", "enviado para você", "pede retorno"])

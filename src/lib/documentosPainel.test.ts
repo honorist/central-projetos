@@ -5,7 +5,7 @@ import type { GdItem } from "./tipos"
 const d = (x: Partial<GdItem>): GdItem => ({ item: "X", ...x })
 const comigo = [d({ item: "A1", bloco: "A", diasParado: 2, comQuem: "Ana" })]
 const parados = [
-  { d: d({ item: "999-K-FOR-0020-1", empresa: "EMPX", comQuem: "Bruno Costa", diasParado: 7 }), p: { id: "p1", nome: "Medição de gás" } },
+  { d: d({ item: "999-K-FOR-0020-1", empresa: "EMPX", comQuem: "Bruno Quintanilha", diasParado: 7 }), p: { id: "p1", nome: "Medição de gás" } },
   { d: d({ item: "999-003-10011", empresa: "", comQuem: "VITOR BASTOS", diasParado: 13 }), p: { id: "p2", nome: "Queima de H2" } },
   { d: d({ item: "T1", empresa: "FORNECEDOR A", comQuem: "Fulano, Beltrano", diasParado: 181 }), p: { id: "p2", nome: "Queima de H2" } },
   { d: d({ item: "T2", empresa: "FORNECEDOR A", comQuem: "Fulano", diasParado: 40 }), p: { id: "p2", nome: "Queima de H2" } },
@@ -24,7 +24,7 @@ describe("Documentos: com quem está (empresa ou fornecedor)", () => {
     expect(l.map(x => [x.d.item, x.comEmpresa])).toEqual([["A1", true], ["999-K-FOR-0020-1", true], ["999-003-10011", true], ["T1", false], ["T2", false], ["A9", false]])
   })
   it("quem segura: na empresa a pessoa; no fornecedor a empresa", () => {
-    expect(l.map(x => x.quens)).toEqual([["Comigo"], ["Bruno Costa"], ["VITOR BASTOS"], ["Fulano", "Beltrano"], ["Fulano"], ["Sem responsável"]])
+    expect(l.map(x => x.quens)).toEqual([["Comigo"], ["Bruno Quintanilha"], ["VITOR BASTOS"], ["Fulano", "Beltrano"], ["Fulano"], ["Sem responsável"]])
   })
   it("projeto de cada um (o comigo não tem)", () => {
     expect(l.map(x => x.projeto ?? "-")).toEqual(["-", "Medição de gás", "Queima de H2", "Queima de H2", "Queima de H2", "Queima de H2"])

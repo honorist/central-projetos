@@ -126,7 +126,7 @@ describe("configPublica", () => {
     expect(pub.contratada).toEqual({ nome: "Contratada Exemplo" })
     // o nome por extenso fica no servidor (pedidos à IA); a tela não usa
     expect(pub.demandas).toEqual({ nome: "Fornecedor A" })
-    expect(pub.pessoas).toEqual({ eu: "Ana Souza", prioridadeEmail: ["Bruno Costa", "Carla Dias"], empresasEngenharia: ["Fornecedor B"] })
+    expect(pub.pessoas).toEqual({ eu: "Ana Souza", prioridadeEmail: ["Bruno Quintanilha", "Carla Dias"], empresasEngenharia: ["Fornecedor B"] })
     expect(Array.isArray(pub.fornecedores)).toBe(true)
     for (const url of Object.values(pub.sistemas)) expect(typeof url).toBe("string")
   })
@@ -134,9 +134,9 @@ describe("configPublica", () => {
   it("opcionais ausentes viram vazio (empresasEngenharia vazia) e a prioridade de e-mails vai só com as 2 primeiras", () => {
     const cfg = lerConfig(CAMINHO_EXEMPLO)
     delete cfg.pessoas.empresasEngenharia
-    cfg.pessoas.prioridadeEmail = ["Bruno Costa", "Carla Dias", "Davi Melo"]
+    cfg.pessoas.prioridadeEmail = ["Bruno Quintanilha", "Carla Dias", "Davi Melo"]
     const pub = configPublica(cfg)
-    expect(pub.pessoas.prioridadeEmail).toEqual(["Bruno Costa", "Carla Dias"])
+    expect(pub.pessoas.prioridadeEmail).toEqual(["Bruno Quintanilha", "Carla Dias"])
     expect(pub.pessoas.empresasEngenharia).toEqual([])
   })
 })

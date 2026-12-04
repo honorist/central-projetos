@@ -28,6 +28,10 @@ export interface Projeto extends Base {
   pep?: string
   pepsFilhos?: string[]
   fase?: Fase
+  /** Etapa da norma de gestão (lib/normaProjeto); sem ela, vale a que corresponde à fase. */
+  etapaNorma?: "Estudo" | "Planejamento" | "Suprimentos" | "Engenharia" | "Implantação" | "Comissionamento" | "Encerramento"
+  /** Pastas da norma que este projeto não precisa ter ("02", "13/06"). */
+  pastasNaoSeAplica?: string[]
   status?: StatusProjeto
   prioridade?: Prioridade
   responsavel?: string

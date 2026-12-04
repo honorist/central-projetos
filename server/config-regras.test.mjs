@@ -1,6 +1,6 @@
 // Regras que dependiam dos nomes da empresa, da contratada e das pessoas: agora vêm da configuração.
 // Os testes rodam com config/central.exemplo.json (vite.config.ts): "Empresa Exemplo" / "EMPX",
-// "Contratada Exemplo", "Fornecedor A", "Ana Souza" (eu) e "Bruno Costa", "Carla Dias" (prioridade de e-mail).
+// "Contratada Exemplo", "Fornecedor A", "Ana Souza" (eu) e "Bruno Quintanilha", "Carla Dias" (prioridade de e-mail).
 // O resultado tem de ser o mesmo de antes da limpeza com os nomes reais trocados pelos do exemplo.
 import { describe, expect, it } from "vitest"
 import fsp from "node:fs/promises"
@@ -51,12 +51,12 @@ describe("GreenDocs: equipe do projeto", () => {
   const P = "504 - E.99.9.00001 - Projeto"
   it("sem o usuário (primeiro nome de pessoas.eu), sem contas do sistema; empresa vazia = a empresa; fornecedor vira um cartão", () => {
     const snap = { itens: [
-      { bloco: "C", projeto: P, comQuem: "Ana Souza, Bruno Costa, Notificador, Serviço Greendocs", empresa: "" },
+      { bloco: "C", projeto: P, comQuem: "Ana Souza, Bruno Quintanilha, Notificador, Serviço Greendocs", empresa: "" },
       { bloco: "C", projeto: P, comQuem: "Carla Dias", empresa: "EMPX" },
       { bloco: "C", projeto: P, comQuem: "Davi Lima", empresa: "Fornecedor A" },
     ] }
     expect(pessoasDoProjetoGd(projeto, snap)).toEqual([
-      { nome: "Bruno Costa", empresa: "EMPX" },
+      { nome: "Bruno Quintanilha", empresa: "EMPX" },
       { nome: "Carla Dias", empresa: "EMPX" },
       { nome: "Fornecedor A", empresa: "Fornecedor A", fornecedor: true },
     ])
@@ -87,14 +87,14 @@ describe("organograma: divisão pela área", () => {
 
 describe("Outlook: prioridade de e-mails", () => {
   it("remetentes de pessoas.prioridadeEmail e o primeiro nome de pessoas.eu", () => {
-    const p = pontuar({ de: "Bruno Costa", para: "Ana Souza", assunto: "FYI" })
+    const p = pontuar({ de: "Bruno Quintanilha", para: "Ana Souza", assunto: "FYI" })
     expect(p.motivos).toEqual(["remetente prioritário", "enviado para você"])
     expect(pontuar({ de: "Carla Dias" }).motivos).toEqual(["remetente prioritário"])
     expect(pontuar({ de: "Bruno Lima" }).pontos).toBe(0)
   })
   it("comunicado em massa da empresa fica de fora", () => {
     const base = { classe: 43, respondido: "nao", recebido: "2026-11-29 10:00", assunto: "Aviso" }
-    expect(selecionarEmails([{ ...base, de: "EMPX Comunica" }, { ...base, de: "Bruno Costa" }], []).map(e => e.de)).toEqual(["Bruno Costa"])
+    expect(selecionarEmails([{ ...base, de: "EMPX Comunica" }, { ...base, de: "Bruno Quintanilha" }], []).map(e => e.de)).toEqual(["Bruno Quintanilha"])
   })
 })
 

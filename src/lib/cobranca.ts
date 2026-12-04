@@ -18,7 +18,7 @@ export function linhaRetomando(a: CobrancaAnterior): string {
 }
 const primeiroNome = (n: string) => n.trim().split(/\s+/)[0]
 
-/** "Ana de Souza, Bruno Costa" -> ["Ana de Souza", "Bruno Costa"] */
+/** "Ana de Souza, Bruno Quintanilha" -> ["Ana de Souza", "Bruno Quintanilha"] */
 export const pessoasDe = (comQuem?: string) =>
   (comQuem ?? "").split(/[,;]\s*/).map(s => s.trim()).filter(s => s && s !== "?")
 

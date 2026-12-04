@@ -43,6 +43,11 @@ import { EditarDemanda } from "./EditarDemanda"
 import { CartaoDemanda } from "./DemandasView"
 import { slugAba } from "@/lib/projetosLista"
 import { alertasDoProjeto, rcsEmAprovacao, type AbaDestino } from "@/lib/atencaoProjeto"
+import { frentesDoProjeto, type IdFrente, type NormaLida } from "@/lib/frentesProjeto"
+import { documentosDaNorma, etapaDoProjeto } from "@/lib/normaProjeto"
+import { arquivosProjeto } from "@/lib/api"
+import { TrilhaNorma } from "./projeto/TrilhaNorma"
+import { FrentesProjeto } from "./projeto/FrentesProjeto"
 import type { PrevisaoSaldo } from "@/lib/saudeProjeto"
 import { PainelAtencao } from "./projeto/PainelAtencao"
 import { CurvaSProjeto } from "./projeto/CurvaSProjeto"
@@ -78,7 +83,7 @@ const QuadroProjeto = abaPreguicosa(() => {
   return import("./QuadroProjeto").then(m => ({ default: m.QuadroProjeto }))
 })
 
-const ABAS = ["Resumo", "Equipe", "Mapa", "Quadro", "Financeiro", "Zeev", "Documentos", "Mudanças", "APP", "Arquivos", "Tarefas", "Notas", "Linha do tempo", "Histórico"] as const
+const ABAS = ["Resumo", "Cadastro", "Equipe", "Mapa", "Quadro", "Financeiro", "Zeev", "Documentos", "Mudanças", "APP", "Arquivos", "Tarefas", "Notas", "Linha do tempo", "Histórico"] as const
 type Aba = (typeof ABAS)[number]
 
 // a sub-aba vive na URL (#/projeto/p_x/financeiro): voltar, recarregar e mandar o link funcionam (slugAba em lib/projetosLista)
@@ -245,7 +250,8 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
       </div>
 
       <div role="tabpanel" id={`painel-${slugAba(aba)}`} aria-labelledby={`aba-${slugAba(aba)}`}>
-        {aba === "Resumo" && <Resumo p={p} fin={fin} docs={docs} zeev={zeev} previsao={previsao} muda={muda} irPara={setAba} />}
+        {aba === "Resumo" && <Resumo key={p.id} p={p} fin={fin} docs={docs} zeev={zeev} previsao={previsao} muda={muda} irPara={setAba} />}
+        {aba === "Cadastro" && <Cadastro p={p} fin={fin} docs={docs} muda={muda} />}
         {aba === "Mapa" && <Suspense fallback={<Carregando tipo="cartoes" rotulo="Carregando o mapa" />}><MapaDoProjeto p={p} /></Suspense>}
         {aba === "Quadro" && <Suspense fallback={<Carregando tipo="cartoes" rotulo="Carregando o quadro" />}><QuadroProjeto key={p.id} p={p} /></Suspense>}
         {aba === "Equipe" && <OrganogramaProjeto p={p} muda={muda} />}
@@ -467,27 +473,41 @@ function CampoAlocados({ valor, opcoes, aoSalvar }: { valor?: string[]; opcoes: 
 
 /** Resumo: recebe financeiro e documentos já calculados pela página (não refaz por render). */
 function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fin: Financeiro; docs: GdItem[]; zeev: ZeevItem[]; previsao: PrevisaoSaldo | null; muda: (x: Partial<Projeto>) => void; irPara: (a: Aba) => void }) {
+  // Resumo de situação (04/12/2026): etapa da norma, onde agir, uma linha por frente; o que é de editar foi para a aba Cadastro
   const { snaps, tarefas } = useCentral(useShallow(s => ({ snaps: s.snaps, tarefas: s.tarefas })))
   const fast = fastDoProjeto(p, snaps.engv10)
-  const equipe = alocadosDoProjeto(p, snaps.alocados)
-  const retrabalho = useMemo(() => retrabalhoPorEmpresa(docs).slice(0, 4), [docs])
   const emails = useMemo(() => emailsDoProjeto(p, snaps.outlook).slice(0, 5), [p, snaps.outlook])
   const compromissos = useMemo(() => { const hoje = hojeISO(); return compromissosDoProjeto(p, snaps.outlook).filter(c => c.inicio.slice(0, 10) >= hoje).slice(0, 5) }, [p, snaps.outlook])
   const abertas = tarefas.filter(t => t.projetoId === p.id && t.status !== "Feito" && !t.descartada)
-  // checklist do próximo gate (o que a Central confere sozinha + o que é marcado à mão)
-  const gate = useMemo(() => gateDoProjeto(p, { termos: termosDoProjeto(p, snaps.greendocs), orcamento: fin.budget }), [p, snaps.greendocs, fin.budget])
   // sempre em US$ com o R$ no mouse (30/11/2026): carteira em R$ converte pela PTAX do dia
   const moeda = fin.moeda ?? "USD"
   const usdBrl = snaps.sap?.cambio?.usdBrl
   const pct = (v: number) => (fin.budget > 0 ? Math.round((v / fin.budget) * 100) : 0)
-  // o que pede atenção (03/12/2026): o físico vem da curva S, que já lê o cronograma
+  // pastas do projeto (no PC direto, na nuvem pelo índice que o PC manda): a base dos documentos da norma
+  const [pastas, setPastas] = useState<{ arquivos: { dir: string; modificado: string | null }[]; cortado: boolean } | "erro" | null>(null)
+  useEffect(() => {
+    if (!p.pasta) return
+    let vivo = true
+    arquivosProjeto(p.id).then(r => { if (vivo) setPastas(r) }).catch(() => { if (vivo) setPastas("erro") })
+    return () => { vivo = false }
+  }, [p.id, p.pasta])
+  const etapa = etapaDoProjeto(p)
+  const naoSeAplica = useMemo(() => p.pastasNaoSeAplica ?? [], [p.pastasNaoSeAplica])
+  const norma: NormaLida | null = useMemo(() => (pastas && pastas !== "erro" && p.pasta
+    ? { etapa, linhas: documentosDaNorma(pastas.arquivos, etapa, { naoSeAplica, estudoNoEngV10: !!fast }), cortado: pastas.cortado } : null), [pastas, p.pasta, etapa, naoSeAplica, fast])
+  const semPastas = !p.pasta ? "Ligue a pasta do projeto (Editar dados) para a Central conferir" : pastas === "erro" ? "Não deu para ler a pasta do projeto agora" : "Lendo as pastas do projeto..."
+  // o físico vem da curva S, que já lê o cronograma
   const [fisico, setFisico] = useState<AvancoFisico | null>(null)
-  const alertas = useMemo(() => alertasDoProjeto({ p, fin, docs, tarefas, zeev, previsao, fisico, hoje: hojeISO() }), [p, fin, docs, tarefas, zeev, previsao, fisico])
+  const alertas = useMemo(() => alertasDoProjeto({ p, fin, docs, tarefas, zeev, previsao, fisico, hoje: hojeISO(), norma: norma?.linhas }), [p, fin, docs, tarefas, zeev, previsao, fisico, norma])
   const rcsAprovacao = useMemo(() => rcsEmAprovacao(fin.temDados ? fin.rcs : [], zeev, hojeISO()), [fin, zeev])
+  const frentes = useMemo(() => frentesDoProjeto({ norma, semPastas, docs, rcs: rcsAprovacao, fin, previsao }), [norma, semPastas, docs, rcsAprovacao, fin, previsao])
   const irParaAlerta = (a: AbaDestino) => (a === "Resumo" ? document.getElementById("curva-s")?.scrollIntoView({ behavior: "smooth", block: "start" }) : irPara(a))
+  const abrirFrente = (id: IdFrente) => irPara(id === "documentos" ? "Arquivos" : id === "desenhos" ? "Documentos" : "Financeiro")
   return (
     <div className="space-y-4">
+      <TrilhaNorma etapa={etapa} aoMudar={e => muda({ etapaNorma: e })} />
       <PainelAtencao alertas={alertas} irPara={irParaAlerta} />
+      <FrentesProjeto frentes={frentes} norma={norma} naoSeAplica={naoSeAplica} aoMarcar={c => muda({ pastasNaoSeAplica: c })} aoAbrir={abrirFrente} />
           <div className="cp-cascata grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <KpiUsd rotulo="Orçamento" valor={fin.budget} moeda={moeda} usdBrl={usdBrl} />
             <KpiUsd rotulo="Realizado" valor={fin.temDados ? fin.real : 0} moeda={moeda} usdBrl={usdBrl} detalhe={fin.temDados ? `${pct(fin.real)}% do orçamento` : "sem coleta do SAP"} />
@@ -518,6 +538,43 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
             ) : <Vazio acao={p.pep ? undefined : { rotulo: "Preencher o PEP", onClick: () => irParaCampo("PEP") }}>{p.pep ? "Nenhum documento pendente." : "Cadastre o PEP para ligar os documentos do GreenDocs."}</Vazio>}
           </Secao>
       </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Secao titulo="Próximas tarefas" acao={<Button variant="ghost" size="sm" onClick={() => irPara("Tarefas")}>ver todas</Button>}>
+          <ListaTarefas mostrarProjeto={false} tarefas={abertas.slice(0, 6)} vazio="Nada pendente." />
+        </Secao>
+        {(emails.length > 0 || compromissos.length > 0) && (
+          <Secao titulo="E-mails e agenda">
+            <ul className="cp-cascata space-y-1.5 text-sm">
+              {compromissos.map(c => (
+                <li key={c.id} className="flex items-start gap-2" title={c.participantes}>
+                  <span className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">{dataHora(c.inicio)}</span>
+                  <span className="min-w-0 truncate"><b>Reunião:</b> {c.assunto ?? "(sem assunto)"}{c.teams && <span className="ml-1 text-xs text-muted-foreground">Teams</span>}</span>
+                </li>
+              ))}
+              {emails.map(e => (
+                <li key={e.id} className="flex items-start gap-2" title={e.previa}>
+                  <span className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">{data(e.recebido)}</span>
+                  <span className="min-w-0 truncate"><b>{e.de ?? "?"}:</b> {e.assunto ?? "(sem assunto)"}{e.lido === false && <span className="ml-1 rounded bg-accent px-1 text-xs">não lido</span>}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-xs text-muted-foreground">Ligados pelo nome, código, PEP ou FAST no assunto ou na prévia.</p>
+          </Secao>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** O que é de editar ou de consulta do projeto (04/12/2026): saiu do Resumo, que ficou só com a situação. */
+function Cadastro({ p, fin, docs, muda }: { p: Projeto; fin: Financeiro; docs: GdItem[]; muda: (x: Partial<Projeto>) => void }) {
+  const snaps = useCentral(s => s.snaps)
+  const fast = fastDoProjeto(p, snaps.engv10)
+  const equipe = alocadosDoProjeto(p, snaps.alocados)
+  const retrabalho = useMemo(() => retrabalhoPorEmpresa(docs).slice(0, 4), [docs])
+  // checklist do próximo gate (o que a Central confere sozinha + o que é marcado à mão)
+  const gate = useMemo(() => gateDoProjeto(p, { termos: termosDoProjeto(p, snaps.greendocs), orcamento: fin.budget }), [p, snaps.greendocs, fin.budget])
+  return (
     <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
       <div className="space-y-4">
         <Secao titulo="Objetivos" acao={!p.objetivos && objetivoDoFast(fast) ? <span className="text-xs text-muted-foreground">vindo do FAST #{fast!.numero} no EngV10; edite para trocar</span> : undefined}>
@@ -566,28 +623,6 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
       </div>
       <div className="space-y-4">
         <ArquivosFixos p={p} />{/* só aparece se houver arquivo fixado na aba Arquivos */}
-        <Secao titulo="Próximas tarefas" acao={<Button variant="ghost" size="sm" onClick={() => irPara("Tarefas")}>ver todas</Button>}>
-          <ListaTarefas mostrarProjeto={false} tarefas={abertas.slice(0, 6)} vazio="Nada pendente." />
-        </Secao>
-        {(emails.length > 0 || compromissos.length > 0) && (
-          <Secao titulo="E-mails e agenda">
-            <ul className="cp-cascata space-y-1.5 text-sm">
-              {compromissos.map(c => (
-                <li key={c.id} className="flex items-start gap-2" title={c.participantes}>
-                  <span className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">{dataHora(c.inicio)}</span>
-                  <span className="min-w-0 truncate"><b>Reunião:</b> {c.assunto ?? "(sem assunto)"}{c.teams && <span className="ml-1 text-xs text-muted-foreground">Teams</span>}</span>
-                </li>
-              ))}
-              {emails.map(e => (
-                <li key={e.id} className="flex items-start gap-2" title={e.previa}>
-                  <span className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">{data(e.recebido)}</span>
-                  <span className="min-w-0 truncate"><b>{e.de ?? "?"}:</b> {e.assunto ?? "(sem assunto)"}{e.lido === false && <span className="ml-1 rounded bg-accent px-1 text-xs">não lido</span>}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-1 text-xs text-muted-foreground">Ligados pelo nome, código, PEP ou FAST no assunto ou na prévia.</p>
-          </Secao>
-        )}
         {retrabalho.length > 0 && (
           <Secao titulo="Retrabalho por empresa" acao={<span className="text-xs text-muted-foreground">revisões dos documentos pendentes</span>}>
             <div className="overflow-x-auto">
@@ -606,7 +641,6 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
           </Secao>
         )}
       </div>
-    </div>
     </div>
   )
 }

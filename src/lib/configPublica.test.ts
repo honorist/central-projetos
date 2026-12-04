@@ -9,7 +9,7 @@ const CFG: ConfigPublica = {
   demandas: { nome: "Fornecedor A" },
   fornecedores: ["Fornecedor A"],
   sistemas: { zeev: "https://zeev.exemplo.com" },
-  pessoas: { eu: "Ana Souza", prioridadeEmail: ["Bruno Costa", "Carla Dias", "Davi"], empresasEngenharia: ["Fornecedor B"] },
+  pessoas: { eu: "Ana Souza", prioridadeEmail: ["Bruno Quintanilha", "Carla Dias", "Davi"], empresasEngenharia: ["Fornecedor B"] },
   gestaoFel: null,
 }
 

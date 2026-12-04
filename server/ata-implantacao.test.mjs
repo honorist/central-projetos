@@ -42,7 +42,7 @@ describe("ata de passagem para a implantação", () => {
   comModelo("troca só as células pedidas; o resto do modelo (abas, mesclas, imagem, outros xxxxx) fica", async () => {
     const buf = await preencherModelo(fs.readFileSync(modeloAta()), {
       "Lista de presença": { D6: "504-E.99.9.00002 – Medição <gás>" },
-      "Ata de reunião": { B9: { trocar: [["Consultor (coordenador do projeto): xxxxx", "Consultor (coordenador do projeto): Ana"], ["Planejamento: *", "Planejamento: Bruno Costa"], ["Controle de documentação: *", undefined]] } },
+      "Ata de reunião": { B9: { trocar: [["Consultor (coordenador do projeto): xxxxx", "Consultor (coordenador do projeto): Ana"], ["Planejamento: *", "Planejamento: Bruno Quintanilha"], ["Controle de documentação: *", undefined]] } },
     })
     const zip = await JSZip.loadAsync(buf)
     const orig = await JSZip.loadAsync(fs.readFileSync(modeloAta()))
@@ -51,7 +51,7 @@ describe("ata de passagem para a implantação", () => {
     expect(celula(p1, "D6")).toBe('<c r="D6" s="70" t="inlineStr"><is><t xml:space="preserve">504-E.99.9.00002 – Medição &lt;gás&gt;</t></is></c>')
     const b9 = celula(p2, "B9")
     expect(b9).toContain("Consultor (coordenador do projeto): Ana")
-    expect(b9).toContain("Planejamento: Bruno Costa") // "Rótulo: *" troca a linha toda, seja qual for o nome do modelo
+    expect(b9).toContain("Planejamento: Bruno Quintanilha") // "Rótulo: *" troca a linha toda, seja qual for o nome do modelo
     expect(b9.match(/Planejamento:/g)).toHaveLength(1)
     expect(b9).toContain("Controle de documentação: ") // "para" vazio mantém o do modelo
     expect(b9).toContain('s="21"')

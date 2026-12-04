@@ -3,6 +3,7 @@
 // TypeScript, mas o servidor é quem grava: scripts, outro PC e chamadas à mão passam por aqui).
 // Valor null é aceito em qualquer campo: é como o cliente diz "apague este campo".
 
+export const ETAPAS_NORMA = ["Estudo", "Planejamento", "Suprimentos", "Engenharia", "Implantação", "Comissionamento", "Encerramento"]
 export const FASES = ["Ideia", "FEL 1", "FEL 2", "FEL 3", "Execução", "Comissionamento", "Encerrado"]
 export const STATUS_PROJETO = ["Planejado", "Em andamento", "Atenção", "Parado", "Concluído", "Cancelado"]
 export const PRIORIDADES = ["Alta", "Média", "Baixa"]
@@ -16,6 +17,8 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/
 const PROJETO = {
   id: "string", criadoEm: "string", atualizadoEm: "string",
   nome: "string", codigo: "string", fast: "number", pep: "string", pepsFilhos: "string[]",
+  // etapa da norma de gestão e as pastas da norma que o projeto não precisa ter (04/12/2026)
+  etapaNorma: ETAPAS_NORMA, pastasNaoSeAplica: "string[]",
   fase: FASES, status: STATUS_PROJETO, prioridade: PRIORIDADES,
   responsavel: "string", area: "string", budget: "number", inicio: "data", fim: "data",
   tags: "string[]", descricao: "string", objetivos: "string", greendocsChaves: "string[]",

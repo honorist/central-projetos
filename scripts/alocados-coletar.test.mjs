@@ -29,8 +29,8 @@ describe("alocados-coletar", () => {
     const outro = { ...obterConfig(), contratada: { ...obterConfig().contratada, campoResponsavel: "quemPediu" } }
     definirConfig(outro)
     try {
-      const r2 = montar([{ id: 1, name: "A", status: "Em Execução", quemPediu: "Bruno Costa", [campo]: "não é este" }], new Date("2026-10-22T12:00:00"))
-      expect(r2.projetos[0].responsavelEmpresa).toBe("Bruno Costa")
+      const r2 = montar([{ id: 1, name: "A", status: "Em Execução", quemPediu: "Bruno Quintanilha", [campo]: "não é este" }], new Date("2026-10-22T12:00:00"))
+      expect(r2.projetos[0].responsavelEmpresa).toBe("Bruno Quintanilha")
     } finally { definirConfig(null) }
   })
 })

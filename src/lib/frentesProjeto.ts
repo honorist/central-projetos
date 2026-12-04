@@ -1,0 +1,76 @@
+// Situação por frente no Resumo do projeto (04/12/2026): uma linha por frente, com a cor e o que dizer dela.
+// Só as contas; a tela está em components/projeto/FrentesProjeto. As frentes sem dados ficam cinza, à vista,
+// para o usuário saber que a Central ainda não olha aquilo.
+
+import { DIAS_DOC_PERIGO, type RcEmAprovacao } from "./atencaoProjeto"
+import { resumoDocumentos, type EtapaNorma, type LinhaNorma } from "./normaProjeto"
+import { LIMITES_SAUDE, type PrevisaoSaldo } from "./saudeProjeto"
+import type { Financeiro } from "./vinculos"
+import type { GdItem } from "./tipos"
+
+export type TomFrente = "ok" | "aviso" | "perigo" | "vazio"
+export type IdFrente = "documentos" | "desenhos" | "tags" | "compras" | "chegadas" | "eap" | "financeiro"
+export interface Frente { id: IdFrente; rotulo: string; tom: TomFrente; texto: string }
+export interface NormaLida { etapa: EtapaNorma; linhas: LinhaNorma[]; cortado?: boolean }
+
+const DIAS_DOC_AVISO = 7
+const SEM_DADOS = "Ainda não acompanhado pela Central"
+
+/** Quem está com mais documentos: "Fulano (3)". */
+export function maisCom(docs: GdItem[]): string | undefined {
+  const conta = new Map<string, number>()
+  for (const d of docs) if (d.comQuem) conta.set(d.comQuem, (conta.get(d.comQuem) ?? 0) + 1)
+  const [topo] = [...conta].sort((a, b) => b[1] - a[1])
+  return topo ? `${topo[0]} (${topo[1]})` : undefined
+}
+
+export function frentesDoProjeto(e: {
+  norma: NormaLida | null; semPastas?: string; docs: GdItem[]; rcs: RcEmAprovacao[]; fin: Financeiro; previsao?: PrevisaoSaldo | null
+}): Frente[] {
+  const { norma, docs, rcs, fin, previsao } = e
+  const frentes: Frente[] = []
+  const add = (id: IdFrente, rotulo: string, tom: TomFrente, partes: (string | false | undefined)[]) => frentes.push({ id, rotulo, tom, texto: partes.filter(Boolean).join(" · ") })
+
+  if (!norma) add("documentos", "Documentos da norma", "vazio", [e.semPastas ?? SEM_DADOS])
+  else {
+    const r = resumoDocumentos(norma.linhas, norma.etapa)
+    add("documentos", "Documentos da norma", r.faltam ? "perigo" : r.pendentes ? "aviso" : "ok", [
+      `${r.comArquivo} de ${r.esperadas} pastas até ${norma.etapa}`,
+      r.faltam > 0 && `${r.faltam} ${r.faltam === 1 ? "vazia" : "vazias"} de etapa já passada`,
+      r.pendentes > 0 && `${r.pendentes} da etapa atual ainda ${r.pendentes === 1 ? "vazia" : "vazias"}`,
+      norma.cortado && "pasta grande demais, a conta pode estar incompleta",
+    ])
+  }
+
+  {
+    const p7 = docs.filter(d => (d.diasParado ?? 0) >= DIAS_DOC_AVISO).length
+    const p15 = docs.filter(d => (d.diasParado ?? 0) >= DIAS_DOC_PERIGO).length
+    const quem = maisCom(docs)
+    if (!docs.length) add("desenhos", "Desenhos e documentos", "ok", ["Nenhum documento pendente no GreenDocs"])
+    else add("desenhos", "Desenhos e documentos", p15 ? "perigo" : p7 ? "aviso" : "ok", [`${docs.length} pendentes`, p7 > 0 && `${p7} parados há ${DIAS_DOC_AVISO}+ dias`, quem && `mais com ${quem}`])
+  }
+
+  add("tags", "Tags e materiais", "vazio", [SEM_DADOS])
+
+  if (!fin.temDados && !rcs.length) add("compras", "Compras", "vazio", ["Sem coleta do SAP para este projeto"])
+  else {
+    const velhas = rcs.filter(r => (r.dias ?? 0) >= LIMITES_SAUDE.diasRcAberta).length
+    add("compras", "Compras", velhas ? "perigo" : rcs.length ? "aviso" : "ok", [
+      rcs.length ? `${rcs.length} RC(s) em aprovação${velhas ? `, ${velhas} há ${LIMITES_SAUDE.diasRcAberta}+ dias` : ""}` : "Nenhuma RC em aprovação",
+      `${fin.pedidos.length} pedido(s) emitido(s)`,
+    ])
+  }
+
+  add("chegadas", "Chegadas de material", "vazio", [SEM_DADOS])
+  add("eap", "EAP", "vazio", [SEM_DADOS])
+
+  if (!fin.temDados) add("financeiro", "Financeiro", "vazio", ["Sem coleta do SAP para este projeto"])
+  else {
+    const curto = !previsao?.jaEstourou && previsao?.emDias !== undefined && previsao.emDias <= LIMITES_SAUDE.diasPrevisao
+    add("financeiro", "Financeiro", fin.saldo < 0 || previsao?.jaEstourou ? "perigo" : curto ? "aviso" : "ok", [
+      `${Math.round(fin.consumoPct)}% do orçamento usado`,
+      fin.saldo < 0 ? "saldo negativo" : previsao?.jaEstourou ? "saldo estoura no ritmo atual" : curto && `saldo acaba em ~${previsao!.emDias} dias`,
+    ])
+  }
+  return frentes
+}
