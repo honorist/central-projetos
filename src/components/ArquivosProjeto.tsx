@@ -2,7 +2,7 @@
 // como no Explorer do Windows: subpastas primeiro (inclusive as vazias), depois os arquivos; clicar na pasta entra
 // nela e a trilha no topo volta. Cada item abre no Windows, no SharePoint ou copia o link do SharePoint.
 // Também: status do OneDrive em cada item, versões do mesmo documento numa linha só, o que é novo desde a
-// última visita, fixar no Resumo e busca no nome e no conteúdo (PDF, Word, Excel, PowerPoint).
+// última visita, fixar no Cadastro e busca no nome e no conteúdo (PDF, Word, Excel, PowerPoint).
 // Arquivo solto com a aba aberta vai para a subpasta que está na tela.
 // Só a pasta ligada no cadastro do projeto: nenhuma outra pasta é listada.
 
@@ -143,7 +143,7 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
   const fixar = (r: string) => {
     const ja = fixos.includes(r)
     salvar("projetos", { ...p, arquivosFixos: ja ? fixos.filter(x => x !== r) : [...fixos, r] })
-    toast.success(ja ? `"${nomeDe(r)}" saiu do Resumo` : `"${nomeDe(r)}" fixado no Resumo`)
+    toast.success(ja ? `"${nomeDe(r)}" saiu do Cadastro` : `"${nomeDe(r)}" fixado na aba Cadastro`)
   }
   async function sharePoint(r: string) {
     // a janela abre já no clique (senão o navegador bloqueia) e recebe o endereço quando ele chega
@@ -189,7 +189,7 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
         <Acao titulo={`Copiar link do SharePoint de ${nome}`} onClick={() => copiarLink(r, nome)}><Copy className="size-3.5" /></Acao>
       </span>
       {ehArquivo && (
-        <Acao titulo={fixos.includes(r) ? `Tirar ${nome} do Resumo` : `Fixar ${nome} no Resumo do projeto`} onClick={() => fixar(r)}
+        <Acao titulo={fixos.includes(r) ? `Tirar ${nome} do Cadastro` : `Fixar ${nome} na aba Cadastro do projeto`} onClick={() => fixar(r)}
           className={fixos.includes(r) ? "text-primary" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}>
           <Pin className={cn("size-3.5", fixos.includes(r) && "fill-current")} />
         </Acao>
@@ -351,7 +351,7 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
   )
 }
 
-/** Arquivos fixados no Resumo do projeto: abrem com um clique; o alfinete tira da lista. */
+/** Arquivos fixados na aba Cadastro do projeto: abrem com um clique; o alfinete tira da lista. */
 export function ArquivosFixos({ p }: { p: Projeto }) {
   const salvar = useCentral(s => s.salvar)
   const fixos = p.arquivosFixos ?? []
@@ -365,7 +365,7 @@ export function ArquivosFixos({ p }: { p: Projeto }) {
           <li key={r} className="group flex items-center gap-2 text-sm">
             <FileText className="size-4 shrink-0 text-muted-foreground" />
             <button type="button" className="min-w-0 flex-1 truncate text-left hover:text-primary hover:underline" title={`Abrir ${r}`} onClick={() => abrir(r)}>{nomeDe(r)}</button>
-            <Acao titulo={`Tirar ${nomeDe(r)} do Resumo`} onClick={() => tirar(r)} className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><PinOff className="size-3.5" /></Acao>
+            <Acao titulo={`Tirar ${nomeDe(r)} do Cadastro`} onClick={() => tirar(r)} className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><PinOff className="size-3.5" /></Acao>
           </li>
         ))}
       </ul>

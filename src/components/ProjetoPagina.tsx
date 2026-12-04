@@ -150,7 +150,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
   if (!p || !fin) return <Vazio>Projeto não encontrado. <button className="underline" onClick={() => ir("/projetos")}>Voltar</button></Vazio>
 
   // mudança de fase, ata de passagem e cronograma ligado ficam como marco na Linha do tempo
-  const muda = (parcial: Partial<Projeto>) => salvar("projetos", { ...p, ...comMarcosDaMudanca(p, parcial) })
+  const muda = (parcial: Partial<Projeto>) => salvar("projetos", { ...p, ...comMarcosDaMudanca(p, parcial), ...(parcial.fase && parcial.fase !== p.fase && !("etapaNorma" in parcial) ? { etapaNorma: undefined } : {}) }) // mudou a fase: a etapa da norma volta a seguir a fase
   const abertas = tarefas.filter(t => t.projetoId === p.id && t.status !== "Feito" && !t.descartada)
   const contagem: Partial<Record<Aba, number>> = {
     Equipe: (p.equipe ?? []).length,
@@ -498,14 +498,14 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
   const semPastas = !p.pasta ? "Ligue a pasta do projeto (Editar dados) para a Central conferir" : pastas === "erro" ? "Não deu para ler a pasta do projeto agora" : "Lendo as pastas do projeto..."
   // o físico vem da curva S, que já lê o cronograma
   const [fisico, setFisico] = useState<AvancoFisico | null>(null)
-  const alertas = useMemo(() => alertasDoProjeto({ p, fin, docs, tarefas, zeev, previsao, fisico, hoje: hojeISO(), norma: norma?.linhas }), [p, fin, docs, tarefas, zeev, previsao, fisico, norma])
+  const alertas = useMemo(() => alertasDoProjeto({ p, fin, docs, tarefas, zeev, previsao, fisico, hoje: hojeISO(), norma: norma?.cortado ? null : norma?.linhas }), [p, fin, docs, tarefas, zeev, previsao, fisico, norma])
   const rcsAprovacao = useMemo(() => rcsEmAprovacao(fin.temDados ? fin.rcs : [], zeev, hojeISO()), [fin, zeev])
   const frentes = useMemo(() => frentesDoProjeto({ norma, semPastas, docs, rcs: rcsAprovacao, fin, previsao }), [norma, semPastas, docs, rcsAprovacao, fin, previsao])
   const irParaAlerta = (a: AbaDestino) => (a === "Resumo" ? document.getElementById("curva-s")?.scrollIntoView({ behavior: "smooth", block: "start" }) : irPara(a))
   const abrirFrente = (id: IdFrente) => irPara(id === "documentos" ? "Arquivos" : id === "desenhos" ? "Documentos" : "Financeiro")
   return (
     <div className="space-y-4">
-      <TrilhaNorma etapa={etapa} aoMudar={e => muda({ etapaNorma: e })} />
+      <TrilhaNorma etapa={etapa} aoMudar={e => muda({ etapaNorma: e })} aoSeguirFase={p.etapaNorma ? () => muda({ etapaNorma: undefined }) : undefined} />
       <PainelAtencao alertas={alertas} irPara={irParaAlerta} />
       <FrentesProjeto frentes={frentes} norma={norma} naoSeAplica={naoSeAplica} aoMarcar={c => muda({ pastasNaoSeAplica: c })} aoAbrir={abrirFrente} />
           <div className="cp-cascata grid gap-3 sm:grid-cols-2 xl:grid-cols-5">

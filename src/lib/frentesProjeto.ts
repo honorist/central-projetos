@@ -35,7 +35,7 @@ export function frentesDoProjeto(e: {
   if (!norma) add("documentos", "Documentos da norma", "vazio", [e.semPastas ?? SEM_DADOS])
   else {
     const r = resumoDocumentos(norma.linhas, norma.etapa)
-    add("documentos", "Documentos da norma", r.faltam ? "perigo" : r.pendentes ? "aviso" : "ok", [
+    add("documentos", "Documentos da norma", r.faltam && !norma.cortado ? "perigo" : r.faltam || r.pendentes ? "aviso" : "ok", [
       `${r.comArquivo} de ${r.esperadas} pastas até ${norma.etapa}`,
       r.faltam > 0 && `${r.faltam} ${r.faltam === 1 ? "vazia" : "vazias"} de etapa já passada`,
       r.pendentes > 0 && `${r.pendentes} da etapa atual ainda ${r.pendentes === 1 ? "vazia" : "vazias"}`,

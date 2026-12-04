@@ -26,6 +26,10 @@ describe("frentesDoProjeto", () => {
     const norma = { etapa: "Estudo" as const, linhas: documentosDaNorma([], "Estudo", { estudoNoEngV10: true }), cortado: true }
     expect(f({ ...base, norma }, "documentos").texto).toContain("pasta grande demais, a conta pode estar incompleta")
   })
+  it("lista cortada: pasta vazia não é certeza, a frente fica no máximo amarela", () => {
+    const norma = { etapa: "Suprimentos" as const, linhas: documentosDaNorma([], "Suprimentos"), cortado: true }
+    expect(f({ ...base, norma }, "documentos").tom).toBe("aviso")
+  })
   it("desenhos: diz com quem está a maior parte e fica vermelho com 15+ dias", () => {
     const docs = [{ item: "A", diasParado: 20, comQuem: "Contratada" }, { item: "B", diasParado: 8, comQuem: "Contratada" }, { item: "C", diasParado: 1, comQuem: "Cliente" }] as GdItem[]
     expect(f({ ...base, docs }, "desenhos")).toMatchObject({ tom: "perigo", texto: "3 pendentes · 2 parados há 7+ dias · mais com Contratada (2)" })

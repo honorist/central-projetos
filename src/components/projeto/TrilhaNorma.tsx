@@ -5,7 +5,11 @@ import { Check } from "lucide-react"
 import { ETAPAS_NORMA, type EtapaNorma } from "@/lib/normaProjeto"
 import { cn } from "@/lib/utils"
 
-export function TrilhaNorma({ etapa, aoMudar }: { etapa: EtapaNorma; aoMudar: (e: EtapaNorma) => void }) {
+export function TrilhaNorma({ etapa, aoMudar, aoSeguirFase }: {
+  etapa: EtapaNorma; aoMudar: (e: EtapaNorma) => void
+  /** Só quando a etapa foi marcada à mão: desfaz e volta a seguir a fase do cadastro. */
+  aoSeguirFase?: () => void
+}) {
   const atual = ETAPAS_NORMA.indexOf(etapa)
   return (
     <nav aria-label="Etapas da norma de gestão" className="overflow-x-auto rounded-xl border bg-card px-3 py-3">
@@ -29,6 +33,7 @@ export function TrilhaNorma({ etapa, aoMudar }: { etapa: EtapaNorma; aoMudar: (e
             </li>
           )
         })}
+        {aoSeguirFase && <li className="ml-3"><button type="button" className="text-xs text-muted-foreground underline hover:text-primary" onClick={aoSeguirFase} title="A etapa foi marcada à mão; voltar a tirar da fase do cadastro">seguir a fase do cadastro</button></li>}
       </ol>
     </nav>
   )
