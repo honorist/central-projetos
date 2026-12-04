@@ -100,7 +100,7 @@ const demandasLocal = criarDemandas({ dados: DADOS, perguntar: pedido => pergunt
 const padroesCompra = criarPadroesCompra({ dados: DADOS })
 const zeevCompraLocal = criarZeevCompra({
   perguntar: async pedido => {
-    if ((await ia.qual()).motor !== "groq") throw new Error("a chave do Groq não está gravada em Integrações")
+    if ((await ia.qual()).motor !== "groq") throw new Error("a chave do Groq não está gravada em Configurar")
     return ia.perguntar(pedido, 60000)
   },
   padroes: padroesCompra,

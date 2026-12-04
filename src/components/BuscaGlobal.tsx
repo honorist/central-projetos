@@ -34,7 +34,7 @@ const norm = (s?: string) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").
 const ABAS_BUSCA = [
   ["hoje", "Hoje"], ["projetos", "Projetos"], ["projetos/report", "Report mensal"], ["projetos/pessoas", "Pessoas"], ["estudos", "Estudos"], ["financeiro", "Financeiro"],
   ["documentos", "GreenDocs"], ["status", "Status Engenharia"], ["alocados", "Alocados"], ["zeev", "Zeev"], ["reunioes", "Mapa mental"],
-  ["terceiros", "Rainbow"], ["tarefas", "Tarefas"], ["integracoes", "Integrações"],
+  ["terceiros", "Rainbow"], ["tarefas", "Tarefas"], ["integracoes", "Configurar"],
 ] as const
 
 export function BuscaGlobal({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {

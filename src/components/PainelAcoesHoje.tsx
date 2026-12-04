@@ -171,7 +171,7 @@ export function PainelAcoesHoje() {
     <div className="space-y-3">
       <section className="rounded-xl border bg-card px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="titulo-secao text-xs">O que pede ação ({acoes.length})</h2>
+          <h2 className="titulo-secao text-xs">Pendências ({acoes.length})</h2>
           <button type="button" onClick={abrirResumo} title="Andou, pendente e vence de cada projeto ativo na semana: ver, copiar ou criar o rascunho (não envia)" className="rounded-md border border-[var(--marca-verde)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--marca-verde-escuro)] hover:bg-[var(--marca-verde)]/10">Resumo semanal</button>
           <div className="ml-2 inline-flex overflow-hidden rounded-full border" role="tablist" aria-label="Visão">
             {([["lista", "Lista"], ["pessoa", "Por pessoa"], ["sistema", "Por sistema"]] as [Visao, string][]).map(([k, t]) => (

@@ -269,7 +269,7 @@ export function IntegracoesView({ sub }: { sub?: string }) {
 function AbasIntegracoes({ ativa, falhas }: { ativa: AbaIntegracoes; falhas: number }) {
   const ids = ABAS_INTEGRACOES.map(a => a.id)
   return (
-    <nav className="-mb-1 flex gap-x-1 overflow-x-auto overflow-y-hidden border-b whitespace-nowrap [scrollbar-width:none]" role="tablist" aria-label="Seções da Integrações"
+    <nav className="-mb-1 flex gap-x-1 overflow-x-auto overflow-y-hidden border-b whitespace-nowrap [scrollbar-width:none]" role="tablist" aria-label="Seções de Configurar"
       onKeyDown={e => {
         if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return
         e.preventDefault()

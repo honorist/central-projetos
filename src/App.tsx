@@ -27,7 +27,7 @@ import { TrocarSenhaObrigatoria } from "@/components/acesso/TrocarSenha"
 import { MenuUsuario } from "@/components/acesso/MenuUsuario"
 import { acessoEu, ErroSemLogin, ErroTrocarSenha, lerConfigPublica } from "@/lib/api"
 import { definirConfigPublica, nomesFonte, rotulo } from "@/lib/configPublica"
-import { abaLiberada, primeiraAbaLiberada, type Usuario } from "@/lib/acesso"
+import { abaLiberada, primeiraAbaLiberada, TELAS_MENU, type IdTela, type Usuario } from "@/lib/acesso"
 
 // cada aba carrega na primeira vez que é aberta: a Central abre mais rápido
 const ProjetosView = abaPreguicosa(() => import("@/components/ProjetosView").then(m => ({ default: m.ProjetosView })))
@@ -52,34 +52,21 @@ const PessoasView = abaPreguicosa(() => import("@/components/PessoasView").then(
 const AppsView = abaPreguicosa(() => import("@/components/AppsProjeto").then(m => ({ default: m.AppsView })))
 const ReportsView = abaPreguicosa(() => import("@/components/ReportsView").then(m => ({ default: m.ReportsView })))
 
-// grupo: o menu separa as abas por assunto (um divisor com o nome do grupo), cada aba continua a um clique
-const ABAS = [
-  { id: "hoje", rotulo: "Hoje", icone: Sunrise, grupo: "Início" },
-  { id: "projetos", rotulo: "Projetos", icone: FolderKanban, grupo: "Projetos" },
-  { id: "estudos", rotulo: "Estudos", icone: Lightbulb, grupo: "Projetos" },
-  // grupos com nomes que dizem o que tem dentro (pedido do usuário, 26/11/2026; antes Engenharia e Geral)
-  { id: "documentos", rotulo: "GreenDocs", icone: FileText, grupo: "GreenDocs" },
-  { id: "status", rotulo: "Status Engenharia", icone: Presentation, grupo: "GreenDocs" },
-  { id: "zeev", rotulo: "Zeev", icone: Workflow, grupo: "Compras e contratos" },
-  { id: "financeiro", rotulo: "Financeiro", icone: Wallet, grupo: "Compras e contratos" },
-  // Rainbow (era "Terceiros"): pessoas, documentos e contratos de terceiros no Rainbow; a rota continua /terceiros
-  { id: "terceiros", rotulo: "Rainbow", icone: HardHat, grupo: "Compras e contratos" },
-  // Demandas: Quadro de Notas do contrato fixo de automação (demandas, fila, encerradas), 16/11/2026;
-  // o rótulo é o nome do fornecedor das demandas na configuração (abasComNomes)
-  { id: "demandas", rotulo: "Demandas", icone: Wrench, grupo: "Compras e contratos" },
-  // Equipe com uma aba só: vira botão direto "Alocados <contratada>" (gruposDoMenu)
-  { id: "alocados", rotulo: "Alocados", icone: ClipboardList, grupo: "Equipe" },
-  { id: "tarefas", rotulo: "Tarefas", icone: CheckSquare, grupo: "Meu dia" },
-  { id: "reunioes", rotulo: "Mapa mental", icone: Network, grupo: "Meu dia" },
-  { id: "integracoes", rotulo: "Integrações", icone: PlugZap, grupo: "Config" },
-  // a Agenda saiu do menu, mas a tela continua: os links "agenda completa" e "ver a Agenda" levam a ela
-] as const
+// As telas (id, nome e destino) têm uma fonte só, TELAS_MENU em lib/acesso (04/12/2026); aqui entra só o ícone.
+// Cinco destinos: Hoje | Projetos | Acompanhar | Anotações | Configurar (destino de uma tela só vira botão direto).
+// Rainbow era "Terceiros" (a rota continua /terceiros); Demandas e Alocados ganham o nome da configuração (abasComNomes).
+// A Agenda saiu do menu, mas a tela continua: os links "agenda completa" e "ver a Agenda" levam a ela.
+const ICONE_TELA: Record<IdTela, typeof Sunrise> = {
+  hoje: Sunrise, projetos: FolderKanban, estudos: Lightbulb, documentos: FileText, status: Presentation, zeev: Workflow,
+  financeiro: Wallet, terceiros: HardHat, demandas: Wrench, alocados: ClipboardList, tarefas: CheckSquare, reunioes: Network, integracoes: PlugZap,
+}
+const ABAS = TELAS_MENU.map(t => ({ ...t, icone: ICONE_TELA[t.id] }))
 
 // sub-áreas que entram direto no menu do grupo (pedido do usuário, 05/11/2026): Report mensal e Pessoas, de Projetos
 const SUB_ABAS_FIXAS = {
   projetos: [{ id: "report", rotulo: "Report mensal", icone: ChartColumn }, { id: "pessoas", rotulo: "Pessoas", icone: UsersRound },
     // APPs (Análise de Problemas Potenciais) de todos os projetos; cada projeto tem a aba APP com as dele (27/11/2026)
-    { id: "apps", rotulo: "APPs", icone: ShieldAlert }],
+    { id: "apps", rotulo: "Análise de riscos (APP)", icone: ShieldAlert }],
 }
 
 /**
@@ -218,10 +205,10 @@ function AvisoDadoVelho() {
   })
   if (!velhos.length) return null
   return (
-    <button type="button" onClick={() => ir("/integracoes")} title={`${velhos.join("\n")}\n\nClique para ver em Integrações`}
+    <button type="button" onClick={() => ir("/integracoes")} title={`${velhos.join("\n")}\n\nClique para ver em Configurar`}
       className="no-apresentar flex w-full items-center gap-2 border-b border-[#F2B705] bg-[#FFF8DB] px-4 py-1.5 text-left text-xs text-[var(--selo-aviso-texto-forte)] hover:brightness-95">
       <AlertTriangle className="size-3.5 shrink-0" /><span className="truncate"><b>Dado velho:</b> {velhos.join(" · ")}</span>
-      <span className="ml-auto shrink-0 font-semibold underline">ver Integrações</span>
+      <span className="ml-auto shrink-0 font-semibold underline">ver Configurar</span>
     </button>
   )
 }

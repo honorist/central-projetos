@@ -71,7 +71,7 @@ const dentro = (rel, base) => !base || rel.startsWith(`${base}\\`)
 /** A entrada da pasta do projeto no índice, ou erro com mensagem para a tela. */
 export function pastaNoIndice(indice, pasta) {
   const p = indice?.pastas?.[pasta]
-  if (!p) throw new Error(indice ? `A pasta "${pasta}" não está na última lista enviada pelo PC do trabalho.` : "Ainda não há lista de arquivos enviada pelo PC do trabalho: atualize pela aba Integrações com o PC ligado.")
+  if (!p) throw new Error(indice ? `A pasta "${pasta}" não está na última lista enviada pelo PC do trabalho.` : "Ainda não há lista de arquivos enviada pelo PC do trabalho: atualize pela aba Configurar com o PC ligado.")
   return p
 }
 

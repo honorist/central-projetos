@@ -22,7 +22,7 @@ export function avisosAgora(snaps: Snapshots, status: StatusIntegracoes | null):
   }
   for (const [f, s] of Object.entries(status?.fontes ?? {}) as [Fonte, NonNullable<StatusIntegracoes["fontes"][Fonte]>][]) {
     if (!s || s.ok) continue
-    out.push({ chave: `falha:${f}:${s.coletadoEm || s.data}:${(s.erro ?? "").slice(0, 40)}`, titulo: `Coleta do ${nomesFonte()[f as Fonte] ?? f} falhou`, corpo: s.erro?.slice(0, 160) ?? "Veja em Integrações", rota: "/integracoes" })
+    out.push({ chave: `falha:${f}:${s.coletadoEm || s.data}:${(s.erro ?? "").slice(0, 40)}`, titulo: `Coleta do ${nomesFonte()[f as Fonte] ?? f} falhou`, corpo: s.erro?.slice(0, 160) ?? "Veja em Configurar", rota: "/integracoes" })
   }
   return out
 }

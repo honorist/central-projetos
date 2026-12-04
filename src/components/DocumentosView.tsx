@@ -82,7 +82,7 @@ function ExploradorDocs() {
         .map(([chave, itens]) => ({ chave, itens }))
         .sort((a, b) => b.itens.length - a.itens.length)), [lista, agrupar])
 
-  if (!snaps.greendocs) return <Vazio>Ainda não há coleta do GreenDocs. Use Atualizar em Integrações.</Vazio>
+  if (!snaps.greendocs) return <Vazio>Ainda não há coleta do GreenDocs. Use Atualizar em Configurar.</Vazio>
 
   return (
     <div className="space-y-4">

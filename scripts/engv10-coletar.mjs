@@ -36,7 +36,7 @@ function baseEngv10() {
 
 async function login() {
   const { ENGV10_EMAIL: email, ENGV10_PASSWORD: password } = process.env
-  if (!email || !password) throw new Error("Sem a senha do EngV10: grave em Integrações > Senhas dos sistemas (ou defina ENGV10_EMAIL e ENGV10_PASSWORD).")
+  if (!email || !password) throw new Error("Sem a senha do EngV10: grave em Configurar > Senhas dos sistemas (ou defina ENGV10_EMAIL e ENGV10_PASSWORD).")
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKeyEngv10()}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(30000),
     body: JSON.stringify({ email, password, returnSecureToken: true }),

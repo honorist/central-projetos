@@ -39,7 +39,7 @@ export function PainelDoc({ d, onFechar }: { d: GdItem; onFechar: () => void }) 
               <p className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><FileText className="size-4" />O arquivo não é PDF ou o navegador não mostra aqui: use "Abrir arquivo".</p>
             </object>
           ) : null}
-        <p className="mt-1 text-2xs text-muted-foreground">Baixado do GreenDocs na hora, com a senha guardada em Integrações › Senhas dos sistemas.</p>
+        <p className="mt-1 text-2xs text-muted-foreground">Baixado do GreenDocs na hora, com a senha guardada em Configurar › Senhas dos sistemas.</p>
       </SecaoPainel>
     </PainelLateral>
   )

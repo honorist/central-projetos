@@ -1,5 +1,17 @@
 [
   {
+    "versao": "0.2.0",
+    "data": "2026-12-04",
+    "titulo": "Menu em 5 destinos e projeto em 5 seções",
+    "itens": [
+      "Menu em 5 destinos: Hoje, Projetos, Acompanhar, Anotações e Configurar. As telas são as mesmas; mudou só onde ficam.",
+      "Projeto em 5 seções: Situação, Financeiro e compras, Documentos, Equipe e trabalho, Cadastro e histórico. As abas de antes aparecem dentro da seção, com o mesmo endereço.",
+      "Um nome só para o que precisa de ação: Pendências, na Hoje e no projeto.",
+      "A APP aparece como Análise de riscos (APP).",
+      "Integrações passou a se chamar Configurar."
+    ]
+  },
+  {
     "versao": "0.1.0",
     "data": "2026-12-04",
     "titulo": "Numeração nova, com o que entrou nos últimos dias",

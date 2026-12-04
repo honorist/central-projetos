@@ -84,7 +84,7 @@ function PonteNuvem({ estado, agora, aoMudar }: { estado: Extract<api.EstadoPont
           <CampoCopiar rotulo="Chave da ponte" valor={gerada.chave} aoCopiar={() => copiar(gerada.chave, "Chave")} secreto />
           <CampoCopiar rotulo="Tópico da campainha" valor={gerada.topico} aoCopiar={() => copiar(gerada.topico, "Tópico")} secreto />
           <p className="text-xs text-muted-foreground">
-            No PC: Central local, Integrações, Senhas dos sistemas, linha &quot;Ponte com a nuvem&quot;. Cole o endereço, a chave e o tópico e clique em Guardar.
+            No PC: Central local, Configurar, Senhas dos sistemas, linha &quot;Ponte com a nuvem&quot;. Cole o endereço, a chave e o tópico e clique em Guardar.
             Daí em diante, &quot;Atualizar&quot; das fontes do PC aqui toca a campainha e o PC, se estiver ligado, começa em segundos.
           </p>
           <Button size="sm" variant="ghost" onClick={() => setGerada(null)}>Já copiei, esconder</Button>
@@ -152,7 +152,7 @@ function PontePc({ estado, agora }: { estado: Extract<api.EstadoPonte, { modo: "
   if (!estado.configurada) {
     return (
       <p className="text-sm text-muted-foreground">
-        Desligada. Para ligar: na Central da nuvem, o master gera a chave em Integrações (Ponte com o PC); aqui, cole o endereço dela, a chave e o
+        Desligada. Para ligar: na Central da nuvem, o master gera a chave em Configurar (Ponte com o PC); aqui, cole o endereço dela, a chave e o
         tópico da campainha em Senhas dos sistemas, linha &quot;Ponte com a nuvem&quot;. Sem isso, este PC funciona como sempre.
       </p>
     )

@@ -501,7 +501,7 @@ function AcoesProjeto({ p }: { p: Projeto }) {
     const r = await Promise.allSettled([api.dispararColeta(`sap-projeto:${p.id}`), api.dispararColeta(`gd-projeto:${p.id}`)])
     const falhas = r.flatMap((x, i) => (x.status === "rejected" ? [`${i ? "GreenDocs" : "SAP"}: ${x.reason instanceof Error ? x.reason.message : x.reason}`] : []))
     if (falhas.length) toast.error(`Verificação de ${p.nome}: ${falhas.join("; ")}`)
-    else toast.success(`Verificação completa de ${p.nome} iniciada (SAP e GreenDocs); acompanhe em Integrações`)
+    else toast.success(`Verificação completa de ${p.nome} iniciada (SAP e GreenDocs); acompanhe em Configurar`)
   }
   return (
     <DropdownMenu>

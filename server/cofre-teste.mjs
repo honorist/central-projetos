@@ -42,12 +42,12 @@ export async function testarCredencial(id, env) {
     return testarGroq(env)
   }
   if (id === "ponte") {
-    return { ok: null, mensagem: "A ponte se confere sozinha: veja o quadro Ponte com a nuvem, aqui em Integrações." }
+    return { ok: null, mensagem: "A ponte se confere sozinha: veja o quadro Ponte com a nuvem, aqui em Configurar." }
   }
   if (id === "backup") {
     return env.COFRE_BACKUP_SENHA?.length >= 8
       ? { ok: true, mensagem: "Senha do backup guardada: a cópia semanal está ativa." }
       : { ok: false, mensagem: "A senha do backup precisa ter pelo menos 8 caracteres." }
   }
-  return { ok: null, mensagem: "Este sistema abre navegador/SAP para logar: a senha é testada na próxima coleta (veja o resultado em Integrações)." }
+  return { ok: null, mensagem: "Este sistema abre navegador/SAP para logar: a senha é testada na próxima coleta (veja o resultado em Configurar)." }
 }

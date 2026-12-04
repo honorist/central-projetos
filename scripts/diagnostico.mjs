@@ -1,7 +1,7 @@
 // Diagnóstico deste PC: o que a Central precisa para rodar aqui, item por item (Node, pasta de
 // dados, MCPs vizinhos, cscript 32 bits e SAP GUI, Outlook clássico, senhas no cofre, tarefas do
 // Windows, porta, disco, OneDrive, memória, Claude). Só leitura.
-// Botão "Diagnóstico deste PC" em Integrações, ou: node scripts/diagnostico.mjs
+// Botão "Diagnóstico deste PC" em Configurar, ou: node scripts/diagnostico.mjs
 // O resultado fica também em dados/_pcs/<PC>-diagnostico.json, para ver de outro PC.
 
 import { execFile } from "node:child_process"
@@ -70,8 +70,8 @@ export async function diagnosticar({ dados, cofre, porta = Number(process.env.PO
   item("Outlook aberto agora", (await processoAberto("OUTLOOK.EXE")) || null, "com ele fechado a coleta abre um sem janela a cada 1 h") // fechado não é falha
 
   // senhas
-  if (cofre?.sistemas) for (const s of cofre.sistemas) item(`Senha no cofre: ${s.rotulo}`, s.completo, s.completo ? "guardada" : "faltando", "grave em Integrações > Senhas dos sistemas")
-  else item("Cofre de senhas", existe(path.join(LOCAL, "credenciais.json")), path.join(LOCAL, "credenciais.json"), "grave as senhas em Integrações > Senhas dos sistemas")
+  if (cofre?.sistemas) for (const s of cofre.sistemas) item(`Senha no cofre: ${s.rotulo}`, s.completo, s.completo ? "guardada" : "faltando", "grave em Configurar > Senhas dos sistemas")
+  else item("Cofre de senhas", existe(path.join(LOCAL, "credenciais.json")), path.join(LOCAL, "credenciais.json"), "grave as senhas em Configurar > Senhas dos sistemas")
 
   // tarefas do Windows
   for (const t of ["Central de Projetos - servidor", "Central de Projetos - coleta"]) {

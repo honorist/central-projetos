@@ -103,7 +103,7 @@ export const SISTEMAS_COFRE = {
       { chave: "chave", rotulo: "Chave da ponte", env: "CENTRAL_PONTE_CHAVE", secreto: true },
       { chave: "topico", rotulo: "Tópico da campainha", env: "CENTRAL_PONTE_TOPICO", secreto: true },
     ],
-    dica: "Gere a chave na Central da nuvem (Integrações > Ponte com o PC, só o master) e cole aqui o endereço dela (https://...), a chave e o tópico da campainha. Com os três guardados, este PC atende na hora o \"Atualizar\" clicado na nuvem (se estiver ligado) e manda para lá o resultado das coletas daqui. Sem clique, não conversa com a nuvem.",
+    dica: "Gere a chave na Central da nuvem (Configurar > Ponte com o PC, só o master) e cole aqui o endereço dela (https://...), a chave e o tópico da campainha. Com os três guardados, este PC atende na hora o \"Atualizar\" clicado na nuvem (se estiver ligado) e manda para lá o resultado das coletas daqui. Sem clique, não conversa com a nuvem.",
   },
   backup: {
     rotulo: "Backup do cofre",
@@ -205,7 +205,7 @@ function protecaoChaveLocal(arqChave) {
         }
       })
     },
-    falha: d => `A senha do ${d.rotulo} guardada não abre com a chave deste servidor (chave trocada ou arquivo alterado). Grave de novo em Integrações > Senhas dos sistemas.`,
+    falha: d => `A senha do ${d.rotulo} guardada não abre com a chave deste servidor (chave trocada ou arquivo alterado). Grave de novo em Configurar > Senhas dos sistemas.`,
   }
 }
 
@@ -232,7 +232,7 @@ async function abrir(protegidas) {
 const protecaoWindows = {
   proteger: (_id, _campo, valor) => proteger(valor),
   abrir: (_id, itens) => abrir(itens.map(i => i.guardado)),
-  falha: d => `A senha do ${d.rotulo} guardada não abre neste usuário/PC. Grave de novo em Integrações > Senhas dos sistemas.`,
+  falha: d => `A senha do ${d.rotulo} guardada não abre neste usuário/PC. Grave de novo em Configurar > Senhas dos sistemas.`,
 }
 
 /** O sistema do cofre, só se for chave própria de SISTEMAS_COFRE (nada herdado do Object, como "constructor"). */

@@ -29,7 +29,7 @@ async function consultar() {
         else if (e.estado === "erro" && antes[k]?.estado === "ponte") toast.error(`${e.rotulo}: ${e.motivo ?? "falhou no PC"}`)
         else if (e.estado === "interrompido") toast.info(`${e.rotulo}: interrompida; ficou o dado anterior`)
         else if (e.estado === "pulado") toast.warning(`${e.rotulo}: pulada neste PC${e.motivo ? ` (${e.motivo.split(":")[0]})` : ""}; ficou o dado anterior`)
-        else toast.error(`${e.rotulo}: falhou. Veja o log em Integrações.`)
+        else toast.error(`${e.rotulo}: falhou. Veja o log em Configurar.`)
         useCentral.getState().verificarMudancas()
       }
     }

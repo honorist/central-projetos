@@ -15,8 +15,8 @@ export function PainelAtencao({ alertas, irPara }: { alertas: Alerta[]; irPara: 
   }
   const primeiroPerigo = alertas.findIndex(a => a.nivel === "perigo")
   return (
-    <section aria-label="Onde agir agora" className="space-y-2">
-      <h2 className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">Onde agir agora ({alertas.length})</h2>
+    <section aria-label="Pendências deste projeto" className="space-y-2">
+      <h2 className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">Pendências deste projeto ({alertas.length})</h2>
       <div className="cp-cascata grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {alertas.map((a, i) => {
           const perigo = a.nivel === "perigo"

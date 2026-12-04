@@ -60,7 +60,7 @@ export const FONTES = Object.keys(TAREFAS)
  */
 export const AVULSAS = {
   status: { rotulo: "Status Engenharia", trava: "greendocs", tempoMaxMin: 90, passos: coletor("greendocs-coletar.mjs", "greendocs", { extra: ["--so-status"], nome: "status" }) },
-  // partes do SAP (botões em Integrações): só aquela parte é lida; o resto do snapshot fica como estava
+  // partes do SAP (botões em Configurar): só aquela parte é lida; o resto do snapshot fica como estava
   "sap-rcs": { rotulo: "SAP · RCs em liberação", trava: "sap", passos: coletor("sap-coletar.mjs", "sap", { extra: ["--so", "rcs"], nome: "sap-rcs" }) },
   "sap-contratos": { rotulo: "SAP · Contratos", trava: "sap", passos: coletor("sap-coletar.mjs", "sap", { extra: ["--so", "contratos"], nome: "sap-contratos" }) },
   "sap-budget": { rotulo: "SAP · Budget dos projetos", trava: "sap", passos: coletor("sap-coletar.mjs", "sap", { extra: ["--so", "budget"], nome: "sap-budget" }) },
@@ -113,7 +113,7 @@ export function semPreRequisito(tarefa, env, { sapGui, plataforma = process.plat
   if (tarefa === "cronogramas" && (plataforma !== "win32" || !(pastaCronogramas && fs.existsSync(pastaCronogramas)))) return `${AVISO_REDE} Coleta pulada neste PC`
   if (plataforma !== "win32" && (ehSap(tarefa) || tarefa === "outlook")) return `${ehSap(tarefa) ? "SAP" : "Outlook"} só no Windows (SAP GUI e Outlook rodam no PC): coleta pulada neste servidor`
   if (ehSap(tarefa) && !(sapGui ?? sapGuiInstalado())) return "SAP GUI não encontrado neste PC (nem no registro do Windows nem nas pastas do SAP): coleta do SAP pulada. Se ele estiver instalado, crie a variável de ambiente do Windows SAP_LOGON_EXE com o caminho do saplogon.exe e reinicie a Central"
-  if (tarefa === "engv10" && !(env.ENGV10_EMAIL && env.ENGV10_PASSWORD)) return "sem a senha do EngV10 no cofre: coleta pulada (grave em Integrações > Senhas dos sistemas)"
+  if (tarefa === "engv10" && !(env.ENGV10_EMAIL && env.ENGV10_PASSWORD)) return "sem a senha do EngV10 no cofre: coleta pulada (grave em Configurar > Senhas dos sistemas)"
   return ""
 }
 // a mesma busca que o motor usa para abrir o SAP Logon (registro do instalador, atalho .sap, pastas padrão)
@@ -475,7 +475,7 @@ export function alertasDaExecucao(f) {
   const e = execucoes.get(f)
   const def = definicao(f)
   if (!e || !def) return []
-  return [...(e.estado === "erro" ? [`${def.rotulo}: a coleta falhou (veja o log em Integrações)`] : []),
+  return [...(e.estado === "erro" ? [`${def.rotulo}: a coleta falhou (veja o log em Configurar)`] : []),
     ...(e.estado === "interrompido" ? [`${def.rotulo}: coleta interrompida por você; ficou o dado anterior`] : []),
     ...(e.estado === "pulado" ? [`${def.rotulo}: pulada neste PC (${e.motivo ?? "sem pré-requisito"})`] : []),
     ...e.alertas.map(a => `${def.rotulo}: ${a}`)]

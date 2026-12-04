@@ -29,7 +29,7 @@ function SeloSessao({ sessao, aoEntrar }: { sessao: SessaoDemandas | null; aoEnt
   return (
     <span className="flex items-center gap-2">
       <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", ruim ? "bg-[var(--selo-aviso-fundo)] text-[var(--selo-aviso-texto)]" : "bg-[var(--green-100)] text-[var(--green-900)]")}
-        title={sessao.sistema === "sem-senha" ? `Grave usuário e senha em Integrações > Senhas dos sistemas > ${rotulo("demandas")}` : undefined}>{texto}</span>
+        title={sessao.sistema === "sem-senha" ? `Grave usuário e senha em Configurar > Senhas dos sistemas > ${rotulo("demandas")}` : undefined}>{texto}</span>
       {vencida && (
         <Button size="sm" onClick={aoEntrar} disabled={sessao.janelaAberta} title="Abre uma janela: digite o e-mail, o código que chegar e o usuário/senha do sistema">
           <LogIn className="size-4" />{sessao.janelaAberta ? "Janela aberta..." : `Entrar na ${rotulo("demandas")}`}

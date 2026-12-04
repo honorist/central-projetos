@@ -81,7 +81,7 @@ export function EstudosView({ numero }: { numero?: string }) {
     )
   }, [fasts, status, textoAdiado, ordem])
 
-  if (!snaps.engv10) return <Vazio>Ainda não há coleta do EngV10. Use Atualizar em Integrações.</Vazio>
+  if (!snaps.engv10) return <Vazio>Ainda não há coleta do EngV10. Use Atualizar em Configurar.</Vazio>
 
   const aberto = numero ? fasts.find(f => String(f.numero) === numero) : undefined
   if (numero) {

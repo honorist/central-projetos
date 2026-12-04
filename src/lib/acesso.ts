@@ -55,18 +55,23 @@ export function problemaDaSenha(senha: string, repetir: string): string {
 export const ROTULO_PAPEL: Record<Papel, string> = { master: "Master", editor: "Edita tudo", leitor: "Só lê" }
 
 /** Telas que o master libera por usuário: as mesmas do menu (src/App.tsx) e do servidor (ABAS_CENTRAL). */
-export const TELAS_MENU: readonly { id: string; rotulo: string; grupo: string }[] = [
-  { id: "hoje", rotulo: "Hoje", grupo: "Início" },
+export const IDS_TELAS = ["hoje", "projetos", "estudos", "documentos", "status", "zeev", "financeiro", "terceiros", "demandas", "alocados", "tarefas", "reunioes", "integracoes"] as const
+export type IdTela = (typeof IDS_TELAS)[number]
+
+// Fonte única das telas do menu (04/12/2026): o App monta as abas daqui e o servidor é conferido por teste.
+// Cinco destinos: Hoje, Projetos, Acompanhar (as listas que cruzam projetos), Anotações e Configurar.
+export const TELAS_MENU: readonly { id: IdTela; rotulo: string; grupo: string }[] = [
+  { id: "hoje", rotulo: "Hoje", grupo: "Hoje" },
   { id: "projetos", rotulo: "Projetos", grupo: "Projetos" },
   { id: "estudos", rotulo: "Estudos", grupo: "Projetos" },
-  { id: "documentos", rotulo: "GreenDocs", grupo: "GreenDocs" },
-  { id: "status", rotulo: "Status Engenharia", grupo: "GreenDocs" },
-  { id: "zeev", rotulo: "Zeev", grupo: "Compras e contratos" },
-  { id: "financeiro", rotulo: "Financeiro", grupo: "Compras e contratos" },
-  { id: "terceiros", rotulo: "Rainbow", grupo: "Compras e contratos" },
-  { id: "demandas", rotulo: "Demandas", grupo: "Compras e contratos" },
-  { id: "alocados", rotulo: "Alocados", grupo: "Equipe" },
-  { id: "tarefas", rotulo: "Tarefas", grupo: "Meu dia" },
-  { id: "reunioes", rotulo: "Mapa mental", grupo: "Meu dia" },
-  { id: "integracoes", rotulo: "Integrações", grupo: "Config" },
+  { id: "documentos", rotulo: "GreenDocs", grupo: "Acompanhar" },
+  { id: "status", rotulo: "Status Engenharia", grupo: "Acompanhar" },
+  { id: "zeev", rotulo: "Zeev", grupo: "Acompanhar" },
+  { id: "financeiro", rotulo: "Financeiro", grupo: "Acompanhar" },
+  { id: "terceiros", rotulo: "Rainbow", grupo: "Acompanhar" },
+  { id: "demandas", rotulo: "Demandas", grupo: "Acompanhar" },
+  { id: "alocados", rotulo: "Alocados", grupo: "Acompanhar" },
+  { id: "tarefas", rotulo: "Tarefas", grupo: "Anotações" },
+  { id: "reunioes", rotulo: "Mapa mental", grupo: "Anotações" },
+  { id: "integracoes", rotulo: "Configurar", grupo: "Configurar" },
 ]

@@ -72,6 +72,7 @@ import { irParaCampo } from "./projeto/irParaCampo"
 import { docsParados } from "@/lib/projetosHoje"
 import { MudancasProjeto } from "./MudancasProjeto"
 import { FisicoFinanceiroProjeto } from "./FisicoFinanceiro"
+import { ABAS_PROJETO, SECOES_PROJETO, rotuloAbaProjeto, secaoDaAba, type AbaProjeto } from "@/lib/secoesProjeto"
 import { rotulo } from "@/lib/configPublica"
 
 export { BlocoDocumentos, BlocoFinanceiro }
@@ -84,10 +85,11 @@ const QuadroProjeto = abaPreguicosa(() => {
   return import("./QuadroProjeto").then(m => ({ default: m.QuadroProjeto }))
 })
 
-const ABAS = ["Resumo", "Cadastro", "Equipe", "Mapa", "Quadro", "Financeiro", "Zeev", "Materiais", "GreenDocs", "Mudanças", "APP", "Arquivos", "Tarefas", "Linha do tempo"] as const
+// as abas e as 5 seções que as agrupam vêm de lib/secoesProjeto (04/12/2026); o endereço de cada aba não mudou
+const ABAS = ABAS_PROJETO
 // endereços antigos das abas (links já mandados, linha do tempo) continuam abrindo a aba certa
-const ABA_ANTIGA: Record<string, (typeof ABAS)[number]> = { documentos: "GreenDocs" }
-type Aba = (typeof ABAS)[number]
+const ABA_ANTIGA: Record<string, AbaProjeto> = { documentos: "GreenDocs" }
+type Aba = AbaProjeto
 
 // a sub-aba vive na URL (#/projeto/p_x/financeiro): voltar, recarregar e mandar o link funcionam (slugAba em lib/projetosLista)
 
@@ -97,6 +99,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
   const salvando = useCentral(s => s.salvando)
   const apps = useCentral(s => s.apps)
   const aba: Aba = ABAS.find(a => slugAba(a) === sub) ?? ABA_ANTIGA[sub ?? ""] ?? "Resumo"
+  const secao = secaoDaAba(aba)
   const setAba = (a: Aba) => ir(`/projeto/${id}${a === "Resumo" ? "" : `/${slugAba(a)}`}`)
   // celular (02/12/2026): as abas rolam de lado; a ativa sempre fica à vista
   useEffect(() => { document.getElementById(`aba-${slugAba(aba)}`)?.scrollIntoView({ inline: "nearest", block: "nearest" }) }, [aba])
@@ -168,7 +171,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
   return (
     <SoltarArquivos p={p}>
     <div className="space-y-4">
-      <Trilha passos={[{ rotulo: "Projetos", rota: "/projetos" }, { rotulo: p.nome, rota: `/projeto/${id}` }, ...(aba === "Resumo" ? [] : [{ rotulo: aba }])]} />
+      <Trilha passos={[{ rotulo: "Projetos", rota: "/projetos" }, { rotulo: p.nome, rota: `/projeto/${id}` }, ...(aba === "Resumo" ? [] : [{ rotulo: rotuloAbaProjeto(aba) }])]} />
       {/* faixa de identidade (05/11/2026): nome, PEP, fase, termos, prazo e dinheiro numa faixa só; o formulário abre no "Editar dados" */}
       <div className="rounded-xl border bg-card px-4 py-3">
         <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
@@ -239,17 +242,37 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
           setAba(prox)
           requestAnimationFrame(() => document.getElementById(`aba-${slugAba(prox)}`)?.focus())
         }}>
-        {ABAS.map(a => (
-          <button key={a} id={`aba-${slugAba(a)}`} type="button" role="tab" aria-selected={aba === a} aria-controls={`painel-${slugAba(a)}`} tabIndex={aba === a ? 0 : -1} onClick={() => setAba(a)}
-            className={cn("-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition-colors",
-              aba === a ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
-            {a}
-            {contagem[a] ? <span className="ml-1.5 rounded-full bg-secondary px-1.5 text-xs">{contagem[a]}</span> : null}
-          </button>
-        ))}
+        {/* 5 seções (04/12/2026); a de uma aba só (Situação) é a própria aba */}
+        {SECOES_PROJETO.map(s => {
+          const ativa = s === secao
+          const total = s.abas.reduce((n: number, a: Aba) => n + (contagem[a] ?? 0), 0)
+          const unica = s.abas.length === 1
+          return (
+            <button key={s.nome} id={unica ? `aba-${slugAba(s.abas[0])}` : `secao-${slugAba(s.nome)}`} type="button" role="tab" aria-selected={ativa}
+              aria-controls={unica ? `painel-${slugAba(s.abas[0])}` : "abas-da-secao"} tabIndex={ativa ? 0 : -1} onClick={() => { if (!ativa) setAba(s.abas[0]) }}
+              className={cn("-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition-colors",
+                ativa ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+              {s.nome}
+              {total ? <span className="ml-1.5 rounded-full bg-secondary px-1.5 text-xs">{total}</span> : null}
+            </button>
+          )
+        })}
       </nav>
       {saude && <div className="shrink-0 pb-1"><Semaforo compacto saude={saude} aoClicar={k => setAba(k === "prazo" ? "Resumo" : k === "custo" || k === "rcs" ? "Financeiro" : k === "docs" ? "GreenDocs" : "Tarefas")} /></div>}
       </div>
+      {/* as abas da seção aberta: os mesmos nomes e endereços de antes, só as que pertencem a ela */}
+      {secao.abas.length > 1 && (
+        <div id="abas-da-secao" className="flex gap-x-1 overflow-x-auto overflow-y-hidden pb-1.5 pt-1 [scrollbar-width:none]" role="tablist" aria-label={secao.nome}>
+          {secao.abas.map((a: Aba) => (
+            <button key={a} id={`aba-${slugAba(a)}`} type="button" role="tab" aria-selected={aba === a} aria-controls={`painel-${slugAba(a)}`} onClick={() => setAba(a)}
+              className={cn("whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors",
+                aba === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground")}>
+              {rotuloAbaProjeto(a)}
+              {contagem[a] ? <span className={cn("ml-1.5 rounded-full px-1.5", aba === a ? "bg-primary-foreground/20" : "bg-secondary")}>{contagem[a]}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
       </div>
 
       <div role="tabpanel" id={`painel-${slugAba(aba)}`} aria-labelledby={`aba-${slugAba(aba)}`}>
