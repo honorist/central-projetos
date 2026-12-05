@@ -438,7 +438,6 @@ function Propriedades({ p, muda }: { p: Projeto; muda: (x: Partial<Projeto>) => 
       <Prop rotulo="Área"><CampoTexto valor={p.area} placeholder="vazio" aoSalvar={v => muda({ area: v || undefined })} /></Prop>
       <Prop rotulo="FAST (EngV10)"><CampoNumero inteiro valor={p.fast} aoSalvar={v => muda({ fast: v })} /></Prop>
       <Prop rotulo="PEP" dica="Ex.: 504-E.99.9.00001. O saldo e as RCs vêm deste PEP e dos filhos."><CampoTexto valor={p.pep} placeholder="504-E.xx.x.xxxxx" className="font-mono" aoSalvar={v => muda({ pep: v.trim() || undefined })} /></Prop>
-      <Prop rotulo="PEPs filhos"><CampoLista valor={p.pepsFilhos} placeholder="separe por vírgula" className="font-mono" aoSalvar={v => muda({ pepsFilhos: v })} /></Prop>
       <Prop rotulo="Orçamento (US$)" dica="Se vazio, usa o orçamento do PEP no SAP."><CampoNumero valor={p.budget} aoSalvar={v => muda({ budget: v })} /></Prop>
       <Prop rotulo="Início" dica={dicaData}><CampoData valor={p.inicio} aoSalvar={v => muda({ inicio: v })} />{datasCrono?.inicio && <span className="ml-1 text-2xs text-muted-foreground">{datasCrono.deLinhaDeBase ? "linha de base" : "cronograma"}</span>}</Prop>
       <Prop rotulo="Fim" dica={dicaData}><CampoData valor={p.fim} aoSalvar={v => muda({ fim: v })} />{datasCrono?.fim && <span className="ml-1 text-2xs text-muted-foreground">{datasCrono.deLinhaDeBase ? "linha de base" : "cronograma"}</span>}</Prop>

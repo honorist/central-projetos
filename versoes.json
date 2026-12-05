@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.7.1",
+    "data": "2026-12-05",
+    "titulo": "Editar dados sem PEPs filhos",
+    "itens": [
+      "O campo PEPs filhos saiu da janela Editar dados do projeto. O que já estava cadastrado continua valendo para o saldo e as RCs."
+    ]
+  },
+  {
     "versao": "0.7.0",
     "data": "2026-12-05",
     "titulo": "Tarefas com lista em grupos, quadro e passos",
