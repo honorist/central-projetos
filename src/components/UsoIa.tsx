@@ -1,4 +1,4 @@
-// Uso do limite grátis do Groq (29/11/2026), em Integrações. Pedidos por dia: o que o Groq informou na última
+// Uso do limite grátis do Groq (29/11/2026), em Configurar. Pedidos por dia: o que o Groq informou na última
 // resposta (vale para a chave toda, nos dois PCs). Tokens por dia: o Groq não informa, então é a soma do que a
 // Central gastou hoje nos dois PCs. Barra verde; amarela a partir de 80% e vermelha a partir de 95% do limite.
 
@@ -42,8 +42,10 @@ export function UsoIa() {
   // qual IA cada lugar usa (29/11/2026, o usuário: "onde eu vejo qual IA foi usada?"); a janela da APP também mostra no topo
   const qualIa = (
     <ul className="mb-2 space-y-0.5 text-xs">
-      <li><b>APP</b> (Sugerir pela atividade e Melhorar): Claude deste PC; sem o Claude, o Groq. A janela mostra "Feito pelo Claude" ou "Feito pelo Groq".</li>
-      <li><b>Melhorar texto, ata, resumo do FAST, resposta de e-mail, {rotulo("demandas")} e texto da diretoria</b>: {uso.motor === "groq" ? `Groq (${uso.modelo})` : "Claude deste PC (sem chave do Groq)"}. O aviso verde depois de melhorar diz qual foi.</li>
+      <li><b>Análise de riscos (APP)</b> (Sugerir pela atividade e Melhorar): Claude Fable com esforço baixo. A janela mostra "Feito pelo Claude" ou "Feito pelo Groq".</li>
+      <li><b>Texto que vai para outras pessoas</b>: cobrança e resposta de e-mail pelo Claude Sonnet, texto da diretoria pelo Claude Opus, {rotulo("demandas")} pelo Claude Haiku. O aviso verde depois de melhorar diz qual foi.</li>
+      <li><b>Uso interno</b> (resumo do FAST, etiquetas e organização das notas, nova compra do Zeev): {uso.motor === "groq" ? `Groq (${uso.modelo})` : "Claude deste PC (sem chave do Groq); a compra do Zeev sai com o texto modelo"}.</li>
+      <li>Onde não há Claude instalado (nuvem ou outro PC), o que seria do Claude sai pelo Groq.</li>
     </ul>
   )
   if (uso.motor !== "groq") return <div>{qualIa}<p className="text-xs text-muted-foreground">Sem chave do Groq gravada: sem limite para acompanhar aqui.</p></div>

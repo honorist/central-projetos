@@ -20,6 +20,13 @@ const CLAUDE_EXE = process.env.CLAUDE_EXE ?? [
 const DIR_CLAUDE = process.env.CENTRAL_DIR_CLAUDE ?? path.join(os.tmpdir(), "central-claude")
 try { mkdirSync(DIR_CLAUDE, { recursive: true }) } catch { /* sem a pasta o spawn avisa */ }
 const ARGS_CLAUDE = ["-p", "--output-format", "text", "--tools", ""]
+const NOME_SIMPLES = /^[a-z0-9][a-z0-9.-]*$/i
+/** Argumentos do Claude Code; modelo e esforço vêm da regra da tarefa (ia-regras.mjs) e só entram se forem nomes simples. */
+export function argsClaude({ modelo, esforco } = {}) {
+  return [...ARGS_CLAUDE,
+    ...(modelo && NOME_SIMPLES.test(modelo) ? ["--model", modelo] : []),
+    ...(esforco && NOME_SIMPLES.test(esforco) ? ["--effort", esforco] : [])]
+}
 
 const sugestoes = new Map() // id -> {estado, texto, erro, inicio}
 
@@ -47,9 +54,9 @@ function montarPedido(email) {
 }
 
 /** Pergunta ao Claude (sem ferramenta nenhuma) e devolve o texto; usado também no resumo do FAST. */
-export function perguntarClaude(pedido, limiteMs = 180000) {
+export function perguntarClaude(pedido, limiteMs = 180000, regra = {}) {
   return new Promise((ok, falha) => {
-    const filho = spawn(CLAUDE_EXE, ARGS_CLAUDE, { cwd: DIR_CLAUDE, windowsHide: true, env: process.env })
+    const filho = spawn(CLAUDE_EXE, argsClaude(regra), { cwd: DIR_CLAUDE, windowsHide: true, env: process.env })
     let saida = "", erro = ""
     const t = setTimeout(() => { filho.kill(); falha(new Error("O Claude demorou demais para responder.")) }, limiteMs)
     filho.stdout.on("data", d => { saida += d.toString() })
@@ -80,8 +87,8 @@ export async function sugerir(id) {
     const email = await outlook({ acao: "ler", id })
     // Groq se configurado no cofre, senão o Claude deste PC (29/11/2026); import dinâmico: ia-padrao importa este arquivo
     // em segundo plano, como antes: a tela consulta estadoSugestao até sair do "rodando"
-    const { perguntarIa } = await import("./ia-padrao.mjs")
-    perguntarIa(montarPedido(email))
+    const { perguntarTarefa } = await import("./ia-padrao.mjs")
+    perguntarTarefa("resposta-email", montarPedido(email))
       .then(texto => Object.assign(s, { estado: "ok", texto }))
       .catch(e => Object.assign(s, { estado: "erro", erro: e.message }))
   } catch (e) {

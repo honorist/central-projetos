@@ -5,6 +5,7 @@
 
 // Groq: formato OpenAI. Modelo escolhido por mim a pedido dele ("já escolhe pra mim"): o gpt-oss-120b,
 // grande e bom em português.
+import { regraDaTarefa } from "./ia-regras.mjs"
 import { lerCabecalhos } from "./ia-uso.mjs"
 
 const GROQ = "https://api.groq.com/openai/v1"
@@ -49,6 +50,26 @@ export function criarIa({ ambiente, claude, fetch = globalThis.fetch, uso }) {
      * A APP prefere o Claude (29/11/2026, o usuário: "é mais inteligente nas respostas"). No PC sem o Claude
      * (quem usar a Central em outro PC), cai no Groq e diz isso em "motor"; sem os dois, o erro do Claude aparece.
      */
+    /**
+     * Pergunta pela regra da tarefa (ia-regras.mjs, 04/12/2026) e diz quem respondeu.
+     * Tarefa do Claude: o Claude no modelo da regra; sem ele (nuvem, outro PC), o Groq. Tarefa interna: o Groq
+     * quando há chave (se ele falhar, o erro aparece), senão o Claude deste PC no modelo padrão dele.
+     */
+    async perguntarTarefa(tarefa, pedido, limiteMs = 180000, { temperatura } = {}) {
+      const regra = regraDaTarefa(tarefa)
+      const c = await config()
+      if (regra.motor === "claude") {
+        try {
+          return { texto: await claude(pedido, limiteMs, { modelo: regra.modelo, esforco: regra.esforco }), motor: "claude" }
+        } catch (e) {
+          if (!c) throw e
+          return { texto: await chamarGroq(fetch, c.chave, c.modelo, pedido, limiteMs, temperatura, uso), motor: "groq" }
+        }
+      }
+      if (c) return { texto: await chamarGroq(fetch, c.chave, c.modelo, pedido, limiteMs, temperatura, uso), motor: "groq" }
+      if (regra.soGroq) throw new Error("a chave do Groq não está gravada em Configurar")
+      return { texto: await claude(pedido, limiteMs), motor: "claude" }
+    },
     async perguntarPreferindoClaude(pedido, limiteMs = 180000) {
       try {
         return { texto: await claude(pedido, limiteMs), motor: "claude" }

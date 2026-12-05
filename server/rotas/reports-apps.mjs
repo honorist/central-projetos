@@ -8,7 +8,7 @@ import { gerarSlideProgramacao } from "../programacao.mjs"
 import { gerarReportCliente } from "../report-mensal.mjs"
 import { gerarPrevia, imagemPrevia } from "../report-previa.mjs"
 import { TIPOS, enviarArquivo, lerCorpo, responder } from "./http.mjs"
-import { ia, perguntarIa } from "../ia-padrao.mjs"
+import { ia, perguntarTarefa } from "../ia-padrao.mjs"
 import { lerOrganizacao, pedidoOrganizar } from "../notas-organizar.mjs"
 import { lerMelhoria, lerRiscos, pedidoMelhorarRisco, pedidoRiscos } from "../app-ia.mjs"
 
@@ -48,7 +48,7 @@ export function criarRotasReportsApps({ armazem, auditar, atas, fotosReport, ane
         const { registros: pessoas } = await armazem.listar("pessoas").catch(() => ({ registros: [] }))
         const dia = /^\d{4}-\d{2}-\d{2}$/.test(String(data)) ? data : new Date().toISOString().slice(0, 10)
         const pedido = pedidoOrganizar(texto, { data: dia, projeto: projeto?.nome ?? "", pessoas: pessoas.map(p => p.nome).filter(Boolean) })
-        responder(res, 200, lerOrganizacao(await perguntarIa(pedido, 120000), texto, dia))
+        responder(res, 200, lerOrganizacao(await perguntarTarefa("notas", pedido, 120000), texto, dia))
       } catch (e) {
         responder(res, 502, { erro: e.message })
       }
@@ -170,11 +170,11 @@ export function criarRotasReportsApps({ armazem, auditar, atas, fotosReport, ane
           if (!atividade) { responder(res, 400, { erro: "Descreva a atividade." }); return true }
           if (atividade.length > 12000) { responder(res, 400, { erro: "Texto longo demais (máximo 12.000 caracteres)." }); return true }
           // a APP prefere o Claude (pedido do usuário); sem ele neste PC, o Groq
-          const r = await ia.perguntarPreferindoClaude(pedidoRiscos(atividade, ctx), 240000)
+          const r = await ia.perguntarTarefa("riscos", pedidoRiscos(atividade, ctx), 240000)
           responder(res, 200, { linhas: lerRiscos(r.texto), motor: r.motor })
         } else {
           if (!String(corpo.linha?.problema ?? "").trim()) { responder(res, 400, { erro: "Escreva o problema potencial antes de melhorar." }); return true }
-          const r = await ia.perguntarPreferindoClaude(pedidoMelhorarRisco(corpo.linha, ctx), 240000)
+          const r = await ia.perguntarTarefa("riscos", pedidoMelhorarRisco(corpo.linha, ctx), 240000)
           const m = lerMelhoria(r.texto)
           if (!m) { responder(res, 502, { erro: "A IA não devolveu uma sugestão. Tente de novo." }); return true }
           responder(res, 200, { ...m, motor: r.motor })

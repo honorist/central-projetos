@@ -1,5 +1,17 @@
 [
   {
+    "versao": "0.3.0",
+    "data": "2026-12-04",
+    "titulo": "Cada tarefa de IA com o modelo certo",
+    "itens": [
+      "Texto que vai para outras pessoas sai pelo Claude: cobrança e resposta de e-mail pelo Sonnet, texto da diretoria pelo Opus, demandas pelo Haiku.",
+      "A Análise de riscos (APP) usa o Claude Fable com esforço baixo.",
+      "Resumo do FAST, etiquetas e organização das notas e a nova compra do Zeev seguem no Groq, que é grátis.",
+      "Onde não há Claude instalado (nuvem ou outro PC), o que seria do Claude sai pelo Groq, e a tela diz quem respondeu.",
+      "Em Configurar, o quadro de uso da IA mostra essa divisão."
+    ]
+  },
+  {
     "versao": "0.2.0",
     "data": "2026-12-04",
     "titulo": "Menu em 5 destinos e projeto em 5 seções",

@@ -5,7 +5,7 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import { gravarAtomico } from "./armazem.mjs"
-import { perguntarIa } from "./ia-padrao.mjs"
+import { perguntarTarefa } from "./ia-padrao.mjs"
 import { decodificarEntidades } from "../scripts/bc-engv10.mjs"
 import { obterConfig } from "./config.mjs"
 
@@ -33,7 +33,7 @@ export function criarResumoFast(dados, armazem) {
       "",
       secoes,
     ].filter(Boolean).join("\n")
-    const r = { texto: await perguntarIa(pedido), geradoEm: new Date().toISOString() }
+    const r = { texto: await perguntarTarefa("resumo-fast", pedido), geradoEm: new Date().toISOString() }
     await gravarAtomico(arq(numero), r)
     return r
   }

@@ -2,7 +2,7 @@
 // não tem (para ligar uma reunião na outra) e a ata vira rascunho no Outlook para os convidados
 // (só rascunho: quem envia é o usuário). Veio do antigo gravador de reuniões, que foi desativado.
 
-import { perguntarIa } from "./ia-padrao.mjs"
+import { perguntarTarefa } from "./ia-padrao.mjs"
 import { rascunhoNovo } from "../scripts/outlook-coletar.mjs"
 import { obterConfig, regexPrimeiroNome } from "./config.mjs"
 
@@ -69,7 +69,7 @@ export function criarAtas({ armazem, auditar = () => {} }) {
     const nota = await armazem.obter("notas", notaId)
     if (!nota) throw new Error("Nota não encontrada.")
     const usadas = await tagsUsadas()
-    const r = await perguntarIa([
+    const r = await perguntarTarefa("notas", [
       `Leia a nota de reunião abaixo (engenharia de projetos da ${obterConfig().empresa.nome}) e responda SOMENTE com um JSON:`,
       '{"tags":["tema-curto"],"pessoas":["nome completo"]}',
       "tags: 3 a 6 temas (equipamento, sistema, área, assunto), em minúsculas com hífen, para ligar com outras reuniões do mesmo assunto.",

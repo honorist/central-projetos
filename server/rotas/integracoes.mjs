@@ -49,9 +49,10 @@ export function criarRotasIntegracoes({ DADOS, auditar, cofre, entrarGreendocs, 
         const { html } = await lerCorpo(req)
         if (typeof html !== "string" || !html.trim()) { responder(res, 400, { erro: "Sem texto para melhorar." }); return true }
         if (html.length > 60000) { responder(res, 400, { erro: "Texto longo demais para a IA." }); return true }
-        const novo = semTravessao(await ia.perguntar(pedidoMelhorar(html), 120000, { temperatura: 0.9 }))
+        const r = await ia.perguntarTarefa("cobranca", pedidoMelhorar(html), 120000, { temperatura: 0.9 })
+        const novo = semTravessao(r.texto)
         if (!mesmaEstrutura(html, novo)) { responder(res, 502, { erro: "A IA mexeu nas tabelas do e-mail; mantive o texto original." }); return true }
-        responder(res, 200, { html: novo, ...(await ia.qual()) })
+        responder(res, 200, { html: novo, motor: r.motor, ...(r.motor === "groq" ? { modelo: (await ia.qual()).modelo } : {}) })
       } catch (e) {
         responder(res, 502, { erro: e.message })
       }

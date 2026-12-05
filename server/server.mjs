@@ -19,7 +19,7 @@ import { criarAuditoria } from "./auditoria.mjs"
 import { iniciarOutlookAuto } from "./outlook-auto.mjs"
 import { criarResumoFast } from "./resumo-fast.mjs"
 import { criarAtas } from "./atas.mjs"
-import { ia, perguntarIa } from "./ia-padrao.mjs"
+import { ia, perguntarTarefa } from "./ia-padrao.mjs"
 import { criarPadroesCompra, criarZeevCompra } from "./zeev-compra.mjs"
 import { criarRotasZeevCompra } from "./rotas/zeev-compra.mjs"
 import { criarRotasMateriais } from "./rotas/materiais.mjs"
@@ -94,15 +94,12 @@ const sessoes = criarVigiaSessoes({ verificadores: { Zeev: async () => (await im
 const anexosFel = criarAnexosFel(DADOS)
 const anexosApp = criarAnexosApp(DADOS)
 const quadros = criarQuadros(DADOS)
-const demandasLocal = criarDemandas({ dados: DADOS, perguntar: pedido => perguntarIa(pedido, 300000) })
+const demandasLocal = criarDemandas({ dados: DADOS, perguntar: pedido => perguntarTarefa("demandas", pedido, 300000) })
 // Nova compra no Zeev (03/12/2026): os textos só pelo Groq (pedido do usuário: "independente do Claude");
 // sem a chave, a compra sai com o texto modelo
 const padroesCompra = criarPadroesCompra({ dados: DADOS })
 const zeevCompraLocal = criarZeevCompra({
-  perguntar: async pedido => {
-    if ((await ia.qual()).motor !== "groq") throw new Error("a chave do Groq não está gravada em Configurar")
-    return ia.perguntar(pedido, 60000)
-  },
+  perguntar: pedido => perguntarTarefa("zeev-compra", pedido, 60000),
   padroes: padroesCompra,
   consultor: primeiroNome(obterConfig().pessoas.eu),
 })

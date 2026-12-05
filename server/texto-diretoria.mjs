@@ -2,7 +2,7 @@
 // report de forma curta, direta e executiva. Usa a IA da Central (Groq ou, sem ele, o Claude sem ferramenta nenhuma).
 // Só devolve a sugestão: quem decide trocar é o usuário, na tela.
 
-import { perguntarIa } from "./ia-padrao.mjs"
+import { perguntarTarefa } from "./ia-padrao.mjs"
 import { obterConfig } from "./config.mjs"
 
 const CAMPOS = {
@@ -47,5 +47,5 @@ export function limparResposta(campo, saida) {
 
 export async function melhorarParaDiretoria(corpo) {
   const pedido = pedidoDiretoria(corpo ?? {})
-  return { texto: limparResposta(corpo.campo, await perguntarIa(pedido, 120000)) }
+  return { texto: limparResposta(corpo.campo, await perguntarTarefa("diretoria", pedido, 120000)) }
 }
