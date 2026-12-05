@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.5.0",
+    "data": "2026-12-05",
+    "titulo": "Avisos no topo e projeto mais enxuto",
+    "itens": [
+      "Os avisos do que não foi verificado nas coletas saíram do meio das telas Hoje e Financeiro: agora ficam num botão de alerta ao lado do sino, com o total. Em Configurar eles continuam à vista.",
+      "A aba Cadastro saiu da página do projeto. Os dados do projeto seguem no botão Editar dados do cabeçalho.",
+      "Os arquivos fixados passaram a aparecer no topo da aba Arquivos do projeto.",
+      "No projeto, a seção Documentos passou a se chamar GreenDocs e a seção Cadastro e histórico virou Histórico."
+    ]
+  },
+  {
     "versao": "0.4.1",
     "data": "2026-12-04",
     "titulo": "Acertos depois da revisão",

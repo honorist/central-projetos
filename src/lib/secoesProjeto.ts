@@ -1,12 +1,12 @@
-// Página do projeto em 5 seções (reformulação, 04/12/2026): as 14 abas continuam existindo, com o mesmo
+// Página do projeto em 5 seções (reformulação, 04/12/2026): as abas continuam existindo, com o mesmo
 // endereço, mas aparecem agrupadas; a barra mostra as seções e, embaixo, só as abas da seção aberta.
 
 export const SECOES_PROJETO = [
   { nome: "Situação", abas: ["Resumo"] },
   { nome: "Financeiro e compras", abas: ["Financeiro", "Zeev", "Materiais"] },
-  { nome: "Documentos", abas: ["GreenDocs", "Arquivos", "Mudanças", "APP"] },
+  { nome: "GreenDocs", abas: ["GreenDocs", "Arquivos", "Mudanças", "APP"] },
   { nome: "Equipe e trabalho", abas: ["Equipe", "Tarefas", "Mapa", "Quadro"] },
-  { nome: "Cadastro e histórico", abas: ["Cadastro", "Linha do tempo"] },
+  { nome: "Histórico", abas: ["Linha do tempo"] },
 ] as const
 
 export type SecaoProjeto = (typeof SECOES_PROJETO)[number]

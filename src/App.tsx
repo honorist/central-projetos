@@ -14,6 +14,7 @@ import { BarraAbas } from "@/components/BarraAbas"
 import { MenuCelular } from "@/components/MenuCelular"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SinoNovidades } from "@/components/Novidades"
+import { AvisosTopo } from "@/components/AvisosColeta"
 import { useAvisosWindows } from "@/lib/useAvisosWindows"
 import { FOLGA_RODADA_MIN, dadoAtrasado, rodadaPrevista } from "@/lib/rodada"
 import { usePolling } from "@/lib/usePolling"
@@ -370,6 +371,7 @@ function Central({ usuario }: { usuario: Usuario }) {
             )}
             <IndicadorGravacao />
             <SinoNovidades />
+            <AvisosTopo />
             {/* no celular estes dois ficam no rodapé do menu ☰ */}
             <span className="hidden md:contents">
             <BotaoAtualizarTudo />

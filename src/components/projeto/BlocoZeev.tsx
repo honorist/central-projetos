@@ -43,7 +43,7 @@ export function BlocoZeev({ p, zeev }: { p: Projeto; zeev: ZeevItem[] }) {
           </TabsContent>
         ))}
       </Tabs>
-      {!p.centrosCusto?.length && <p className="mt-2 text-xs text-muted-foreground">Dica: cadastre os centros de custo no Cadastro para pegar as RCs pagas por CC.</p>}
+      {!p.centrosCusto?.length && <p className="mt-2 text-xs text-muted-foreground">Dica: cadastre os centros de custo em Editar dados para pegar as RCs pagas por CC.</p>}
     </Secao>
   )
 }

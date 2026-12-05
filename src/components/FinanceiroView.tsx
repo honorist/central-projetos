@@ -19,7 +19,6 @@ import { TabelaRcs } from "./TabelaRcs"
 import { RcsParadasPorLiberador } from "./PaineisNovos"
 import { BotaoExportar } from "./BotaoExportar"
 import { SeloColeta } from "./SeloColeta"
-import { AlertasColeta } from "./Paineis"
 import { projetoAtivo } from "@/lib/projetoAtivo"
 
 export function FinanceiroView() {
@@ -54,11 +53,10 @@ export function FinanceiroView() {
     aging[d <= 15 ? 0 : d <= 30 ? 1 : d <= 60 ? 2 : 3].n++
   })
 
-  if (!snaps.sap) return <div className="space-y-4"><AlertasColeta /><Vazio acao={<BotaoAtualizar tarefa="sap" rotulo="Coletar o SAP agora" compacto />}>Ainda não há coleta do SAP.</Vazio></div>
+  if (!snaps.sap) return <div className="space-y-4"><Vazio acao={<BotaoAtualizar tarefa="sap" rotulo="Coletar o SAP agora" compacto />}>Ainda não há coleta do SAP.</Vazio></div>
 
   return (
     <div className="space-y-4">
-      <AlertasColeta />
       <Tabs value={aba} onValueChange={v => setAba(v as "carteira" | "contratos")} className="gap-4">
         <TabsList>
           <TabsTrigger value="carteira">Carteira</TabsTrigger>

@@ -8,8 +8,7 @@ import { useApresentacao } from "@/lib/apresentacao"
 import { SoltarArquivos } from "./SoltarArquivos"
 import { ArquivosFixos, ArquivosProjeto } from "./ArquivosProjeto"
 import { useNovidadesArquivos } from "@/lib/arquivosVistos"
-import { ChecklistGate } from "./ChecklistGate"
-import { gateDoProjeto, gatePassagem } from "@/lib/checklist"
+import { gatePassagem } from "@/lib/checklist"
 import { Semaforo } from "./Semaforo"
 import { saudeProjeto } from "@/lib/saudeProjeto"
 import { comMarcosDaMudanca } from "@/lib/marcos"
@@ -20,13 +19,11 @@ import { Button } from "@/components/ui/button"
 import { useCentral } from "@/store/useCentral"
 import * as api from "@/lib/api"
 import { FASES, STATUS_PROJETO, type AlocadoProjeto, type AvancoFisico, type GdItem, type Projeto, type Tarefa, type ZeevItem } from "@/lib/tipos"
-import { alocadosDoProjeto, compromissosDoProjeto, docsDoProjeto, emailsDoProjeto, fastDoProjeto, financeiroDoProjeto, hojeISO, objetivoDoFast, termosDoProjeto, zeevDoProjeto, type Financeiro } from "@/lib/vinculos"
-import { retrabalhoPorEmpresa } from "@/lib/greendocs"
+import { compromissosDoProjeto, docsDoProjeto, emailsDoProjeto, fastDoProjeto, financeiroDoProjeto, hojeISO, termosDoProjeto, zeevDoProjeto, type Financeiro } from "@/lib/vinculos"
 import { useLembrado } from "@/lib/lembrar"
 import { curvaDoProjeto, previsaoEstouro } from "@/lib/sap-serie"
 import { useSerieSap } from "@/lib/useSerieSap"
-import { Elo, LinkFast } from "./Links"
-import { rotaOs } from "@/lib/links"
+import { LinkFast } from "./Links"
 import { Trilha } from "./Trilha"
 import { NomePessoa } from "./NomePessoa"
 import { data, dataHora, dinheiroNaMoeda, textoUsd } from "@/lib/format"
@@ -37,10 +34,6 @@ import {
   CampoData, CampoLista, CampoNumero, CampoOpcao, CampoTexto, Carregando, Dias, Kpi, KpiUsd, Pilula, Secao, ValorUsd, Vazio,
 } from "./comum"
 import { ir } from "@/lib/rota"
-import { demandasDoProjeto } from "@/lib/demandas"
-import { useVinculosDemandas } from "@/lib/useVinculosDemandas"
-import { EditarDemanda } from "./EditarDemanda"
-import { CartaoDemanda } from "./DemandasView"
 import { slugAba } from "@/lib/projetosLista"
 import { alertasDoProjeto, rcsEmAprovacao, type AbaDestino } from "@/lib/atencaoProjeto"
 import { frentesDoProjeto, type IdFrente, type NormaLida } from "@/lib/frentesProjeto"
@@ -284,7 +277,6 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
 
       <div role="tabpanel" id={`painel-${slugAba(aba)}`} aria-labelledby={`aba-${slugAba(aba)}`}>
         {aba === "Resumo" && <Resumo key={p.id} p={p} fin={fin} docs={docs} zeev={zeev} previsao={previsao} muda={muda} irPara={setAba} />}
-        {aba === "Cadastro" && <Cadastro p={p} fin={fin} docs={docs} muda={muda} />}
         {aba === "Mapa" && <Suspense fallback={<Carregando tipo="cartoes" rotulo="Carregando o mapa" />}><MapaDoProjeto p={p} /></Suspense>}
         {aba === "Quadro" && <Suspense fallback={<Carregando tipo="cartoes" rotulo="Carregando o quadro" />}><QuadroProjeto key={p.id} p={p} /></Suspense>}
         {aba === "Equipe" && <OrganogramaProjeto p={p} muda={muda} />}
@@ -294,7 +286,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
         {aba === "GreenDocs" && <BlocoDocumentos p={p} docs={docs} />}
         {aba === "Mudanças" && <MudancasProjeto p={p} />}
         {aba === "APP" && <AppsDoProjeto p={p} />}
-        {aba === "Arquivos" && <ArquivosProjeto key={p.id} p={p} />}
+        {aba === "Arquivos" && <div className="space-y-4"><ArquivosFixos p={p} /><ArquivosProjeto key={p.id} p={p} /></div>}
         {aba === "Tarefas" && <BlocoTarefas p={p} tarefas={tarefas} />}
         {aba === "Linha do tempo" && <LinhaDoTempoProjeto p={p} />}
       </div>
@@ -505,7 +497,7 @@ function CampoAlocados({ valor, opcoes, aoSalvar }: { valor?: string[]; opcoes: 
 
 /** Resumo: recebe financeiro e documentos já calculados pela página (não refaz por render). */
 function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fin: Financeiro; docs: GdItem[]; zeev: ZeevItem[]; previsao: PrevisaoSaldo | null; muda: (x: Partial<Projeto>) => void; irPara: (a: Aba) => void }) {
-  // Resumo de situação (04/12/2026): etapa da norma, onde agir, uma linha por frente; o que é de editar foi para a aba Cadastro
+  // Resumo de situação (04/12/2026): etapa da norma, onde agir, uma linha por frente; o que é de editar fica no Editar dados do cabeçalho
   const { snaps, tarefas } = useCentral(useShallow(s => ({ snaps: s.snaps, tarefas: s.tarefas })))
   const fast = fastDoProjeto(p, snaps.engv10)
   const emails = useMemo(() => emailsDoProjeto(p, snaps.outlook).slice(0, 5), [p, snaps.outlook])
@@ -598,100 +590,5 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
         )}
       </div>
     </div>
-  )
-}
-
-/** O que é de editar ou de consulta do projeto (04/12/2026): saiu do Resumo, que ficou só com a situação. */
-function Cadastro({ p, fin, docs, muda }: { p: Projeto; fin: Financeiro; docs: GdItem[]; muda: (x: Partial<Projeto>) => void }) {
-  const snaps = useCentral(s => s.snaps)
-  const fast = fastDoProjeto(p, snaps.engv10)
-  const equipe = alocadosDoProjeto(p, snaps.alocados)
-  const retrabalho = useMemo(() => retrabalhoPorEmpresa(docs).slice(0, 4), [docs])
-  // checklist do próximo gate (o que a Central confere sozinha + o que é marcado à mão)
-  const gate = useMemo(() => gateDoProjeto(p, { termos: termosDoProjeto(p, snaps.greendocs), orcamento: fin.budget }), [p, snaps.greendocs, fin.budget])
-  return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-      <div className="space-y-4">
-        <Secao titulo="Objetivos" acao={!p.objetivos && objetivoDoFast(fast) ? <span className="text-xs text-muted-foreground">vindo do FAST #{fast!.numero} no EngV10; edite para trocar</span> : undefined}>
-          <CampoTexto multilinha valor={p.objetivos ?? objetivoDoFast(fast)} placeholder="Objetivos do projeto (vão no report mensal). Normalmente estão no TAP ou no business case do EngV10." aoSalvar={v => muda({ objetivos: v || undefined })} />
-        </Secao>
-        {gate && <ChecklistGate p={p} gate={gate} muda={muda} />}
-        <SecaoDemandasDoProjeto projetoId={p.id} />{/* só aparece se houver demanda do sistema de demandas ligada a este projeto */}
-        <Secao titulo="Descrição e escopo">
-          <CampoTexto multilinha valor={p.descricao} placeholder="Objetivo, escopo, premissas, pontos de atenção..." aoSalvar={v => muda({ descricao: v || undefined })} />
-        </Secao>
-        {fast && (
-          <Secao titulo={`FAST #${fast.numero} no EngV10`} acao={<Button variant="ghost" size="sm" onClick={() => ir(`/estudos/${fast.numero}`)}>abrir na aba Estudos</Button>}>
-            <p className="text-sm"><b>{fast.titulo}</b></p>
-            <p className="mt-1 text-sm text-muted-foreground">{[fast.status, fast.fase, fast.responsavel, fast.area].filter(Boolean).join(" · ")}</p>
-            <p className="mt-1 text-sm">
-              Orçamento no EngV10: <b>{fast.orcamento?.valor ? <ValorUsd valor={fast.orcamento.valor} moeda={fast.orcamento.moeda ?? "BRL"} usdBrl={snaps.sap?.cambio?.usdBrl} /> : "sem orçamento"}</b>
-              {fast.orcamento?.status && <span className="text-muted-foreground"> ({fast.orcamento.status})</span>}
-              {fast.nota !== undefined && <> · GUT <b>{fast.nota}</b></>}
-              {" · "}Business case: {fast.businessCase ? <>{fast.businessCase.secoes.length} seções{fast.businessCase.status && ` · ${fast.businessCase.status}`}</> : "não cadastrado"}
-            </p>
-          </Secao>
-        )}
-        {equipe.length > 0 && (
-          <Secao titulo={`Equipe ${rotulo("contratada")} (${equipe.length})`} acao={<span className="text-xs text-muted-foreground">portal dos Alocados{snaps.alocados && ` · ${data(snaps.alocados.data)}`}</span>}>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase text-muted-foreground">
-                  <tr><th className="py-1">Projeto no portal</th><th>Disciplina</th><th>Projetista</th><th>Status</th><th className="text-right">Avanço</th><th>Previsão</th></tr>
-                </thead>
-                <tbody className="cp-cascata">
-                  {equipe.map(a => (
-                    <tr key={a.id} className="border-t">
-                      <td className="py-1 font-semibold"><Elo rota={rotaOs(a.id)} title="Abrir a OS nos Alocados">{a.nome}</Elo></td>
-                      <td className="text-xs">{a.disciplina ?? "-"}</td>
-                      <td className="text-xs">{a.projetista ?? "-"}</td>
-                      <td className="text-xs">{a.status ?? "-"}</td>
-                      <td className="text-right tabular-nums">{a.avanco !== undefined ? `${a.avanco}%` : "-"}</td>
-                      <td className={cn("whitespace-nowrap text-xs", a.atrasado && "font-bold text-destructive")}>{data(a.previsao)}{a.atrasado && " · atrasado"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Secao>
-        )}
-      </div>
-      <div className="space-y-4">
-        <ArquivosFixos p={p} />{/* só aparece se houver arquivo fixado na aba Arquivos */}
-        {retrabalho.length > 0 && (
-          <Secao titulo="Retrabalho por empresa" acao={<span className="text-xs text-muted-foreground">revisões dos documentos pendentes</span>}>
-            <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="py-1">Empresa</th><th className="text-right">Docs</th><th className="text-right" title="Média de revisões por documento">Rev. média</th><th className="text-right" title="Em correção, comentário ou reprovado">Reprov.</th></tr></thead>
-              <tbody>{retrabalho.map(r => (
-                <tr key={r.empresa} className="border-t">
-                  <td className="max-w-40 truncate py-1 font-semibold" title={r.empresa}>{r.empresa}</td>
-                  <td className="text-right tabular-nums">{r.itens}</td>
-                  <td className={cn("text-right tabular-nums", r.revMedia >= 2 && "font-bold text-destructive")}>{r.revMedia}</td>
-                  <td className={cn("text-right tabular-nums", r.reprovados > 0 && "text-destructive")}>{r.reprovados || "-"}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-            </div>
-          </Secao>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** Demandas do Quadro de Notas ligadas a este projeto (o vínculo é feito na aba de demandas). */
-function SecaoDemandasDoProjeto({ projetoId }: { projetoId: string }) {
-  const snap = useCentral(s => s.snaps.demandas)
-  const { vinculos } = useVinculosDemandas()
-  const lista = demandasDoProjeto(snap, vinculos, projetoId)
-  const nomeProjeto = useCentral(s => s.projetos.find(p => p.id === projetoId)?.nome ?? "")
-  const [editar, setEditar] = useState<string | null>(null)
-  if (!lista.length) return null
-  return (
-    <Secao titulo={`Demandas ${rotulo("demandas")} (${lista.length})`} acao={<button className="text-xs underline" onClick={() => ir("/demandas")}>abrir a aba {rotulo("demandas")}</button>}>
-      <div className="grid gap-2 md:grid-cols-2">{lista.map(d => <CartaoDemanda key={d.id} d={d} projetoId={projetoId} projetos={[]} aoEditar={() => setEditar(d.codigoDemanda || d.codigo)} />)}</div>
-      {editar && <EditarDemanda codigo={editar} projetoCentral={nomeProjeto} aoFechar={() => setEditar(null)} />}
-    </Secao>
   )
 }
