@@ -105,7 +105,11 @@ export interface Tarefa extends Base {
   notaId?: string
   /** RC, OS do Zeev ou documento citados na reunião */
   links?: LinkTarefa[]
+  /** passos da tarefa, marcados um a um no detalhe (05/12/2026) */
+  subtarefas?: Subtarefa[]
 }
+
+export interface Subtarefa { id: string; titulo: string; feito: boolean }
 
 export interface Nota extends Base {
   projetoId?: string

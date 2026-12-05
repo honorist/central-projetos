@@ -18,9 +18,8 @@ import { useShallow } from "zustand/react/shallow"
 import { Button } from "@/components/ui/button"
 import { useCentral } from "@/store/useCentral"
 import * as api from "@/lib/api"
-import { FASES, STATUS_PROJETO, type AlocadoProjeto, type AvancoFisico, type GdItem, type Projeto, type Tarefa, type ZeevItem } from "@/lib/tipos"
+import { FASES, STATUS_PROJETO, type AlocadoProjeto, type AvancoFisico, type GdItem, type Projeto, type ZeevItem } from "@/lib/tipos"
 import { compromissosDoProjeto, docsDoProjeto, emailsDoProjeto, fastDoProjeto, financeiroDoProjeto, hojeISO, termosDoProjeto, zeevDoProjeto, type Financeiro } from "@/lib/vinculos"
-import { useLembrado } from "@/lib/lembrar"
 import { curvaDoProjeto, previsaoEstouro } from "@/lib/sap-serie"
 import { useSerieSap } from "@/lib/useSerieSap"
 import { LinkFast } from "./Links"
@@ -55,7 +54,7 @@ import { OrganogramaProjeto } from "./OrganogramaProjeto"
 import { AppsDoProjeto } from "./AppsProjeto"
 import { dadosAtaImplantacao } from "@/lib/implantacao"
 import { lerCronogramaLigado } from "@/lib/cronograma"
-import { ListaTarefas, NovaTarefa } from "./TarefasView"
+import { ListaTarefas, PainelTarefas } from "./TarefasView"
 import { abaPreguicosa } from "@/lib/abaPreguicosa"
 import { BlocoDocumentos } from "./projeto/BlocoDocumentos"
 import { BlocoFinanceiro } from "./projeto/BlocoFinanceiro"
@@ -287,7 +286,7 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
         {aba === "Mudanças" && <MudancasProjeto p={p} />}
         {aba === "APP" && <AppsDoProjeto p={p} />}
         {aba === "Arquivos" && <div className="space-y-4"><ArquivosFixos p={p} /><ArquivosProjeto key={p.id} p={p} /></div>}
-        {aba === "Tarefas" && <BlocoTarefas p={p} tarefas={tarefas} />}
+        {aba === "Tarefas" && <BlocoTarefas p={p} />}
         {aba === "Linha do tempo" && <LinhaDoTempoProjeto p={p} />}
       </div>
     </div>
@@ -297,22 +296,9 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
 
 // --- Tarefas -----------------------------------------------------------------
 
-/** Tarefas do projeto; as concluídas só aparecem se pedir (o contador da sub-aba conta as abertas). */
-function BlocoTarefas({ p, tarefas }: { p: Projeto; tarefas: Tarefa[] }) {
-  const [comConcluidas, setComConcluidas] = useLembrado("projeto-tarefas-concluidas", false)
-  const doProjeto = tarefas.filter(t => t.projetoId === p.id && !t.descartada)
-  const concluidas = doProjeto.filter(t => t.status === "Feito").length
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1"><NovaTarefa projetoId={p.id} /></div>
-        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <input type="checkbox" checked={comConcluidas} onChange={e => setComConcluidas(e.target.checked)} /> mostrar concluídas ({concluidas})
-        </label>
-      </div>
-      <ListaTarefas mostrarProjeto={false} tarefas={comConcluidas ? doProjeto : doProjeto.filter(t => t.status !== "Feito")} vazio={concluidas && !comConcluidas ? "Nada pendente; as concluídas estão escondidas." : "Nenhuma tarefa neste projeto."} />
-    </div>
-  )
+/** Tarefas do projeto: a mesma lista e o mesmo quadro da tela Tarefas, só com as deste projeto. */
+function BlocoTarefas({ p }: { p: Projeto }) {
+  return <PainelTarefas projetoId={p.id} />
 }
 
 /** Os 3 termos do ciclo (TAP, TRP, TEP) em bolinhas; o detalhe (documento, etapa, com quem) ao passar o mouse. */

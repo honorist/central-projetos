@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.7.0",
+    "data": "2026-12-05",
+    "titulo": "Tarefas com lista em grupos, quadro e passos",
+    "itens": [
+      "A lista de tarefas agora vem em grupos que abrem e fecham: Atrasadas, Hoje, Próximos 3 dias, Até 7 dias, Depois e Sem prazo. Dá para agrupar por projeto.",
+      "Clicar no título abre a tarefa: ali você troca projeto, situação, prioridade, responsável e prazo, escreve notas e exclui.",
+      "Cada tarefa pode ter passos, marcados um a um; a linha mostra quantos já foram feitos.",
+      "No quadro, cada cartão tem o botão do próximo passo (Começar, Concluir, Retomar, Reabrir), as colunas recolhem e arrastar continua valendo.",
+      "Busca por texto e filtros por projeto, prioridade e responsável.",
+      "A aba Tarefas dentro do projeto ganhou a mesma lista e o mesmo quadro, só com as tarefas daquele projeto."
+    ]
+  },
+  {
     "versao": "0.6.0",
     "data": "2026-12-05",
     "titulo": "Cobrar vários documentos de uma vez",
