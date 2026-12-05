@@ -211,6 +211,8 @@ describe("orquestrador", () => {
     expect(ambienteDoColetor({}, {}, "linux").NODE_OPTIONS).toBe("--max-old-space-size=384")
     expect(ambienteDoColetor({ CENTRAL_HEAP_COLETOR: "512" }, {}, "linux").NODE_OPTIONS).toBe("--max-old-space-size=512")
     expect(ambienteDoColetor({ CENTRAL_HEAP_COLETOR: "abc" }, {}, "linux").NODE_OPTIONS).toBe("--max-old-space-size=384")
+    expect(ambienteDoColetor({ CENTRAL_HEAP_COLETOR: "512.7" }, {}, "linux").NODE_OPTIONS).toBe("--max-old-space-size=512")
+    expect(ambienteDoColetor({ CENTRAL_HEAP_COLETOR: "10" }, {}, "linux").NODE_OPTIONS).toBe("--max-old-space-size=384")
     expect(ambienteDoColetor({ NODE_OPTIONS: "--max-old-space-size=200" }, {}, "linux").NODE_OPTIONS).toBe("--max-old-space-size=200")
     expect(ambienteDoColetor({ NODE_OPTIONS: "--enable-source-maps" }, {}, "linux").NODE_OPTIONS).toBe("--enable-source-maps --max-old-space-size=384")
     expect(ambienteDoColetor({}, {}, "win32").NODE_OPTIONS).toBeUndefined()

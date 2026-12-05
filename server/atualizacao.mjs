@@ -103,7 +103,7 @@ export function ambienteDoColetor(base, extra, plataforma = process.platform) {
   // teto de heap do coletor (05/12/2026): sem ele cada coletor subia sem limite no servidor cobrado por memória.
   // CENTRAL_HEAP_COLETOR (MB) muda sem deploy; um teto já posto em NODE_OPTIONS pelo servidor vale no lugar.
   if (!/--max-old-space-size/.test(env.NODE_OPTIONS ?? "")) {
-    const mb = Number(base.CENTRAL_HEAP_COLETOR) > 0 ? Number(base.CENTRAL_HEAP_COLETOR) : HEAP_COLETOR_MB
+    const mb = Math.floor(Number(base.CENTRAL_HEAP_COLETOR)) >= 64 ? Math.floor(Number(base.CENTRAL_HEAP_COLETOR)) : HEAP_COLETOR_MB
     env.NODE_OPTIONS = [env.NODE_OPTIONS, `--max-old-space-size=${mb}`].filter(Boolean).join(" ")
   }
   return env
@@ -544,10 +544,11 @@ function executar(tarefa, def) {
     if (e.estado !== "rodando") return
     clearTimeout(relogio)
     pararMedicao()
-    const semMemoria = final === "erro" ? alertaDeMemoria(e.log.slice(-3000)) : ""
-    if (semMemoria && !e.alertas.includes(semMemoria)) e.alertas.push(semMemoria)
     soltarTrava(def.trava)
     if (e.resto) { lerLinhas(e.resto, e); e.resto = "" }
+    // depois do resto do log: o aviso de memória fica por último e vira o motivo da falha (só fora do Windows)
+    const semMemoria = final === "erro" && process.platform !== "win32" ? alertaDeMemoria(e.log.slice(-3000)) : ""
+    if (semMemoria && !e.alertas.includes(semMemoria)) e.alertas.push(semMemoria)
     e.estado = final
     e.fim = new Date().toISOString()
     if (final === "ok") {

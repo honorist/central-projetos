@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.8.2",
+    "data": "2026-12-05",
+    "titulo": "Aviso de memória das coletas mais preciso",
+    "itens": [
+      "Quando uma coleta da nuvem passa do limite de memória, esse passa a ser o motivo mostrado na falha.",
+      "No PC as coletas seguem como antes, sem o aviso de limite da nuvem."
+    ]
+  },
+  {
     "versao": "0.8.1",
     "data": "2026-12-05",
     "titulo": "Coletas da nuvem com menos memória",
