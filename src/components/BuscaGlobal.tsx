@@ -1,7 +1,8 @@
 // Busca global (Ctrl+K ou "/"): acha projeto, FAST, solicitação do Zeev, RC, pedido, contrato,
 // pessoa, documento, e-mail e tarefa de qualquer aba, e as abas e ações ("novo projeto").
 // Antes de digitar mostra os favoritos e os últimos abertos. Setas escolhem, Enter abre, Esc fecha.
-
+
+import { TELAS_BUSCA } from "@/lib/acesso"
 import { useMemo, useState } from "react"
 import { Search } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -31,11 +32,7 @@ interface Resultado { grupo: string; titulo: string; detalhe?: string; rota?: st
 const POR_GRUPO = 6
 const norm = (s?: string) => (s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
 // as abas do menu (mesma ordem do App), para "ir para" pelo teclado
-const ABAS_BUSCA = [
-  ["hoje", "Hoje"], ["projetos", "Projetos"], ["projetos/report", "Report mensal"], ["projetos/pessoas", "Pessoas"], ["estudos", "Estudos"], ["financeiro", "Financeiro"],
-  ["documentos", "GreenDocs"], ["status", "Status Engenharia"], ["alocados", "Alocados"], ["zeev", "Zeev"], ["reunioes", "Mapa mental"],
-  ["terceiros", "Rainbow"], ["tarefas", "Tarefas"], ["integracoes", "Configurar"],
-] as const
+const ABAS_BUSCA = TELAS_BUSCA
 
 export function BuscaGlobal({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
   const { projetos, tarefas, notas, pessoas, snaps, criar } = useCentral(useShallow(s => ({ projetos: s.projetos, tarefas: s.tarefas, notas: s.notas, pessoas: s.pessoas, snaps: s.snaps, criar: s.criar })))
@@ -57,7 +54,7 @@ export function BuscaGlobal({ aberta, onFechar }: { aberta: boolean; onFechar: (
     const ativos = projetos.filter(p => !p.arquivado)
     const projetoDoPep = (pep?: string) => ativos.find(x => pepPertence(pep, x))
     const acoes: Resultado[] = [
-      ...ABAS_BUSCA.map(([rota, rotulo]) => ({ grupo: "Ir para", titulo: rota === "alocados" ? nomesFonte().alocados : rotulo, detalhe: "aba", rota: `/${rota}` })),
+      ...ABAS_BUSCA.map(({ rota, rotulo }) => ({ grupo: "Ir para", titulo: rota === "alocados" ? nomesFonte().alocados : rota === "demandas" ? nomesFonte().demandas : rotulo, detalhe: "aba", rota: `/${rota}` })),
       // o estudo em destaque (gestaoFel.projeto) abre a Gestão FEL na janela própria, a mesma do menu e do botão do estudo
       ...atalhoEstudoDestaque(),
       { grupo: "Ações", titulo: "Novo projeto", detalhe: "cria e abre", acao: async () => { const p = await criar("projetos", { nome: "Novo projeto", status: "Planejado", fase: "Ideia" }); if (p) ir(`/projeto/${p.id}`) } },

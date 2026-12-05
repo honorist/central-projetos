@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import type { ZeevItem } from "@/lib/tipos"
-import { urlZeev, grupoDe, ignorado, type GrupoZeev } from "@/lib/zeev"
+import { urlZeev, grupoDe, ignorado, GRUPOS_ZEEV, type GrupoZeev } from "@/lib/zeev"
 import { BotaoAtualizar, EstadoExecucao } from "./Atualizar"
 import { Vazio } from "./comum"
 import { ComigoAgora } from "./zeev/ComigoAgora"
@@ -20,11 +20,7 @@ import { ir } from "@/lib/rota"
 import { rotaZeev } from "@/lib/links"
 import { useLembrado } from "@/lib/lembrar"
 
-const ABAS: { id: GrupoZeev; rotulo: string }[] = [
-  { id: "os", rotulo: "Ordens de Serviço" },
-  { id: "rc", rotulo: "Requisições de Compra" },
-  { id: "outros", rotulo: "Outros processos" },
-]
+const ABAS = GRUPOS_ZEEV
 
 /** numero: a rota /zeev/<nº> (fixados, busca) abre direto o painel dessa solicitação. */
 export function ZeevView({ numero }: { numero?: string }) {

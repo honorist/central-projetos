@@ -112,3 +112,18 @@ describe("OS e RC: cada uma com o que importa", () => {
     expect(resumoRc(RC)).toMatchObject({ tipoCodigo: "ZRFU", oQue: "Contratação direta para consultoria no pátio de madeira.", total: "R$ 120.000,00", cc: "2BR0405571", comprador: "G31 - Fulana" })
   })
 })
+
+import { GRUPOS_ZEEV, gruposComItens } from "./zeev"
+describe("mesma lista do Zeev na tela geral e dentro do projeto (reformulação, 04/12/2026)", () => {
+  const os = { id: "1", processo: "OS - Ordem de Serviço" } as ZeevItem
+  const outro = { id: "2", processo: "Férias" } as ZeevItem
+  it("os três grupos, na ordem da tela", () => expect(GRUPOS_ZEEV.map(g => g.id)).toEqual(["os", "rc", "outros"]))
+  it("no projeto aparecem só os grupos que têm solicitação, na mesma ordem", () => {
+    expect(gruposComItens([outro, os]).map(g => g.id)).toEqual([grupoDe(os), grupoDe(outro)].sort((a, b) => GRUPOS_ZEEV.findIndex(g => g.id === a) - GRUPOS_ZEEV.findIndex(g => g.id === b)))
+    expect(gruposComItens([])).toEqual([])
+  })
+  it("conta em andamento e total de cada grupo", () => {
+    const g = gruposComItens([os, { ...os, id: "3", aberta: false }])[0]
+    expect([g.emAndamento, g.total]).toEqual([1, 2])
+  })
+})

@@ -60,18 +60,26 @@ export type IdTela = (typeof IDS_TELAS)[number]
 
 // Fonte única das telas do menu (04/12/2026): o App monta as abas daqui e o servidor é conferido por teste.
 // Cinco destinos: Hoje, Projetos, Acompanhar (as listas que cruzam projetos), Anotações e Configurar.
-export const TELAS_MENU: readonly { id: IdTela; rotulo: string; grupo: string }[] = [
-  { id: "hoje", rotulo: "Hoje", grupo: "Hoje" },
-  { id: "projetos", rotulo: "Projetos", grupo: "Projetos" },
-  { id: "estudos", rotulo: "Estudos", grupo: "Projetos" },
-  { id: "documentos", rotulo: "GreenDocs", grupo: "Acompanhar" },
-  { id: "status", rotulo: "Status Engenharia", grupo: "Acompanhar" },
-  { id: "zeev", rotulo: "Zeev", grupo: "Acompanhar" },
-  { id: "financeiro", rotulo: "Financeiro", grupo: "Acompanhar" },
-  { id: "terceiros", rotulo: "Rainbow", grupo: "Acompanhar" },
+export const TELAS_MENU: readonly { id: IdTela; rotulo: string; grupo: string; atalho?: string }[] = [
+  { id: "hoje", rotulo: "Hoje", grupo: "Hoje", atalho: "h" },
+  { id: "projetos", rotulo: "Projetos", grupo: "Projetos", atalho: "p" },
+  { id: "estudos", rotulo: "Estudos", grupo: "Projetos", atalho: "e" },
+  { id: "documentos", rotulo: "GreenDocs", grupo: "Acompanhar", atalho: "d" },
+  { id: "status", rotulo: "Status Engenharia", grupo: "Acompanhar", atalho: "s" },
+  { id: "zeev", rotulo: "Zeev", grupo: "Acompanhar", atalho: "z" },
+  { id: "financeiro", rotulo: "Financeiro", grupo: "Acompanhar", atalho: "f" },
+  { id: "terceiros", rotulo: "Rainbow", grupo: "Acompanhar", atalho: "r" },
   { id: "demandas", rotulo: "Demandas", grupo: "Acompanhar" },
-  { id: "alocados", rotulo: "Alocados", grupo: "Acompanhar" },
-  { id: "tarefas", rotulo: "Tarefas", grupo: "Anotações" },
-  { id: "reunioes", rotulo: "Mapa mental", grupo: "Anotações" },
-  { id: "integracoes", rotulo: "Configurar", grupo: "Configurar" },
+  { id: "alocados", rotulo: "Alocados", grupo: "Acompanhar", atalho: "a" },
+  { id: "tarefas", rotulo: "Tarefas", grupo: "Anotações", atalho: "t" },
+  { id: "reunioes", rotulo: "Mapa mental", grupo: "Anotações", atalho: "m" },
+  { id: "integracoes", rotulo: "Configurar", grupo: "Configurar", atalho: "i" },
 ]
+
+/** Atalho "g" + letra de cada tela (g h = Hoje), do mesmo registro do menu. */
+export const ATALHO_TELA: Record<string, IdTela> = Object.fromEntries(TELAS_MENU.flatMap(t => (t.atalho ? [[t.atalho, t.id]] : [])))
+/** O que a busca oferece em "Ir para": as telas do menu e as duas visões de Projetos que têm endereço próprio. */
+export const TELAS_BUSCA: readonly { rota: string; rotulo: string; id: IdTela }[] = TELAS_MENU.flatMap(t => [
+  { rota: t.id, rotulo: t.rotulo, id: t.id },
+  ...(t.id === "projetos" ? [{ rota: "projetos/report", rotulo: "Report mensal", id: t.id }, { rota: "projetos/pessoas", rotulo: "Pessoas", id: t.id }] : []),
+])

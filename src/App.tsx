@@ -27,7 +27,7 @@ import { TrocarSenhaObrigatoria } from "@/components/acesso/TrocarSenha"
 import { MenuUsuario } from "@/components/acesso/MenuUsuario"
 import { acessoEu, ErroSemLogin, ErroTrocarSenha, lerConfigPublica } from "@/lib/api"
 import { definirConfigPublica, nomesFonte, rotulo } from "@/lib/configPublica"
-import { abaLiberada, primeiraAbaLiberada, TELAS_MENU, type IdTela, type Usuario } from "@/lib/acesso"
+import { abaLiberada, ATALHO_TELA, primeiraAbaLiberada, TELAS_MENU, type IdTela, type Usuario } from "@/lib/acesso"
 
 // cada aba carrega na primeira vez que é aberta: a Central abre mais rápido
 const ProjetosView = abaPreguicosa(() => import("@/components/ProjetosView").then(m => ({ default: m.ProjetosView })))
@@ -112,7 +112,7 @@ function useDensidade() {
 }
 
 // "g" seguido da letra troca de aba (como no Gmail): g h = Hoje, g p = Projetos...
-const ATALHO_ABA: Record<string, (typeof ABAS)[number]["id"]> = { h: "hoje", p: "projetos", e: "estudos", d: "documentos", s: "status", a: "alocados", z: "zeev", m: "reunioes", t: "tarefas", f: "financeiro", r: "terceiros", i: "integracoes" }
+const ATALHO_ABA = ATALHO_TELA
 /** As abas com os nomes da configuração (fornecedor das demandas e contratada dos alocados). */
 const abasComNomes = (u?: Usuario) => ABAS.filter(a => abaLiberada(u, a.id)).map(a => (a.id === "demandas" ? { ...a, rotulo: rotulo("demandas") } : a.id === "alocados" ? { ...a, rotulo: rotulo("alocados") } : a))
 /** O que a tecla "?" mostra (a mesma lista que o useAtalhos atende). */

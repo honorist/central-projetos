@@ -80,6 +80,19 @@ export type FiltroSituacao = "todas" | "andamento" | "finalizadas"
 /** Cada tipo de processo tem a sua aba: OS, requisição de compra e o resto. */
 export type GrupoZeev = "os" | "rc" | "outros"
 export const grupoDe = (z: ZeevItem): GrupoZeev => (ehOs(z) ? "os" : ehCompra(z) ? "rc" : "outros")
+/** Os grupos da lista do Zeev, na ordem da tela: a tela geral e a aba do projeto usam a mesma lista (04/12/2026). */
+export const GRUPOS_ZEEV: { id: GrupoZeev; rotulo: string }[] = [
+  { id: "os", rotulo: "Ordens de Serviço" },
+  { id: "rc", rotulo: "Requisições de Compra" },
+  { id: "outros", rotulo: "Outros processos" },
+]
+/** Grupos que têm solicitação na lista dada (dentro do projeto só aparecem esses), com quantas em andamento e no total. */
+export function gruposComItens(lista: ZeevItem[]) {
+  return GRUPOS_ZEEV.map(g => {
+    const itens = lista.filter(z => grupoDe(z) === g.id)
+    return { ...g, total: itens.length, emAndamento: itens.filter(z => z.aberta !== false).length }
+  }).filter(g => g.total > 0)
+}
 
 export function filtrar(lista: ZeevItem[], { texto = "", processo = "", situacao = "todas" as FiltroSituacao, soCompras = false, grupo = undefined as GrupoZeev | undefined } = {}) {
   const t = texto.trim().toLowerCase()

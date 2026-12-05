@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.4.0",
+    "data": "2026-12-04",
+    "titulo": "A mesma lista na tela geral e dentro do projeto",
+    "itens": [
+      "A aba Zeev do projeto passou a ser a mesma lista da tela Zeev: mesmas colunas, busca, filtro de situação, visões salvas e exportar, só com as solicitações daquele projeto.",
+      "Dentro do projeto o Zeev também se divide em Ordens de Serviço, Requisições de Compra e Outros processos, com a contagem em andamento.",
+      "A busca (Ctrl+K) agora oferece todas as telas do menu, inclusive Demandas, que faltava.",
+      "Menu, busca e atalhos de teclado saem de um registro só: tela nova aparece nos três de uma vez."
+    ]
+  },
+  {
     "versao": "0.3.0",
     "data": "2026-12-04",
     "titulo": "Cada tarefa de IA com o modelo certo",

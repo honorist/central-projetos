@@ -21,11 +21,12 @@ const th = "px-3 py-2 font-medium"
 const td = "px-3 py-2 align-top"
 type Tipico = ReturnType<typeof tempoTipicoEtapas>
 
-export function ListaZeev({ grupo, memoria, aoAbrir }: { grupo: GrupoZeev; memoria: ZeevItem[]; aoAbrir: (z: ZeevItem) => void }) {
-  const [texto, setTexto] = useLembrado(`zeev-${grupo}-texto`, "")
+/** chave: prefixo dos filtros lembrados e das visões salvas; a aba do projeto usa a dela para não misturar com a tela geral. */
+export function ListaZeev({ grupo, memoria, aoAbrir, chave = "zeev" }: { grupo: GrupoZeev; memoria: ZeevItem[]; aoAbrir: (z: ZeevItem) => void; chave?: string }) {
+  const [texto, setTexto] = useLembrado(`${chave}-${grupo}-texto`, "")
   // OS e outros: o que está andando; compras: todas (as RC do Zeev fecham logo, o resto segue no SAP)
-  const [situacao, setSituacao] = useLembrado<FiltroSituacao>(`zeev-${grupo}-situacao`, grupo === "rc" ? "todas" : "andamento")
-  const [processo, setProcesso] = useLembrado(`zeev-${grupo}-processo`, "")
+  const [situacao, setSituacao] = useLembrado<FiltroSituacao>(`${chave}-${grupo}-situacao`, grupo === "rc" ? "todas" : "andamento")
+  const [processo, setProcesso] = useLembrado(`${chave}-${grupo}-processo`, "")
   const [limite, setLimite] = useState(PAGINA)
   // quanto cada etapa costuma levar (para avisar a que está acima do normal)
   const tipico = useMemo(() => tempoTipicoEtapas(memoria), [memoria])
@@ -58,7 +59,7 @@ export function ListaZeev({ grupo, memoria, aoAbrir }: { grupo: GrupoZeev; memor
           <option value="todas">Todas</option>
         </select>
         <span className="text-xs text-muted-foreground">{lista.length} de {doGrupo.length}</span>
-        <VisoesSalvas tela={`zeev-${grupo}`} atual={{ texto, situacao, processo }} aplicar={v => { setTexto(v.texto); setSituacao(v.situacao); setProcesso(v.processo); setLimite(PAGINA) }} />
+        <VisoesSalvas tela={`${chave}-${grupo}`} atual={{ texto, situacao, processo }} aplicar={v => { setTexto(v.texto); setSituacao(v.situacao); setProcesso(v.processo); setLimite(PAGINA) }} />
         <BotaoExportar nome={`Zeev ${grupo}`} className="ml-auto h-7 text-xs" linhas={lista} colunas={[
           { titulo: "Nº", valor: z => z.id }, { titulo: "Processo", valor: z => z.processo }, { titulo: "Título", valor: z => z.titulo },
           { titulo: "Etapa", valor: z => z.etapa }, { titulo: "Com quem", valor: z => z.comQuem }, { titulo: "Dias na etapa", valor: z => z.dias },
