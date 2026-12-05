@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.6.0",
+    "data": "2026-12-05",
+    "titulo": "Cobrar vários documentos de uma vez",
+    "itens": [
+      "Na lista de documentos do GreenDocs (no projeto e na tela GreenDocs), cada linha ganhou uma caixa de marcar. Marque quantos quiser e clique em Cobrar: sai um e-mail só com todos.",
+      "A caixa do cabeçalho marca todos os documentos da lista; com busca, só os que a busca mostra.",
+      "Como antes, o e-mail abre para ver, copiar ou virar rascunho. Nada é enviado sozinho."
+    ]
+  },
+  {
     "versao": "0.5.0",
     "data": "2026-12-05",
     "titulo": "Avisos no topo e projeto mais enxuto",
