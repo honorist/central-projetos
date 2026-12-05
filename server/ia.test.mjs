@@ -105,23 +105,3 @@ describe("cada resposta do Groq conta no limite (29/11/2026)", () => {
     await expect(ia.perguntar("oi")).rejects.toThrow("Limite grátis do Groq atingido (tokens por dia). Volta por volta das 10:01.")
   })
 })
-
-describe("APP prefere o Claude (29/11/2026: \"é mais inteligente nas respostas\")", () => {
-  it("com Claude: responde o Claude, mesmo com a chave do Groq gravada", async () => {
-    const claude = vi.fn(async () => "do claude")
-    const fetch = vi.fn()
-    const ia = criarIa({ ambiente: amb({ groq: { GROQ_API_KEY: "g" } }), claude, fetch })
-    expect(await ia.perguntarPreferindoClaude("oi", 5000)).toEqual({ texto: "do claude", motor: "claude" })
-    expect(fetch).not.toHaveBeenCalled()
-  })
-  it("sem o Claude neste PC: cai no Groq e diz que foi o Groq", async () => {
-    const claude = vi.fn(async () => { throw new Error("spawn claude ENOENT") })
-    const fetch = vi.fn(async () => resposta({ choices: [{ message: { content: "do groq" } }] }))
-    const ia = criarIa({ ambiente: amb({ groq: { GROQ_API_KEY: "g" } }), claude, fetch })
-    expect(await ia.perguntarPreferindoClaude("oi", 5000)).toEqual({ texto: "do groq", motor: "groq" })
-  })
-  it("sem Claude e sem Groq: o erro do Claude aparece", async () => {
-    const ia = criarIa({ ambiente: amb({}), claude: async () => { throw new Error("spawn claude ENOENT") }, fetch: vi.fn() })
-    await expect(ia.perguntarPreferindoClaude("oi")).rejects.toThrow("ENOENT")
-  })
-})

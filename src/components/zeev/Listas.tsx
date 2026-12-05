@@ -8,7 +8,7 @@ import { Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useCentral } from "@/store/useCentral"
 import type { Snapshots, ZeevItem } from "@/lib/tipos"
-import { cadeia, filtrar, resumoOs, resumoRc, tempoTipicoEtapas, type FiltroSituacao, type GrupoZeev } from "@/lib/zeev"
+import { cadeia, filtrar, processoValido, resumoOs, resumoRc, tempoTipicoEtapas, type FiltroSituacao, type GrupoZeev } from "@/lib/zeev"
 import { data } from "@/lib/format"
 import { useLembrado } from "@/lib/lembrar"
 import { ValorReaisTexto, Vazio } from "../comum"
@@ -22,16 +22,18 @@ const td = "px-3 py-2 align-top"
 type Tipico = ReturnType<typeof tempoTipicoEtapas>
 
 /** chave: prefixo dos filtros lembrados e das visões salvas; a aba do projeto usa a dela para não misturar com a tela geral. */
-export function ListaZeev({ grupo, memoria, aoAbrir, chave = "zeev" }: { grupo: GrupoZeev; memoria: ZeevItem[]; aoAbrir: (z: ZeevItem) => void; chave?: string }) {
+/** historico: de onde sai o tempo típico de cada etapa; a aba do projeto passa a memória inteira, senão o aviso "acima do normal" quase nunca aparece. */
+export function ListaZeev({ grupo, memoria, aoAbrir, chave = "zeev", historico = memoria }: { grupo: GrupoZeev; memoria: ZeevItem[]; aoAbrir: (z: ZeevItem) => void; chave?: string; historico?: ZeevItem[] }) {
   const [texto, setTexto] = useLembrado(`${chave}-${grupo}-texto`, "")
   // OS e outros: o que está andando; compras: todas (as RC do Zeev fecham logo, o resto segue no SAP)
   const [situacao, setSituacao] = useLembrado<FiltroSituacao>(`${chave}-${grupo}-situacao`, grupo === "rc" ? "todas" : "andamento")
-  const [processo, setProcesso] = useLembrado(`${chave}-${grupo}-processo`, "")
+  const [processoLembrado, setProcesso] = useLembrado(`${chave}-${grupo}-processo`, "")
   const [limite, setLimite] = useState(PAGINA)
   // quanto cada etapa costuma levar (para avisar a que está acima do normal)
-  const tipico = useMemo(() => tempoTipicoEtapas(memoria), [memoria])
+  const tipico = useMemo(() => tempoTipicoEtapas(historico), [historico])
   const doGrupo = useMemo(() => filtrar(memoria, { grupo }), [memoria, grupo])
   const processos = useMemo(() => [...new Set(doGrupo.map(z => z.processo).filter(Boolean) as string[])].sort(), [doGrupo])
+  const processo = processoValido(processoLembrado, processos)
   // só o SAP da store (seletor): antes cada linha assinava a store inteira e redesenhava a cada mudança
   const sap = useCentral(s => s.snaps.sap)
   // a busca espera a digitação assentar; o filtro só refaz quando algo muda

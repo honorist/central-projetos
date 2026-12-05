@@ -17,7 +17,9 @@ import { BotaoNovaCompra } from "../zeev/NovaCompra"
  * (mesmas colunas, busca, filtro de situação, visões e exportar), só com as solicitações deste projeto (04/12/2026).
  */
 export function BlocoZeev({ p, zeev }: { p: Projeto; zeev: ZeevItem[] }) {
-  const temColeta = useCentral(s => !!s.snaps.zeev)
+  const snapZeev = useCentral(s => s.snaps.zeev)
+  const temColeta = !!snapZeev
+  const historico = useMemo(() => snapZeev?.historico ?? snapZeev?.solicitacoes ?? zeev, [snapZeev, zeev])
   const grupos = useMemo(() => gruposComItens(zeev), [zeev])
   const [lembrada, setAba] = useLembrado<GrupoZeev>("projeto-zeev-aba", "os")
   if (!temColeta) return <Vazio acao={<BotaoAtualizar tarefa="zeev" rotulo="Coletar o Zeev agora" compacto />}>Ainda não há coleta do Zeev.</Vazio>
@@ -37,7 +39,7 @@ export function BlocoZeev({ p, zeev }: { p: Projeto; zeev: ZeevItem[] }) {
         </TabsList>
         {grupos.map(g => (
           <TabsContent key={g.id} value={g.id}>
-            <ListaZeev grupo={g.id} memoria={zeev} aoAbrir={abrir} chave="projeto-zeev" />
+            <ListaZeev grupo={g.id} memoria={zeev} aoAbrir={abrir} chave={`projeto-zeev-${p.id}`} historico={historico} />
           </TabsContent>
         ))}
       </Tabs>

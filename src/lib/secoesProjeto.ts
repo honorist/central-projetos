@@ -21,3 +21,9 @@ export const secaoDaAba = (aba: AbaProjeto): SecaoProjeto =>
 const ROTULOS: Partial<Record<AbaProjeto, string>> = { APP: "Análise de riscos (APP)" }
 /** Nome da aba na tela (o endereço continua o do nome curto). */
 export const rotuloAbaProjeto = (aba: AbaProjeto): string => ROTULOS[aba] ?? aba
+
+/** Aba vizinha dentro da mesma seção (setas do teclado nas abas da seção); dá a volta nas pontas. */
+export function vizinhaNaSecao(aba: AbaProjeto, direcao: 1 | -1): AbaProjeto {
+  const abas: readonly AbaProjeto[] = secaoDaAba(aba).abas
+  return abas[(abas.indexOf(aba) + direcao + abas.length) % abas.length]
+}

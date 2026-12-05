@@ -72,7 +72,7 @@ import { irParaCampo } from "./projeto/irParaCampo"
 import { docsParados } from "@/lib/projetosHoje"
 import { MudancasProjeto } from "./MudancasProjeto"
 import { FisicoFinanceiroProjeto } from "./FisicoFinanceiro"
-import { ABAS_PROJETO, SECOES_PROJETO, rotuloAbaProjeto, secaoDaAba, type AbaProjeto } from "@/lib/secoesProjeto"
+import { ABAS_PROJETO, SECOES_PROJETO, rotuloAbaProjeto, secaoDaAba, type AbaProjeto, vizinhaNaSecao } from "@/lib/secoesProjeto"
 import { rotulo } from "@/lib/configPublica"
 
 export { BlocoDocumentos, BlocoFinanceiro }
@@ -262,9 +262,16 @@ export function ProjetoPagina({ id, sub }: { id: string; sub?: string }) {
       </div>
       {/* as abas da seção aberta: os mesmos nomes e endereços de antes, só as que pertencem a ela */}
       {secao.abas.length > 1 && (
-        <div id="abas-da-secao" className="flex gap-x-1 overflow-x-auto overflow-y-hidden pb-1.5 pt-1 [scrollbar-width:none]" role="tablist" aria-label={secao.nome}>
+        <div id="abas-da-secao" className="flex gap-x-1 overflow-x-auto overflow-y-hidden pb-1.5 pt-1 [scrollbar-width:none]" role="tablist" aria-label={secao.nome}
+          onKeyDown={e => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return
+            e.preventDefault()
+            const prox = vizinhaNaSecao(aba, e.key === "ArrowRight" ? 1 : -1)
+            setAba(prox)
+            document.getElementById(`aba-${slugAba(prox)}`)?.focus()
+          }}>
           {secao.abas.map((a: Aba) => (
-            <button key={a} id={`aba-${slugAba(a)}`} type="button" role="tab" aria-selected={aba === a} aria-controls={`painel-${slugAba(a)}`} onClick={() => setAba(a)}
+            <button key={a} id={`aba-${slugAba(a)}`} type="button" role="tab" aria-selected={aba === a} aria-controls={`painel-${slugAba(a)}`} tabIndex={aba === a ? 0 : -1} onClick={() => setAba(a)}
               className={cn("whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors",
                 aba === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground")}>
               {rotuloAbaProjeto(a)}

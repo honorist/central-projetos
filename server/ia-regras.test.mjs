@@ -72,3 +72,16 @@ describe("linha de comando do Claude", () => {
   it("recusa valor que não seja nome simples (nada de opção injetada)", () =>
     expect(argsClaude({ modelo: "--dangerously x", esforco: "low; rm" })).toEqual(["-p", "--output-format", "text", "--tools", ""]))
 })
+
+describe("o Groq só entra no lugar do Claude quando o Claude não está instalado (revisão final, 04/12/2026)", () => {
+  it("Claude instalado que falha (tempo, limite, modelo recusado): o erro aparece e o Groq não é chamado", async () => {
+    const fetch = groqOk()
+    const ia = criarIa({ ambiente: amb({ groq: { GROQ_API_KEY: "g" } }), claude: async () => { throw new Error("O Claude demorou demais para responder.") }, fetch })
+    await expect(ia.perguntarTarefa("cobranca", "oi", 5000)).rejects.toThrow("demorou demais")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it("erro do sistema com code ENOENT também conta como não instalado", async () => {
+    const ia = criarIa({ ambiente: amb({ groq: { GROQ_API_KEY: "g" } }), claude: async () => { throw Object.assign(new Error("spawn falhou"), { code: "ENOENT" }) }, fetch: groqOk() })
+    expect((await ia.perguntarTarefa("riscos", "oi", 5000)).motor).toBe("groq")
+  })
+})

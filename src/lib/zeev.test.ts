@@ -127,3 +127,10 @@ describe("mesma lista do Zeev na tela geral e dentro do projeto (reformulação,
     expect([g.emAndamento, g.total]).toEqual([1, 2])
   })
 })
+
+import { processoValido } from "./zeev"
+it("filtro de processo lembrado que não existe na lista não vale (não some tudo sem botão para limpar)", () => {
+  expect(processoValido("Férias", ["Férias", "Viagem"])).toBe("Férias")
+  expect(processoValido("Férias", ["Viagem"])).toBe("")
+  expect(processoValido("", ["Viagem"])).toBe("")
+})

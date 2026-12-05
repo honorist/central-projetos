@@ -86,6 +86,8 @@ export const GRUPOS_ZEEV: { id: GrupoZeev; rotulo: string }[] = [
   { id: "rc", rotulo: "Requisições de Compra" },
   { id: "outros", rotulo: "Outros processos" },
 ]
+/** Filtro de processo lembrado só vale se o processo existir na lista (senão a lista some sem botão para limpar). */
+export const processoValido = (processo: string, processos: string[]) => (processos.includes(processo) ? processo : "")
 /** Grupos que têm solicitação na lista dada (dentro do projeto só aparecem esses), com quantas em andamento e no total. */
 export function gruposComItens(lista: ZeevItem[]) {
   return GRUPOS_ZEEV.map(g => {

@@ -315,7 +315,7 @@ export const testarCredencial = (id: string) => chamar<{ ok: boolean | null; men
 export const exportarCofre = (senha: string) => chamar<{ arquivo: unknown }>("/api/credenciais/exportar", { method: "POST", body: JSON.stringify({ senha }) })
 export const importarCofre = (senha: string, arquivo: unknown) => chamar<Credenciais>("/api/credenciais/importar", { method: "POST", body: JSON.stringify({ senha, arquivo }) })
 
-/** Saúde de cada coleta (painel em Integrações). */
+/** Saúde de cada coleta (painel em Configurar). */
 export interface SaudeFonte { ultimaOk: string | null; ultimaFalha: string | null; execucoes: number; taxaFalha: number | null; duracaoMediaMs: number | null; bytes: number; dias: number; ok: boolean | null; erro: string | null }
 export const saude = () => chamar<Record<string, SaudeFonte>>("/api/saude")
 
@@ -340,8 +340,8 @@ export const organizarNota = (dados: { texto: string; projetoId: string; data: s
 /** APP com IA (29/11/2026): proposta para o usuário revisar. P e G de 1 a 10 ou null; fase do formulário ou null. */
 export interface RiscoSugerido { etapa: string | null; fase: "PREPARATIVO" | "EXECUÇÃO" | null; problema: string; p: number | null; g: number | null; motivo: string | null; causa: string | null; acao: string | null }
 export type MelhoriaRisco = Omit<RiscoSugerido, "etapa" | "fase">
-export const riscosDaAtividade = (dados: { atividade: string; appId: string }) => chamar<{ linhas: RiscoSugerido[]; motor: "claude" | "groq" }>("/api/apps/ia/riscos", { method: "POST", body: JSON.stringify(dados) })
-export const melhorarRisco = (dados: { appId: string; linha: { etapa?: string; problema?: string; causa?: string; acao?: string } }) => chamar<MelhoriaRisco & { motor: "claude" | "groq" }>("/api/apps/ia/melhorar", { method: "POST", body: JSON.stringify(dados) })
+export const riscosDaAtividade = (dados: { atividade: string; appId: string }) => chamar<{ linhas: RiscoSugerido[]; motor: "claude" | "groq" }>("/api/apps/ia/riscos", { method: "POST", body: JSON.stringify(dados), signal: AbortSignal.timeout(250000) })
+export const melhorarRisco = (dados: { appId: string; linha: { etapa?: string; problema?: string; causa?: string; acao?: string } }) => chamar<MelhoriaRisco & { motor: "claude" | "groq" }>("/api/apps/ia/melhorar", { method: "POST", body: JSON.stringify(dados), signal: AbortSignal.timeout(250000) })
 export const etiquetarNota = (notaId: string) => chamar<import("./tipos").Nota>(`/api/notas/${encodeURIComponent(notaId)}/etiquetar`, { method: "POST" })
 
 export interface PcCentral {
@@ -377,7 +377,7 @@ export async function slideProgramacao(dados: unknown): Promise<{ blob: Blob; no
   return { blob: await res.blob(), nome: caminho.split(/[\\/]/).pop() || "Slide_Programacao.pptx", caminho }
 }
 
-/** IA dos textos (29/11/2026): Groq se a chave estiver em Integrações, senão o Claude deste PC. */
+/** IA dos textos (29/11/2026): Groq se a chave estiver em Configurar, senão o Claude deste PC. */
 export const iaQual = () => chamar<{ motor: "groq" | "claude"; modelo?: string }>("/api/ia/qual")
 export interface UsoIa {
   motor: "groq" | "claude"; modelo?: string
@@ -386,7 +386,7 @@ export interface UsoIa {
   groq: { limiteDia: number | null; restantesDia: number | null; renovaDiaSeg: number | null; limiteMin: number | null; restantesMin: number | null; renovaMinSeg: number | null; em: string } | null
 }
 export const usoIa = () => chamar<UsoIa>("/api/ia/uso")
-export const melhorarTexto = (html: string) => chamar<{ html: string; motor: string; modelo?: string }>("/api/ia/melhorar", { method: "POST", body: JSON.stringify({ html }) })
+export const melhorarTexto = (html: string) => chamar<{ html: string; motor: string; modelo?: string }>("/api/ia/melhorar", { method: "POST", body: JSON.stringify({ html }), signal: AbortSignal.timeout(130000) })
 
 /** anexos: só PPTX gerados pela Central na pasta dos reports (o servidor recusa outro caminho). */
 export function criarRascunho(dados: { para?: string; cc?: string; assunto: string; html: string; anexos?: string[] }) {

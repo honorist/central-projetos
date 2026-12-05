@@ -1,5 +1,17 @@
 [
   {
+    "versao": "0.4.1",
+    "data": "2026-12-04",
+    "titulo": "Acertos depois da revisão",
+    "itens": [
+      "No Zeev do projeto, busca e filtros ficam guardados por projeto: o que você filtra em um não esconde nada no outro.",
+      "O aviso de etapa acima do normal volta a aparecer dentro do projeto, calculado com todo o histórico do Zeev.",
+      "As setas do teclado andam entre as abas da seção aberta do projeto.",
+      "Se o Claude estiver instalado e falhar, o erro aparece na tela; o Groq só entra no lugar quando não há Claude no computador.",
+      "Melhorar texto da cobrança e sugerir riscos esperam o tempo que o Claude precisa, sem desistir antes."
+    ]
+  },
+  {
     "versao": "0.4.0",
     "data": "2026-12-04",
     "titulo": "A mesma lista na tela geral e dentro do projeto",
@@ -18,7 +30,7 @@
       "Texto que vai para outras pessoas sai pelo Claude: cobrança e resposta de e-mail pelo Sonnet, texto da diretoria pelo Opus, demandas pelo Haiku.",
       "A Análise de riscos (APP) usa o Claude Fable com esforço baixo.",
       "Resumo do FAST, etiquetas e organização das notas e a nova compra do Zeev seguem no Groq, que é grátis.",
-      "Onde não há Claude instalado (nuvem ou outro PC), o que seria do Claude sai pelo Groq, e a tela diz quem respondeu.",
+      "Onde não há Claude instalado (nuvem ou outro PC), o que seria do Claude sai pelo Groq; a cobrança e a Análise de riscos dizem quem respondeu.",
       "Em Configurar, o quadro de uso da IA mostra essa divisão."
     ]
   },

@@ -28,6 +28,9 @@ async function chamarGroq(fetch, chave, modelo, pedido, limiteMs, temperatura, u
   return texto
 }
 
+/** O Claude Code não está instalado neste computador (nuvem, PC de outra pessoa)? */
+const semClaude = e => e?.code === "ENOENT" || /ENOENT/.test(String(e?.message ?? ""))
+
 export function criarIa({ ambiente, claude, fetch = globalThis.fetch, uso }) {
   // Groq se tiver a chave, senão o Claude deste PC
   async function config() {
@@ -47,10 +50,6 @@ export function criarIa({ ambiente, claude, fetch = globalThis.fetch, uso }) {
       return chamarGroq(fetch, c.chave, c.modelo, pedido, limiteMs, temperatura, uso)
     },
     /**
-     * A APP prefere o Claude (29/11/2026, o usuário: "é mais inteligente nas respostas"). No PC sem o Claude
-     * (quem usar a Central em outro PC), cai no Groq e diz isso em "motor"; sem os dois, o erro do Claude aparece.
-     */
-    /**
      * Pergunta pela regra da tarefa (ia-regras.mjs, 04/12/2026) e diz quem respondeu.
      * Tarefa do Claude: o Claude no modelo da regra; sem ele (nuvem, outro PC), o Groq. Tarefa interna: o Groq
      * quando há chave (se ele falhar, o erro aparece), senão o Claude deste PC no modelo padrão dele.
@@ -62,22 +61,14 @@ export function criarIa({ ambiente, claude, fetch = globalThis.fetch, uso }) {
         try {
           return { texto: await claude(pedido, limiteMs, { modelo: regra.modelo, esforco: regra.esforco }), motor: "claude" }
         } catch (e) {
-          if (!c) throw e
+          // só troca pelo Groq quando o Claude não está instalado; Claude instalado que falha mostra o erro (nada cai escondido)
+          if (!c || !semClaude(e)) throw e
           return { texto: await chamarGroq(fetch, c.chave, c.modelo, pedido, limiteMs, temperatura, uso), motor: "groq" }
         }
       }
       if (c) return { texto: await chamarGroq(fetch, c.chave, c.modelo, pedido, limiteMs, temperatura, uso), motor: "groq" }
       if (regra.soGroq) throw new Error("a chave do Groq não está gravada em Configurar")
       return { texto: await claude(pedido, limiteMs), motor: "claude" }
-    },
-    async perguntarPreferindoClaude(pedido, limiteMs = 180000) {
-      try {
-        return { texto: await claude(pedido, limiteMs), motor: "claude" }
-      } catch (e) {
-        const c = await config()
-        if (!c) throw e
-        return { texto: await chamarGroq(fetch, c.chave, c.modelo, pedido, limiteMs, undefined, uso), motor: "groq" }
-      }
     },
   }
 }

@@ -10,7 +10,5 @@ const cofre = criarCofre()
 const DADOS = process.env.CENTRAL_DADOS ?? path.join(import.meta.dirname, "..", "dados")
 export const usoIa = criarUsoIa({ dir: path.join(DADOS, "integracoes", "ia-uso") })
 export const ia = criarIa({ ambiente: id => cofre.ambiente(id), claude: perguntarClaude, uso: usoIa })
-/** No lugar de perguntarClaude em todo lugar (atas, resumo do FAST, demandas, texto da diretoria, resposta de e-mail). */
-export const perguntarIa = (pedido, limiteMs) => ia.perguntar(pedido, limiteMs)
 /** Pela regra da tarefa (ia-regras.mjs, 04/12/2026): devolve só o texto; quem precisa saber o motor usa ia.perguntarTarefa. */
 export const perguntarTarefa = async (tarefa, pedido, limiteMs, opcoes) => (await ia.perguntarTarefa(tarefa, pedido, limiteMs, opcoes)).texto

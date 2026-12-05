@@ -21,3 +21,11 @@ describe("projeto em 5 seções (reformulação, 04/12/2026)", () => {
     expect(rotuloAbaProjeto("Zeev")).toBe("Zeev")
   })
 })
+
+import { vizinhaNaSecao } from "./secoesProjeto"
+it("as setas andam entre as abas da seção aberta e dão a volta", () => {
+  expect(vizinhaNaSecao("Financeiro", 1)).toBe("Zeev")
+  expect(vizinhaNaSecao("Materiais", 1)).toBe("Financeiro")
+  expect(vizinhaNaSecao("Financeiro", -1)).toBe("Materiais")
+  expect(vizinhaNaSecao("Resumo", 1)).toBe("Resumo")
+})
