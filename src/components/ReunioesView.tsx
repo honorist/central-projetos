@@ -17,6 +17,8 @@ import type { Nota, Projeto } from "@/lib/tipos"
 import { EU, chaveNome, etiquetas, nomesConhecidos, relacionadas } from "@/lib/rede"
 import { grafoDosProjetos, type NoGrafo, type RefFolha } from "@/lib/mapaMental"
 import { DetalheItem, GrafoObsidian } from "./MapaMental"
+import { DetalheTarefa } from "./TarefasView"
+import { useVinculosDemandas } from "@/lib/useVinculosDemandas"
 import { Etiqueta, TextoLegivel } from "./TextoLegivel"
 import { CampoTexto, Vazio } from "./comum"
 import { ListaTarefas } from "./TarefasView"
@@ -25,7 +27,8 @@ import { BotaoLixeira } from "./Lixeira"
 type Filtro = { tipo: "tag" | "pessoa"; valor: string } | null
 
 export function ReunioesView({ rota }: { rota: string[] }) {
-  const { notas, pessoas, projetos, snaps } = useCentral(useShallow(s => ({ notas: s.notas, pessoas: s.pessoas, projetos: s.projetos, snaps: s.snaps })))
+  const { notas, pessoas, projetos, snaps, tarefas } = useCentral(useShallow(s => ({ notas: s.notas, pessoas: s.pessoas, projetos: s.projetos, snaps: s.snaps, tarefas: s.tarefas })))
+  const { vinculos } = useVinculosDemandas()
   const [busca, setBusca] = useState("")
   const [modo, setModo] = useState<"mapa" | "lista">(() => (localStorage.getItem("central-reunioes-modo") === "lista" ? "lista" : "mapa"))
   useEffect(() => { try { localStorage.setItem("central-reunioes-modo", modo) } catch { /* só nesta sessão */ } }, [modo])
@@ -36,8 +39,8 @@ export function ReunioesView({ rota }: { rota: string[] }) {
   const projetoId = rota[1] === "projeto" ? rota[2] : notaDaRota?.projetoId
   const projeto = projetos.find(p => p.id === projetoId)
   const conhecidos = useMemo(() => nomesConhecidos(notas, pessoas), [notas, pessoas])
-  const grafo = useMemo(() => grafoDosProjetos(projeto ? [projeto] : projetos.filter(p => !p.arquivado), notas, snaps, conhecidos, { soltas: !projeto }),
-    [projeto, projetos, notas, snaps, conhecidos])
+  const grafo = useMemo(() => grafoDosProjetos(projeto ? [projeto] : projetos.filter(p => !p.arquivado), notas, snaps, conhecidos, { soltas: !projeto, tarefas, pessoas, vinculosDemandas: vinculos }),
+    [projeto, projetos, notas, snaps, conhecidos, tarefas, pessoas, vinculos])
   const acoes = useAcoesMapa(conhecidos, notaDaRota?.id)
 
   const filtradas = useMemo(() => {
@@ -101,9 +104,10 @@ export function ReunioesView({ rota }: { rota: string[] }) {
 
 /** Mapa de um projeto só, para a aba "Mapa" da página do projeto. */
 export function MapaDoProjeto({ p }: { p: Projeto }) {
-  const { notas, pessoas, snaps } = useCentral(useShallow(s => ({ notas: s.notas, pessoas: s.pessoas, snaps: s.snaps })))
+  const { notas, pessoas, snaps, tarefas } = useCentral(useShallow(s => ({ notas: s.notas, pessoas: s.pessoas, snaps: s.snaps, tarefas: s.tarefas })))
+  const { vinculos } = useVinculosDemandas()
   const conhecidos = useMemo(() => nomesConhecidos(notas, pessoas), [notas, pessoas])
-  const grafo = useMemo(() => grafoDosProjetos([p], notas, snaps, conhecidos), [p, notas, snaps, conhecidos])
+  const grafo = useMemo(() => grafoDosProjetos([p], notas, snaps, conhecidos, { tarefas, pessoas, vinculosDemandas: vinculos }), [p, notas, snaps, conhecidos, tarefas, pessoas, vinculos])
   const acoes = useAcoesMapa(conhecidos)
   if (grafo.nos.length < 2) return <Vazio>Nada ligado a este projeto ainda: reuniões, pedidos do SAP e documentos do GreenDocs aparecem aqui.</Vazio>
   return <><GrafoObsidian nos={grafo.nos} ligacoes={grafo.ligacoes} aoClicar={acoes.clicar} altura="h-[64vh] min-h-[420px]" />{acoes.dialogos}</>
@@ -117,6 +121,7 @@ function useAcoesMapa(conhecidos: string[], notaInicial?: string) {
   const notaId = escolha.rota === notaInicial ? escolha.id : notaInicial
   const setNotaId = (id?: string) => setEscolha({ id, rota: notaInicial })
   const [item, setItem] = useState<RefFolha | null>(null)
+  const [tarefaId, setTarefaId] = useState<string | null>(null)
   const nota = notaId ? notas.find(n => n.id === notaId) : undefined
   const filtrar = (tipo: "tag" | "pessoa", valor: string) => { setNotaId(undefined); ir(`/reunioes/${tipo}/${encodeURIComponent(valor)}`) }
   const clicar = (no: NoGrafo) => {
@@ -126,6 +131,7 @@ function useAcoesMapa(conhecidos: string[], notaInicial?: string) {
     else if (r.tipo === "projeto") ir(`/reunioes/projeto/${r.projeto.id}`)
     else if (r.tipo === "pessoa") filtrar("pessoa", r.nome)
     else if (r.tipo === "tag") filtrar("tag", r.tag)
+    else if (r.tipo === "tarefa") setTarefaId(r.t.id)
     else setItem(r)
   }
   const dialogos = (
@@ -139,6 +145,7 @@ function useAcoesMapa(conhecidos: string[], notaInicial?: string) {
         </Dialog>
       )}
       <DetalheItem item={item} aoFechar={() => setItem(null)} />
+      {tarefaId && <DetalheTarefa id={tarefaId} onFechar={() => setTarefaId(null)} />}
     </>
   )
   return { clicar, filtrar, abrirNota: setNotaId, dialogos }

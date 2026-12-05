@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.8.0",
+    "data": "2026-12-05",
+    "titulo": "Mapa mental com mais ligações",
+    "itens": [
+      "Pessoas: a equipe do projeto e quem está com cada documento ou solicitação agora aparecem no mapa, ligados ao que é deles.",
+      "Tarefas entram no mapa, ligadas ao projeto, à ata de origem, ao que citam e ao responsável. Clicar abre a tarefa.",
+      "A OS do Zeev que já tem RC no SAP deixou de ficar escondida: aparece ligada na RC ou no pedido dela.",
+      "Reunião que cita o número de um pedido, de uma RC ou o código de um documento fica ligada a ele.",
+      "Contratos do SAP, demandas vinculadas e trabalhos dos alocados ligados ao projeto também entram.",
+      "A mesma empresa com o nome escrito de dois jeitos e a pessoa citada só pelo primeiro nome viram um ponto só."
+    ]
+  },
+  {
     "versao": "0.7.1",
     "data": "2026-12-05",
     "titulo": "Editar dados sem PEPs filhos",

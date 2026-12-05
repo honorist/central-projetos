@@ -53,3 +53,63 @@ describe("mapa mental", () => {
     expect(g.nos.find(n => n.id === "j:p1")?.grau).toBe(4)
   })
 })
+
+describe("ligações novas do mapa", () => {
+  const pessoas = [{ id: "u1", nome: "Carla Souza", ...base }, { id: "u2", nome: "Diego Lima", ...base }]
+  const p2: Projeto = { ...projeto, equipe: [{ pessoaId: "u1" }], alocadosIds: ["a1"] } as Projeto
+  const snaps2 = {
+    ...snaps,
+    sap: { ...snaps.sap!, contratos: [{ contrato: "4600001", fornecedor: "Gama", fornecedorCodigo: "1", os: [], itens: [], rcs: [{ rc: "10001", pedidos: ["4500001"] }] }] },
+    zeev: { data: "2026-10-23", solicitacoes: [{ id: "900", processo: "OS de serviço", rc: "10001", pep: "504E99900002", comQuem: "DIEGO LIMA" }] },
+    greendocs: { data: "2026-10-23", itens: [{ item: "DES-0001", projeto: "504 - E.99.9.00002 Caldeira", bloco: "C", fornecedor: "Gama Ltda. (nome fantasia", comQuem: "CARLA SOUZA, Gama", docId: 77 }, { item: "DES-0002", projeto: "504 - E.99.9.00002 Caldeira", bloco: "C", comQuem: "?" }] },
+    alocados: { data: "2026-10-23", projetos: [{ id: "a1", nome: "Isométricos", projetista: "Diego" }], backlog: [], concluidos: [] },
+    demandas: { data: "2026-10-23", demandas: [{ id: 5, codigo: "D-5", codigoDemanda: "", titulo: "Ajuste de malha", consultor: "Elisa Prado" }] },
+  } as unknown as Snapshots
+  const notas2: Nota[] = [{ id: "n1", titulo: "Compra", data: "2026-10-20", projetoId: "p1", texto: "Pedido 4500001 saiu; ver DES-0001. Com @Carla", ...base }]
+  const tarefas = [
+    { id: "t1", titulo: "Cobrar", status: "A fazer", projetoId: "p1", notaId: "n1", responsavel: "Diego Lima", links: [{ tipo: "rc", id: "10002", rotulo: "RC" }, { tipo: "doc", id: "77", rotulo: "doc" }], ...base },
+    { id: "t2", titulo: "Sem nada", status: "A fazer", ...base },
+  ] as never
+  const g = grafoDosProjetos([p2], notas2, snaps2, ["Carla"], { tarefas, pessoas: pessoas as never, vinculosDemandas: { "5": "p1" } })
+  const liga = (a: string, b: string) => g.ligacoes.some(l => (l.source === a && l.target === b) || (l.source === b && l.target === a))
+  const id = (rotulo: string) => g.nos.find(n => n.rotulo === rotulo)?.id ?? `sem:${rotulo}`
+
+  it("equipe e quem está com o documento viram pessoas ligadas; o ? fica de fora", () => {
+    expect(liga("j:p1", "p:carla souza")).toBe(true)
+    expect(liga(id("DES-0001"), "p:carla souza")).toBe(true)
+    expect(g.nos.some(n => n.id === "p:?")).toBe(false)
+    expect(liga(id("DES-0001"), "e:gama")).toBe(true)
+    expect(g.nos.some(n => n.tipo === "pessoa" && /gama|,/i.test(n.rotulo))).toBe(false)
+  })
+  it("primeiro nome sozinho junta na única pessoa com esse nome", () => {
+    expect(g.nos.some(n => n.id === "p:carla" || n.id === "p:diego")).toBe(false)
+    expect(liga("r:n1", "p:carla souza")).toBe(true)
+    expect(liga("al:a1", "p:diego lima")).toBe(true)
+  })
+  it("empresa com nome entre parênteses ou mais curto é a mesma", () => {
+    expect(g.nos.filter(n => n.tipo === "empresa").map(n => n.id)).toEqual(["e:gama", "e:delta"])
+    expect(liga("ct:4600001", "e:gama")).toBe(true)
+  })
+  it("OS do Zeev com RC no SAP aparece ligada no pedido e em quem está com ela", () => {
+    expect(liga("z:900", "ped:4500001")).toBe(true)
+    expect(liga("z:900", "p:diego lima")).toBe(true)
+  })
+  it("reunião liga no pedido e no documento que cita", () => {
+    expect(liga("r:n1", "ped:4500001")).toBe(true)
+    expect(liga("r:n1", id("DES-0001"))).toBe(true)
+  })
+  it("tarefa liga no projeto, na ata, no que cita e no responsável; tarefa sem ligação não entra", () => {
+    for (const alvo of ["j:p1", "r:n1", "rc:10002", id("DES-0001"), "p:diego lima"]) expect(liga("tf:t1", alvo), alvo).toBe(true)
+    expect(g.nos.some(n => n.id === "tf:t2")).toBe(false)
+  })
+  it("alocado, demanda e contrato entram ligados", () => {
+    expect(liga("j:p1", "al:a1")).toBe(true)
+    expect(liga("j:p1", "dm:5")).toBe(true)
+    expect(liga("dm:5", "p:elisa prado")).toBe(true)
+    expect(liga("ct:4600001", "ped:4500001")).toBe(true)
+  })
+  it("o grau bate com as ligações", () => {
+    for (const n of g.nos) expect(n.grau, n.id).toBe(g.ligacoes.filter(l => l.source === n.id || l.target === n.id).length)
+  })
+})
+

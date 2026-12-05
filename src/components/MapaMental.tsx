@@ -19,9 +19,11 @@ import { Dias, ValorReaisTexto, ValorUsd } from "./comum"
 
 const COR: Record<TipoNo, string> = {
   projeto: "#A882FF", reuniao: "#4FC08D", pedido: "#F2994A", empresa: "#EB6F92", documento: "#56B6F2", pessoa: "#7AA2F7", tema: "#E0C14A",
+  tarefa: "#C3E88D", alocado: "#2DD4BF", demanda: "#D4A373", contrato: "#B0B7C3",
 }
 const NOME: Record<TipoNo, string> = {
   projeto: "Projetos", reuniao: "Reuniões", pedido: "Pedidos", empresa: "Empresas", documento: "Documentos", pessoa: "Pessoas", tema: "Temas",
+  tarefa: "Tarefas", alocado: "Alocados", demanda: "Demandas", contrato: "Contratos",
 }
 const TIPOS = Object.keys(COR) as TipoNo[]
 const FUNDO = "#1E1E1E"
@@ -347,19 +349,22 @@ const valorPedido = (usd: number | undefined, brl: number | undefined, usdBrl?: 
 
 export function DetalheItem({ item, aoFechar }: { item: RefFolha | null; aoFechar: () => void }) {
   const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
-  if (!item || item.tipo === "reuniao" || item.tipo === "pessoa" || item.tipo === "tag" || item.tipo === "projeto") return null
+  if (!item || item.tipo === "reuniao" || item.tipo === "pessoa" || item.tipo === "tag" || item.tipo === "projeto" || item.tipo === "tarefa") return null
   const docId = item.tipo === "doc" ? item.d.docId : item.tipo === "termo" ? item.t.docId : undefined
   const titulo = item.tipo === "pedido" ? `Pedido ${item.pedido.pedido}`
     : item.tipo === "rc" ? (item.rc.pedido ? `Pedido ${item.rc.pedido}` : `RC ${item.rc.rc}`)
     : item.tipo === "zeev" ? `${item.z.processo ?? "Zeev"} ${item.z.id}`
     : item.tipo === "empresa" ? item.nome
-    : item.tipo === "doc" ? `${item.d.item}${item.d.rev ? ` rev ${item.d.rev}` : ""}` : `${item.t.tipo} ${item.t.item}`
+    : item.tipo === "doc" ? `${item.d.item}${item.d.rev ? ` rev ${item.d.rev}` : ""}`
+    : item.tipo === "alocado" ? item.a.nome
+    : item.tipo === "demanda" ? `Demanda ${item.d.codigoDemanda || item.d.codigo || item.d.id}`
+    : item.tipo === "contrato" ? `Contrato ${item.c.contrato}` : `${item.t.tipo} ${item.t.item}`
   return (
     <Dialog open onOpenChange={a => { if (!a) aoFechar() }}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>
-          <DialogDescription>{{ pedido: "Pedido (SAP)", rc: "Requisição de compra (SAP)", zeev: "Solicitação no Zeev", empresa: "Empresa", doc: "Documento no GreenDocs", termo: "Termo do projeto no GreenDocs" }[item.tipo]}</DialogDescription>
+          <DialogDescription>{{ pedido: "Pedido (SAP)", rc: "Requisição de compra (SAP)", zeev: "Solicitação no Zeev", empresa: "Empresa", doc: "Documento no GreenDocs", termo: "Termo do projeto no GreenDocs", alocado: "Trabalho dos alocados", demanda: "Demanda", contrato: "Contrato (SAP)" }[item.tipo]}</DialogDescription>
         </DialogHeader>
         <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
           {item.tipo === "pedido" && <>
@@ -400,6 +405,25 @@ export function DetalheItem({ item, aoFechar }: { item: RefFolha | null; aoFecha
             <Campo rotulo="Situação">{item.t.concluido ? "Concluído" : item.t.etapa}</Campo>
             <Campo rotulo="Com quem">{item.t.comQuem}</Campo>
             <Campo rotulo="PEP">{item.t.pep}</Campo>
+          </>}
+          {item.tipo === "alocado" && <>
+            <Campo rotulo="Projetista">{item.a.projetista}</Campo>
+            <Campo rotulo="Disciplina">{item.a.disciplina}</Campo>
+            <Campo rotulo="Situação">{item.a.status}</Campo>
+            <Campo rotulo="Avanço">{item.a.avanco != null ? `${item.a.avanco}%` : undefined}</Campo>
+            <Campo rotulo="Previsão">{item.a.previsao ? data(item.a.previsao) : undefined}</Campo>
+          </>}
+          {item.tipo === "demanda" && <>
+            <Campo rotulo="Título">{item.d.titulo}</Campo>
+            <Campo rotulo="Situação">{item.d.statusTexto}</Campo>
+            <Campo rotulo="Consultor">{item.d.consultor}</Campo>
+            <Campo rotulo="Solicitante">{item.d.solicitante}</Campo>
+          </>}
+          {item.tipo === "contrato" && <>
+            <Campo rotulo="Fornecedor">{item.c.fornecedor}</Campo>
+            <Campo rotulo="Validade">{item.c.validadeFim}</Campo>
+            <Campo rotulo="OS">{item.c.os?.join(", ")}</Campo>
+            <Campo rotulo="RCs">{item.c.rcs?.length}</Campo>
           </>}
         </dl>
         {item.tipo === "empresa" && (
