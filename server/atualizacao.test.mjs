@@ -13,7 +13,7 @@ process.env.CENTRAL_LOGS = path.join(tmp, "logs")
 process.env.CENTRAL_DADOS = path.join(tmp, "dados")
 process.env.CENTRAL_TEMPO_MAX_MIN = "0.1" // 6 s: tarefa que passa disso é encerrada
 process.env.CENTRAL_FORCAR_COLETORES = "1" // este PC pode não ter SAP GUI: os passos falsos do teste rodam mesmo assim
-const { AVULSAS, FONTES, TAREFAS, alertasDaExecucao, ambienteDoColetor, avisoPlataforma, definicao, descendentes, estado, fontesDaRodada, inicioDoProcesso, iniciar, interromper, lerLinhas, limparOrfaos, matarArvore, opcoesDoFilho, passosNaPlataforma, quandoTarefaTerminar, semPreRequisito, tabelaProc, tirarDaFila, usarPonte } = await import("./atualizacao.mjs")
+const { AVULSAS, AVISO_SEM_MEMORIA, FONTES, TAREFAS, alertaDeMemoria, alertasDaExecucao, ambienteDoColetor, avisoPlataforma, definicao, descendentes, estado, fontesDaRodada, inicioDoProcesso, iniciar, interromper, lerLinhas, limparOrfaos, matarArvore, opcoesDoFilho, passosNaPlataforma, quandoTarefaTerminar, semPreRequisito, tabelaProc, tirarDaFila, usarPonte } = await import("./atualizacao.mjs")
 const { criarPonte } = await import("./ponte.mjs")
 
 const espera = ms => new Promise(r => setTimeout(r, ms))
@@ -202,15 +202,30 @@ describe("orquestrador", () => {
   it("fora do Windows o coletor recebe só as variáveis do próprio sistema (as dos outros saem)", () => {
     const base = { PATH: "/usr/bin", NODE_OPTIONS: "--x", GD_EMAIL: "a", GD_PASSWORD: "b", ZEEV_USER: "c", ZEEV_PASS: "d", GROQ_API_KEY: "e", ENGV10_PASSWORD: "f" }
     const extra = { ZEEV_USER: "c", ZEEV_PASS: "d" }
-    expect(ambienteDoColetor(base, extra, "linux")).toEqual({ PATH: "/usr/bin", NODE_OPTIONS: "--x", ZEEV_USER: "c", ZEEV_PASS: "d" })
+    expect(ambienteDoColetor(base, extra, "linux")).toEqual({ PATH: "/usr/bin", NODE_OPTIONS: "--x --max-old-space-size=384", ZEEV_USER: "c", ZEEV_PASS: "d" })
     // Windows: como sempre (o ambiente do servidor mais o do sistema)
     expect(ambienteDoColetor(base, extra, "win32")).toEqual({ ...base, ...extra })
+  })
+
+  it("na nuvem o coletor sobe com teto de heap; o teto do servidor e o do CENTRAL_HEAP_COLETOR valem", () => {
+    expect(ambienteDoColetor({}, {}, "linux").NODE_OPTIONS).toBe("--max-old-space-size=384")
+    expect(ambienteDoColetor({ CENTRAL_HEAP_COLETOR: "512" }, {}, "linux").NODE_OPTIONS).toBe("--max-old-space-size=512")
+    expect(ambienteDoColetor({ CENTRAL_HEAP_COLETOR: "abc" }, {}, "linux").NODE_OPTIONS).toBe("--max-old-space-size=384")
+    expect(ambienteDoColetor({ NODE_OPTIONS: "--max-old-space-size=200" }, {}, "linux").NODE_OPTIONS).toBe("--max-old-space-size=200")
+    expect(ambienteDoColetor({ NODE_OPTIONS: "--enable-source-maps" }, {}, "linux").NODE_OPTIONS).toBe("--enable-source-maps --max-old-space-size=384")
+    expect(ambienteDoColetor({}, {}, "win32").NODE_OPTIONS).toBeUndefined()
+  })
+
+  it("coletor que estoura o heap ganha o aviso de memória; outro erro não", () => {
+    expect(alertaDeMemoria("<--- Last few GCs ---> FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory")).toBe(AVISO_SEM_MEMORIA)
+    expect(alertaDeMemoria("Error: login recusado")).toBe("")
+    expect(alertaDeMemoria(undefined)).toBe("")
   })
 
   it("na nuvem o Rainbow recebe só as senhas dele e o Chromium do servidor; as do Zeev, SAP e da ponte saem", () => {
     const base = { PATH: "/usr/bin", CENTRAL_CHROMIUM: "/usr/bin/chromium", ZEEV_USER: "c", ZEEV_PASS: "d", SAP_USER: "s", SAP_PASSWORD: "p", RAINBOW_USER: "r", RAINBOW_PASS: "q", CENTRAL_PONTE_CHAVE: "k" }
     const extra = { RAINBOW_USER: "r", RAINBOW_PASS: "q" }
-    expect(ambienteDoColetor(base, extra, "linux")).toEqual({ PATH: "/usr/bin", CENTRAL_CHROMIUM: "/usr/bin/chromium", RAINBOW_USER: "r", RAINBOW_PASS: "q" })
+    expect(ambienteDoColetor(base, extra, "linux")).toEqual({ PATH: "/usr/bin", CENTRAL_CHROMIUM: "/usr/bin/chromium", RAINBOW_USER: "r", RAINBOW_PASS: "q", NODE_OPTIONS: "--max-old-space-size=384" })
   })
 
   it("sistemas diferentes rodam juntos; o mesmo sistema (RC avulsa no SAP) espera na fila", async () => {

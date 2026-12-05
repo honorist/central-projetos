@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.8.1",
+    "data": "2026-12-05",
+    "titulo": "Coletas da nuvem com menos memória",
+    "itens": [
+      "Na nuvem, cada coleta passou a ter limite de memória. Se uma passar do limite, o aviso da coleta diz isso.",
+      "A nuvem também registra quanta memória cada coleta usou, para ajustar o servidor."
+    ]
+  },
+  {
     "versao": "0.8.0",
     "data": "2026-12-05",
     "titulo": "Mapa mental com mais ligações",

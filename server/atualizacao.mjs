@@ -17,6 +17,7 @@ import { SISTEMAS_COFRE, criarCofre } from "./cofre.mjs"
 import { DIR_LOGS, logar } from "./log.mjs"
 import { acharSapLogon } from "../scripts/sap-motor.mjs"
 import { obterConfig } from "./config.mjs"
+import { iniciarMedicao } from "./memoria.mjs"
 import { PASTA_CRONOGRAMAS } from "../scripts/cronograma-ler.mjs"
 import { AVISO_REDE } from "./cronogramas.mjs"
 import { PASTA_PROJETOS } from "./ata-implantacao.mjs"
@@ -98,7 +99,22 @@ const VARIAVEIS_COFRE = new Set(Object.values(SISTEMAS_COFRE).flatMap(d => d.cam
  */
 export function ambienteDoColetor(base, extra, plataforma = process.platform) {
   if (plataforma === "win32") return { ...base, ...extra }
-  return { ...Object.fromEntries(Object.entries(base).filter(([k]) => !VARIAVEIS_COFRE.has(k))), ...extra }
+  const env = { ...Object.fromEntries(Object.entries(base).filter(([k]) => !VARIAVEIS_COFRE.has(k))), ...extra }
+  // teto de heap do coletor (05/12/2026): sem ele cada coletor subia sem limite no servidor cobrado por memória.
+  // CENTRAL_HEAP_COLETOR (MB) muda sem deploy; um teto já posto em NODE_OPTIONS pelo servidor vale no lugar.
+  if (!/--max-old-space-size/.test(env.NODE_OPTIONS ?? "")) {
+    const mb = Number(base.CENTRAL_HEAP_COLETOR) > 0 ? Number(base.CENTRAL_HEAP_COLETOR) : HEAP_COLETOR_MB
+    env.NODE_OPTIONS = [env.NODE_OPTIONS, `--max-old-space-size=${mb}`].filter(Boolean).join(" ")
+  }
+  return env
+}
+
+export const HEAP_COLETOR_MB = 384
+export const AVISO_SEM_MEMORIA = "O coletor passou do limite de memória (CENTRAL_HEAP_COLETOR)"
+
+/** O aviso de falta de memória quando o fim do log do coletor mostra o heap estourado; "" se não. Exportado para teste. */
+export function alertaDeMemoria(log) {
+  return /heap out of memory|Allocation failed - JavaScript heap|Reached heap limit/i.test(String(log ?? "")) ? AVISO_SEM_MEMORIA : ""
 }
 
 /** Linha única do log na subida fora do Windows (o que fica desligado); "" no Windows. */
@@ -521,9 +537,15 @@ function executar(tarefa, def) {
   execucoes.set(tarefa, e)
   let filhoAtual = null
   let relogio = null
+  // fora do Windows: pico de memória do contêiner durante esta coleta, no log (servidor cobrado por memória)
+  const pararMedicao = process.platform === "win32" ? () => {}
+    : iniciarMedicao(tarefa, { rodando: () => [...execucoes.values()].filter(x => x.estado === "rodando").length })
   const terminar = final => {
     if (e.estado !== "rodando") return
     clearTimeout(relogio)
+    pararMedicao()
+    const semMemoria = final === "erro" ? alertaDeMemoria(e.log.slice(-3000)) : ""
+    if (semMemoria && !e.alertas.includes(semMemoria)) e.alertas.push(semMemoria)
     soltarTrava(def.trava)
     if (e.resto) { lerLinhas(e.resto, e); e.resto = "" }
     e.estado = final
