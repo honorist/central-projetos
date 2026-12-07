@@ -2,7 +2,7 @@
 // reunião de segunda (pendências de cada pessoa da equipe no GreenDocs).
 
 import type { DiaSap, Projeto, Snapshots, StatusPendente, StatusPessoa, Tarefa } from "./tipos"
-import { DIAS_DOC_PARADO, diasEntre, docsDoProjeto, financeiroDoProjeto, pepPertence, zeevDoProjeto } from "./vinculos"
+import { diasEntre, docParado, docsDoProjeto, financeiroDoProjeto, pepPertence, zeevDoProjeto } from "./vinculos"
 import { curvaDoProjeto } from "./sap-serie"
 import { dinheiroNaMoeda, textoUsd } from "./format"
 import { projetoAtivo } from "./projetoAtivo"
@@ -27,7 +27,7 @@ export function relatorioSemanal(projetos: Projeto[], snaps: Snapshots, tarefas:
       ...sapDaSemana.andou,
     ]
     const pendente = [
-      ...docsDoProjeto(p, snaps.greendocs).filter(d => !d.concluido && (d.diasParado ?? 0) >= DIAS_DOC_PARADO).sort((a, b) => (b.diasParado ?? 0) - (a.diasParado ?? 0)).slice(0, 8)
+      ...docsDoProjeto(p, snaps.greendocs).filter(d => docParado(d)).sort((a, b) => (b.diasParado ?? 0) - (a.diasParado ?? 0)).slice(0, 8)
         .map(d => `${d.item}${d.rev ? ` rev ${d.rev}` : ""} parado há ${d.diasParado} dias em ${d.etapa ?? "?"}${d.comQuem ? ` (com ${d.comQuem})` : ""}`),
       ...fin.rcsAbertas.filter(r => r.pendentes?.length).map(r => `RC ${r.rc} aguardando ${r.aguardando ?? r.pendentes!.join(", ")}`),
       ...sapDaSemana.pendente,

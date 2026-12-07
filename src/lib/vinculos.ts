@@ -197,7 +197,7 @@ export const documentosDoUsuario = memoUltima(function documentosDoUsuario(proje
     .filter(d => !etapaEncerrada(d.etapa) && !jaListados.has(`${d.item}|${d.rev ?? ""}`))
     .map(d => ({ d, p })))
   const docsAbertos = dosProjetos.filter(({ d }) => !d.concluido)
-  const docsParados = dosProjetos.filter(({ d }) => (d.diasParado ?? 0) >= DIAS_DOC_PARADO)
+  const docsParados = dosProjetos.filter(({ d }) => docParado(d))
   return { meusDocs, docsParados, docsAbertos }
 })
 
@@ -313,6 +313,15 @@ export interface Sugestao {
 }
 
 export const DIAS_DOC_PARADO = 7
+
+/**
+ * Regra única dos documentos (07/12/2026: o gráfico da Hoje, a saúde, os alertas e os reports contavam cada um de
+ * um jeito). Pendente = não concluído e etapa não encerrada (Liberado / Migrado para o Meridian). Parado = pendente
+ * há DIAS_DOC_PARADO dias ou mais. O servidor (server/series.mjs, docParado) tem a mesma e um teste confere.
+ */
+export const docPendente = (d: GdItem) => !d.concluido && !etapaEncerrada(d.etapa)
+export const docParado = (d: GdItem, dias = DIAS_DOC_PARADO) => docPendente(d) && (d.diasParado ?? 0) >= dias
+export const docsParados = (docs: GdItem[]) => docs.filter(d => docParado(d))
 
 export function sugerirTarefas(projetos: Projeto[], snaps: Snapshots, tarefas: Tarefa[]): Sugestao[] {
   const usadas = new Set(tarefas.map(t => t.chaveOrigem).filter(Boolean))

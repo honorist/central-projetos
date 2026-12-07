@@ -260,7 +260,7 @@ function Pendencias({ l }: { l: LinhaProjeto }) {
   const itens = [
     item("r", l.rcsAbertas, "financeiro", "RCs abertas", <Receipt className="size-3.5" />),
     item("d", l.docsParados, "documentos", "Docs parados 7+ dias", <FileClock className="size-3.5" />, l.docsParados >= 3 ? "text-[var(--selo-perigo-texto)]" : "text-[var(--selo-aviso-texto)]"),
-    item("z", l.zeev, "zeev", "Zeev ligados ao projeto", <Workflow className="size-3.5" />),
+    item("z", l.zeev, "zeev", "Zeev abertos do projeto", <Workflow className="size-3.5" />),
     item("t", l.tarefasAtrasadas, "tarefas", "Tarefas atrasadas", <AlarmClock className="size-3.5" />, "text-[var(--selo-perigo-texto)]"),
   ].filter(Boolean)
   return itens.length ? <span className="inline-flex gap-1.5 text-xs font-bold">{itens}</span> : <span className="text-2xs text-muted-foreground">-</span>

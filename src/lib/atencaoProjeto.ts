@@ -3,7 +3,7 @@
 // (LIMITES_SAUDE e as cores do físico da tela Hoje), e as RCs ainda em aprovação (SAP e Zeev).
 
 import { LIMITES_SAUDE, type PrevisaoSaldo } from "./saudeProjeto"
-import { diasEntre, tarefaAtrasada, type Financeiro } from "./vinculos"
+import { diasEntre, docParado, tarefaAtrasada, type Financeiro } from "./vinculos"
 import { ehCompra, etapaAtual, primeiraLinha } from "./zeev"
 import { alertasDeMateriais } from "./materiais"
 import { comQuemEsta, DIAS_DOC_PERIGO } from "./frentesProjeto"
@@ -93,7 +93,7 @@ export function alertasDoProjeto(e: {
     if (rcs.length - velhas) add("rcs", "aviso", `${rcs.length - velhas} RC(s) em aprovação`, "Financeiro")
   }
 
-  const parados = docs.filter(d => !d.concluido && (d.diasParado ?? 0) >= DIAS_DOC_PERIGO)
+  const parados = docs.filter(d => docParado(d, DIAS_DOC_PERIGO))
   if (parados.length) {
     const com = comQuemEsta(parados).slice(0, 3).map(([n, q]) => `${n} (${q})`).join(", ")
     add("docs", "perigo", `${parados.length} documento(s) parado(s) há ${DIAS_DOC_PERIGO}+ dias`, "GreenDocs", com ? `Com ${com}.` : undefined)

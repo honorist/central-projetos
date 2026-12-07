@@ -4,7 +4,7 @@
 
 import type { GdItem, Projeto, Tarefa } from "./tipos"
 import { faroisAutomaticos } from "./reportMensal"
-import { DIAS_DOC_PARADO, diasEntre, hojeISO, tarefaAtrasada, type Financeiro } from "./vinculos"
+import { DIAS_DOC_PARADO, diasEntre, docPendente, docsParados, hojeISO, tarefaAtrasada, type Financeiro } from "./vinculos"
 
 export type CorSaude = "verde" | "amarelo" | "vermelho" | "cinza"
 export interface ItemSaude { cor: CorSaude; motivo: string }
@@ -48,8 +48,8 @@ export function saudeProjeto(p: Projeto, { fin, docs, tarefas, previsao, hoje = 
     }
   }
 
-  const abertosDocs = docs.filter(d => !d.concluido)
-  const parados = abertosDocs.filter(d => (d.diasParado ?? 0) >= DIAS_DOC_PARADO)
+  const abertosDocs = docs.filter(docPendente)
+  const parados = docsParados(docs)
   const muitoParado = parados.some(d => (d.diasParado ?? 0) >= 2 * DIAS_DOC_PARADO)
   const docsSaude: ItemSaude = !abertosDocs.length ? { cor: "verde", motivo: "Nenhum documento pendente" }
     : !parados.length ? { cor: "verde", motivo: `${abertosDocs.length} pendente(s), nenhum parado ${DIAS_DOC_PARADO}+ dias` }

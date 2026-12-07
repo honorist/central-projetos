@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.11.5",
+    "data": "2026-12-07",
+    "titulo": "Os mesmos números em todas as telas",
+    "itens": [
+      "O gráfico de docs parados da Hoje passa a bater com o número do topo: documento liberado ou migrado para o Meridian não conta mais como parado.",
+      "Farol, alertas e frentes do projeto, e os reports, deixam de apontar documento já liberado ou concluído como parado.",
+      "Os docs pendentes do projeto e da lista de projetos contam só o que ainda está em aberto.",
+      "A contagem de Zeev da Hoje e da lista de projetos mostra só as solicitações abertas, a mesma da aba Zeev do projeto.",
+      "O gráfico de RCs abertas deixa de contar RC já atendida na ME5A.",
+      "Na tela GreenDocs, documentos de projeto concluído ou cancelado saem da contagem dos meus projetos."
+    ]
+  },
+  {
     "versao": "0.11.4",
     "data": "2026-12-07",
     "titulo": "Slide da programação semanal na nuvem",

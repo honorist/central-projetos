@@ -6,7 +6,8 @@ import { Search } from "lucide-react"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import type { GdItem } from "@/lib/tipos"
-import { docsDoProjeto } from "@/lib/vinculos"
+import { docParado, docsDoProjeto } from "@/lib/vinculos"
+import { projetoAtivo } from "@/lib/projetoAtivo"
 import { mapaParados, retrabalhoPorEmpresa } from "@/lib/greendocs"
 import { etapaEncerrada } from "@/lib/documentosPainel"
 import { useLembrado } from "@/lib/lembrar"
@@ -50,7 +51,7 @@ function ExploradorDocs() {
   const { snaps, projetos } = useCentral(useShallow(s => ({ snaps: s.snaps, projetos: s.projetos })))
   const itens = useMemo(() => snaps.greendocs?.itens ?? [], [snaps.greendocs])
   const BLOCOS = useMemo(() => {
-    const meus = new Set(projetos.filter(p => !p.arquivado).flatMap(p => docsDoProjeto(p, snaps.greendocs)).map(d => `${d.item}|${d.rev ?? ""}`))
+    const meus = new Set(projetos.filter(projetoAtivo).flatMap(p => docsDoProjeto(p, snaps.greendocs)).map(d => `${d.item}|${d.rev ?? ""}`))
     return blocos(meus)
   }, [projetos, snaps.greendocs])
   const [bloco, setBloco] = useLembrado("docs-bloco", "A")
@@ -63,7 +64,7 @@ function ExploradorDocs() {
   const abertos = useMemo(() => itens.filter(d => !d.concluido && !etapaEncerrada(d.etapa)), [itens])
   const contagens = useMemo(() => BLOCOS.map(b => {
     const doBloco = abertos.filter(b.filtro)
-    return { total: doBloco.length, parados: doBloco.filter(d => (d.diasParado ?? 0) >= 7).length }
+    return { total: doBloco.length, parados: doBloco.filter(d => docParado(d)).length }
   }), [BLOCOS, abertos])
   const lista = useMemo(() => {
     const t = textoAdiado.toLowerCase().trim()

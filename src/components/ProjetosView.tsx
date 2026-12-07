@@ -18,7 +18,7 @@ import {
 import { useCentral } from "@/store/useCentral"
 import * as api from "@/lib/api"
 import { FASES, PRIORIDADES, STATUS_PROJETO, type Projeto, type Tarefa, type Visao } from "@/lib/tipos"
-import { docsDoProjeto, financeiroDoProjeto, hojeISO, zeevDoProjeto, type Financeiro } from "@/lib/vinculos"
+import { docPendente, docsDoProjeto, financeiroDoProjeto, hojeISO, zeevDoProjeto, type Financeiro } from "@/lib/vinculos"
 import { assinaturaFiltros, filtrarProjetos, pesoPrioridade, type FiltrosProjeto } from "@/lib/projetosLista"
 import { data, somaUsd, textoSoma } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -302,9 +302,9 @@ function useIndicadores(projetos: Projeto[]): Ind {
       const abertas = abertasPor.get(p.id) ?? []
       return {
         fin, moeda: fin.moeda ?? "USD",
-        docsParados: docsParados(docs).length, docs: docs.length,
+        docsParados: docsParados(docs).length, docs: docs.filter(docPendente).length,
         tarefas: abertas.length, atrasadas: abertas.filter(t => t.prazo && t.prazo < hoje).length,
-        rcsAbertas: fin.rcsAbertas.length, zeev: zeevDoProjeto(p, snaps.zeev, fin.rcs).length,
+        rcsAbertas: fin.rcsAbertas.length, zeev: zeevDoProjeto(p, snaps.zeev, fin.rcs).filter(z => z.aberta !== false).length,
         saude: saudeProjeto(p, { fin, docs, tarefas: abertas, hoje, previsao: serieSap.length ? previsaoEstouro(curvaDoProjeto(serieSap, p)) : null }),
       }
     }

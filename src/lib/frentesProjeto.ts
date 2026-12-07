@@ -5,7 +5,7 @@
 import type { RcEmAprovacao } from "./atencaoProjeto"
 import { resumoDocumentos, type EtapaNorma, type LinhaNorma } from "./normaProjeto"
 import { LIMITES_SAUDE, type PrevisaoSaldo } from "./saudeProjeto"
-import type { Financeiro } from "./vinculos"
+import { docParado, docPendente, type Financeiro } from "./vinculos"
 import { frenteEap, type PacoteEap } from "./eap"
 import { frenteChegadas, type Chegada } from "./chegadas"
 import { frenteMateriais, type ItemMaterial } from "./materiais"
@@ -36,7 +36,7 @@ export function frentesDoProjeto(e: {
   /** Pacotes da EAP, do cronograma ligado; sem cronograma, não vem. */
   pacotes?: PacoteEap[]
 }): Frente[] {
-  const { norma, docs, rcs, fin, previsao } = e
+  const { norma, docs: docsTodos, rcs, fin, previsao } = e
   const frentes: Frente[] = []
   const add = (id: IdFrente, rotulo: string, tom: TomFrente, partes: (string | false | undefined)[]) => frentes.push({ id, rotulo, tom, texto: partes.filter(Boolean).join(" · ") })
 
@@ -52,8 +52,9 @@ export function frentesDoProjeto(e: {
   }
 
   {
-    const p7 = docs.filter(d => (d.diasParado ?? 0) >= DIAS_DOC_AVISO).length
-    const p15 = docs.filter(d => (d.diasParado ?? 0) >= DIAS_DOC_PERIGO).length
+    const docs = docsTodos.filter(docPendente) // concluído e liberado não são pendência (07/12/2026)
+    const p7 = docs.filter(d => docParado(d, DIAS_DOC_AVISO)).length
+    const p15 = docs.filter(d => docParado(d, DIAS_DOC_PERIGO)).length
     const [topo] = comQuemEsta(docs)
     const quem = topo && `${topo[0]} (${topo[1]})`
     if (!docs.length) add("desenhos", "Desenhos e documentos", "ok", ["Nenhum documento pendente no GreenDocs"])

@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button"
 import { useCentral } from "@/store/useCentral"
 import * as api from "@/lib/api"
 import { FASES, STATUS_PROJETO, type AlocadoProjeto, type AvancoFisico, type GdItem, type Projeto, type ZeevItem } from "@/lib/tipos"
-import { compromissosDoProjeto, docsDoProjeto, emailsDoProjeto, fastDoProjeto, financeiroDoProjeto, hojeISO, termosDoProjeto, zeevDoProjeto, type Financeiro } from "@/lib/vinculos"
+import { compromissosDoProjeto, docParado, docPendente, docsDoProjeto, emailsDoProjeto, fastDoProjeto, financeiroDoProjeto, hojeISO, termosDoProjeto, zeevDoProjeto, type Financeiro } from "@/lib/vinculos"
 import { curvaDoProjeto, previsaoEstouro } from "@/lib/sap-serie"
 import { useSerieSap } from "@/lib/useSerieSap"
 import { LinkFast } from "./Links"
@@ -524,7 +524,7 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
             <KpiUsd rotulo="Realizado" valor={fin.temDados ? fin.real : 0} moeda={moeda} usdBrl={usdBrl} detalhe={fin.temDados ? `${pct(fin.real)}% do orçamento` : "sem coleta do SAP"} />
             <KpiUsd rotulo="Compromissado" valor={fin.temDados ? fin.compromisso : 0} moeda={moeda} usdBrl={usdBrl} detalhe={fin.temDados ? `${pct(fin.compromisso)}% do orçamento` : "sem coleta do SAP"} />
             <KpiUsd rotulo="Saldo" valor={fin.temDados ? fin.saldo : 0} moeda={moeda} usdBrl={usdBrl} tom={!fin.temDados ? "padrao" : fin.saldo < 0 ? "perigo" : "ok"} detalhe={fin.temDados ? undefined : "aguarda coleta do SAP"} />
-            <Kpi rotulo="Docs parados 7+ dias" valor={docsParados(docs).length} tom={docs.some(d => (d.diasParado ?? 0) >= 15) ? "perigo" : "padrao"} detalhe={`${docs.length} pendentes no total`} />
+            <Kpi rotulo="Docs parados 7+ dias" valor={docsParados(docs).length} tom={docs.some(d => docParado(d, 15)) ? "perigo" : "padrao"} detalhe={`${docs.filter(docPendente).length} pendentes no total`} />
           </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <CurvaSProjeto p={p} aoCarregar={setFisico} />

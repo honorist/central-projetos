@@ -23,7 +23,7 @@ export async function serieSap(armazem, hoje = hojeLocal()) {
     const r = s && s.ok !== false ? {
       data: s.data, cambio: s.cambio,
       peps: (s.peps ?? []).map(p => ({ pep: p.pep, budget: p.budget, real: p.real, compromisso: p.compromisso, saldo: p.saldo, moeda: p.moeda })),
-      rcs: (s.rcs ?? []).map(r => ({ rc: r.rc, item: r.item, pep: r.pep, descricao: r.descricao, valorUsd: r.valorUsd, pendentes: r.pendentes, aguardando: r.aguardando, pedido: r.pedido, eliminada: r.eliminada })),
+      rcs: (s.rcs ?? []).map(r => ({ rc: r.rc, item: r.item, pep: r.pep, descricao: r.descricao, valorUsd: r.valorUsd, pendentes: r.pendentes, aguardando: r.aguardando, pedido: r.pedido, eliminada: r.eliminada, statusMe5a: r.statusMe5a })), // statusMe5a: rcAberta usa (07/12/2026)
       // contratos no tempo: valor (Val.fixado do SAP ou limite da OS), pedidos e o que falta medir (curva de medição)
       contratos: (s.contratos ?? []).map(c => ({ contrato: c.contrato, valor: c.valorFixado ?? c.limite, totalPedidos: c.totalPedidos, aFornecer: c.aFornecer, validadeFim: c.validadeFim })),
     } : null
@@ -35,11 +35,20 @@ export async function serieSap(armazem, hoje = hojeLocal()) {
 
 /**
  * Documentos parados no tempo (tendência da Hoje, 29/11/2026): um ponto por semana, voltando 7 dias de cada vez a
- * partir de hoje; cada ponto usa o snapshot do GreenDocs mais recente até aquela data. Parados = não concluídos
- * com 7 dias ou mais. Contagem por snapshot em memória (snapshot datado não muda).
+ * partir de hoje; cada ponto usa o snapshot do GreenDocs mais recente até aquela data. Parados = docParado
+ * (a regra do topo da Hoje). Contagem por snapshot em memória (snapshot datado não muda).
  */
 const cacheGd = new Map() // "data|projetos ativos" -> parados
-const DIAS_DOC_PARADO = 7 // o mesmo de src/lib/vinculos.ts
+export const DIAS_DOC_PARADO = 7 // o mesmo de src/lib/vinculos.ts (o teste confere)
+/** Etapa que encerra o documento: a mesma de src/lib/greendocs.ts (etapaEncerrada). */
+export const etapaEncerrada = etapa => /liberado|migrado para (o )?meridian/i.test(etapa ?? "")
+/**
+ * Documento parado: a MESMA regra do número do topo da Hoje (src/lib/projetosHoje.ts, docsParados):
+ * não concluído, etapa não encerrada e parado há DIAS_DOC_PARADO dias ou mais. series.test.mjs confere
+ * que as duas dão o mesmo resultado (07/12/2026: o gráfico contava liberados e migrados para o
+ * Meridian e mostrava mais que o topo).
+ */
+export const docParado = i => !i.concluido && !etapaEncerrada(i.etapa) && (i.diasParado ?? 0) >= DIAS_DOC_PARADO
 const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
 export async function serieDocsParados(armazem, { semanas = 8, hoje = hojeLocal() } = {}) {
   const datas = await armazem.historico("greendocs")
@@ -67,7 +76,7 @@ export async function serieDocsParados(armazem, { semanas = 8, hoje = hojeLocal(
         const por = new Map() // projeto -> etapa -> quantos
         let comEmpresa = 0, comFornecedor = 0 // a mesma regra do painel de Documentos (documentosPainel.ts: empresa vazia ou a da empresa)
         for (const i of s.itens ?? []) {
-          if (i.bloco !== "C" || i.concluido || (i.diasParado ?? 0) < DIAS_DOC_PARADO) continue
+          if (i.bloco !== "C" || !docParado(i)) continue
           const nome = projetoDe(i.projeto ?? "")
           if (!nome) continue
           // "Versão para Fornecedor - Primário" ([DE]) e "Versão para Fornecedor Primário" ([DOC]) são a mesma etapa

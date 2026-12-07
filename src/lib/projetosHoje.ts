@@ -2,13 +2,12 @@
 // Puro, sobre as contas que a Central já faz (financeiroDoProjeto, docsDoProjeto, zeevDoProjeto, saudeProjeto,
 // termosDoProjeto), para a mesma linha bater com a tela Projetos e o cabeçalho do projeto.
 
-import type { AvancoFisico, DiaSap, GdItem, Projeto, Snapshots, Tarefa, TermoProjeto } from "./tipos"
+import type { AvancoFisico, DiaSap, Projeto, Snapshots, Tarefa, TermoProjeto } from "./tipos"
 import { ETAPAS } from "./cabecalhoProjeto"
 import { memoUltima } from "./memo"
 import { projetoAtivo } from "./projetoAtivo"
 import { LIMITES_SAUDE, piorCor, saudeProjeto, type CorSaude, type SaudeProjeto } from "./saudeProjeto"
-import { etapaEncerrada } from "./greendocs"
-import { DIAS_DOC_PARADO, docsDoProjeto, financeiroDoProjeto, tarefaAtrasada, termosDoProjeto, zeevDoProjeto } from "./vinculos"
+import { docsDoProjeto, docsParados, financeiroDoProjeto, tarefaAtrasada, termosDoProjeto, zeevDoProjeto } from "./vinculos"
 import { emUsd, somaUsd } from "./format"
 import { curvaDoProjeto, previsaoEstouro } from "./sap-serie"
 
@@ -88,7 +87,7 @@ function saldoDepoisDasRcs(fin: ReturnType<typeof financeiroDoProjeto>, usdBrl?:
 }
 
 /** Documentos parados: não concluídos e parados há DIAS_DOC_PARADO dias ou mais (a mesma regra em toda tela, 29/11/2026). */
-export const docsParados = (docs: GdItem[]) => docs.filter(d => !d.concluido && !etapaEncerrada(d.etapa) && (d.diasParado ?? 0) >= DIAS_DOC_PARADO)
+export { docsParados }
 
 function termosDaLinha(termos: TermoProjeto[]): TermoLinha[] {
   return ETAPAS.map(({ sigla, nome, tipos }) => {
@@ -127,7 +126,7 @@ export const linhasProjetosHoje = memoUltima(function linhasProjetosHoje(
       sms: termosDoProjeto(p, snaps.greendocs).filter(t => t.tipo === "SM"),
       rcsAbertas: fin.rcsAbertas.length,
       docsParados: docsParados(docs).length,
-      zeev: zeevDoProjeto(p, snaps.zeev, fin.rcs).length,
+      zeev: zeevDoProjeto(p, snaps.zeev, fin.rcs).filter(z => z.aberta !== false).length, // a mesma conta da aba Zeev do projeto (07/12/2026)
       tarefasAtrasadas: abertas.filter(t => tarefaAtrasada(t, hoje)).length,
     }
   })

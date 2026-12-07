@@ -5,8 +5,8 @@
 
 import type { Cliente, Farol, Pessoa, Projeto, ReportMensal, ResumoCronograma, Snapshots, Tarefa } from "./tipos"
 import { divisaoDe, equipeDoProjeto, membrosComFuncao } from "./pessoas"
-import { DIAS_DOC_PARADO, alocadosDoProjeto, docsDoProjeto, financeiroDoProjeto, objetivoDoProjeto, valorUsdDaRc, zeevDoProjeto, type Financeiro } from "./vinculos"
-import { citaEmpresa, config, ehDivisaoDaEmpresa } from "@/lib/configPublica"
+import { alocadosDoProjeto, docsDoProjeto, docsParados, financeiroDoProjeto, objetivoDoProjeto, valorUsdDaRc, zeevDoProjeto, type Financeiro } from "./vinculos"
+import { config, daEmpresa, ehDivisaoDaEmpresa } from "@/lib/configPublica"
 import { htmlMd } from "./markdownTexto"
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
@@ -56,7 +56,7 @@ export function sugestoesDoMes(p: Projeto, snaps: Snapshots, tarefas: Tarefa[], 
     ...(p.fim && p.fim > fim && p.fim <= fimProximo ? [`Conclusão do projeto prevista para ${dataBr(p.fim)}`] : []),
   ]
   const riscos = [
-    ...docsDoProjeto(p, snaps.greendocs).filter(d => (d.diasParado ?? 0) >= DIAS_DOC_PARADO).slice(0, 5)
+    ...docsParados(docsDoProjeto(p, snaps.greendocs)).slice(0, 5)
       .map(d => `Documento ${d.item} parado há ${d.diasParado} dias em ${(d.etapa ?? "?").replace(/^\[(DE|DOC)\]\s*/, "")}`),
     ...fin.rcsAbertas.filter(r => r.pendentes?.length).map(r => `RC ${r.rc}${r.descricao ? ` (${r.descricao})` : ""} aguardando liberação`),
     ...zeev.filter(z => z.aberta !== false && z.etapasZeev?.some(e => e.aberta && e.atrasada)).map(z => `${z.processo ?? "Solicitação"} #${z.id} atrasada em ${z.etapa ?? "?"}`),
@@ -67,7 +67,7 @@ export function sugestoesDoMes(p: Projeto, snaps: Snapshots, tarefas: Tarefa[], 
   const apoio = [
     ...fin.rcsAbertas.filter(r => r.pendentes?.length && (!r.criadaEm || r.criadaEm <= limiteRc))
       .map(r => `Liberação da RC ${r.rc}${r.descricao ? ` (${r.descricao})` : ""}: falta ${r.pendentes!.join(", ")}${r.aguardando ? `, com ${r.aguardando}` : ""}`),
-    ...docsDoProjeto(p, snaps.greendocs).filter(d => (d.diasParado ?? 0) >= DIAS_DOC_PARADO && citaEmpresa(d.empresa)).slice(0, 5)
+    ...docsParados(docsDoProjeto(p, snaps.greendocs)).filter(d => daEmpresa(d.empresa)).slice(0, 5)
       .map(d => `Análise do documento ${d.item}${d.comQuem ? ` com ${d.comQuem}` : ""} (parado há ${d.diasParado} dias)`),
   ]
   const unico = (l: string[]) => [...new Set(l)]
