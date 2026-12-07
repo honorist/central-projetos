@@ -86,8 +86,8 @@ describe("GET /api/config", () => {
     const r = await fetch(`http://127.0.0.1:${porta}/api/config`, { headers: { ...JSON_CENTRAL, Cookie: cookie } })
     expect(r.status).toBe(200)
     const j = await r.json()
-    // noPc: o servidor diz se roda no PC com Windows (libera "Abrir SAP" no menu Link rápido)
-    expect(j).toEqual({ ...configPublica(lerConfig()), noPc: expect.any(Boolean) })
+    // noPc: o servidor diz se roda no PC com Windows (libera "Abrir SAP" no menu Link rápido); sapPelaPonte: na nuvem, pelo PC
+    expect(j).toEqual({ ...configPublica(lerConfig()), noPc: expect.any(Boolean), sapPelaPonte: expect.any(Boolean) })
     expect(JSON.stringify(j)).not.toMatch(/MCP_|apiKey|config\/marca/)
   })
   it("sem sessão: 401", async () => {

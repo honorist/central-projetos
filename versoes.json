@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.13.0",
+    "data": "2026-12-07",
+    "titulo": "Abrir SAP logado pela nuvem e Parar que funciona na coleta do PC",
+    "itens": [
+      "O Link rápido da nuvem ganhou Abrir SAP: o PC do trabalho abre o SAP e já entra com a senha guardada.",
+      "Se o SAP já estiver aberto e logado, nada muda e o aviso diz isso.",
+      "Parar agora funciona também na coleta que o PC já começou, em vez de responder que não está rodando.",
+      "Quando a Central do PC reinicia, ela avisa a nuvem na hora, e a coleta que morreu no reinício deixa de aparecer como rodando."
+    ]
+  },
+  {
     "versao": "0.12.0",
     "data": "2026-12-07",
     "titulo": "Rainbow: ler um contrato só, consultar uma vez e buscar pessoa",

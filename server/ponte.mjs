@@ -39,7 +39,7 @@ const RODADAS = new Set(["tudo", "rapido", "web", "sap-rodada"])
  * Ações que a nuvem pede ao PC com dados e resposta (02/12/2026): o sistema de demandas só abre no PC (MCP e a
  * sessão da Cloudflare ficam lá). A nuvem manda os campos, o PC faz pelo mesmo código de sempre e devolve o resultado.
  */
-export const ACOES_PONTE = ["demandas:sessao", "demandas:criar", "demandas:detalhe", "demandas:editar", "greendocs:previa", "greendocs:baixar", "zeev:validar", "zeev:preencher", "zeev:visita-validar", "zeev:visita-preencher"]
+export const ACOES_PONTE = ["demandas:sessao", "demandas:criar", "demandas:detalhe", "demandas:editar", "greendocs:previa", "greendocs:baixar", "zeev:validar", "zeev:preencher", "zeev:visita-validar", "zeev:visita-preencher", "sap:abrir"]
 export const ehAcao = tarefa => ACOES_PONTE.includes(tarefa)
 export const LIMITE_CARGA = 64 * 1024
 // resposta de uma ação: a prévia do GreenDocs de um projeto com 1.167 documentos tinha 419 KB e a nuvem recusava
@@ -296,9 +296,13 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
     return { ...p }
   }
 
-  /** Tira da fila o pedido que o PC ainda não pegou ("tudo" = todos os pendentes). */
+  /**
+   * Tira da fila o pedido que o PC ainda não pegou ("tudo" = todos os pendentes). Uma tarefa só tira também a que
+   * o PC já pegou (07/12/2026): o PC reiniciado no meio da coleta não avisava e o Parar respondia "não está rodando"
+   * por até 2 h. Se o PC ainda estiver coletando, ele termina lá e a resposta dele é ignorada.
+   */
   function cancelar(tarefa) {
-    const alvos = pedidos.filter(p => p.situacao === "pendente" && (tarefa === "tudo" || p.tarefa === tarefa))
+    const alvos = pedidos.filter(p => (p.situacao === "pendente" || (tarefa !== "tudo" && p.situacao === "rodando")) && (tarefa === "tudo" || p.tarefa === tarefa))
     for (const p of alvos) Object.assign(p, { situacao: "cancelado", fimEm: iso() })
     if (alvos.length) salvarFila()
     return alvos.length > 0

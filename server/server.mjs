@@ -54,6 +54,7 @@ import { escritaPermitida, SO_LEITURA } from "./permissoes.mjs"
 import { criarRotasAcesso, lerCookieSessao, pedidoLocal, ROTAS_PUBLICAS, tokenConfere } from "./rotas/acesso.mjs"
 import { criarPonte } from "./ponte.mjs"
 import { criarPontePc } from "./ponte-pc.mjs"
+import { abrirSap, atenderAcaoSap } from "./sap-abrir.mjs"
 import { criarRotasPonte, ROTAS_PONTE_CHAVE } from "./rotas/ponte.mjs"
 import { arquivoMarca, configPublica, obterConfig, primeiroNome } from "./config.mjs"
 import { ehLoopback, enderecoDeEscuta, hostsAceitos, lerHosts, origemPermitida, origensAceitas } from "./origem.mjs"
@@ -133,7 +134,8 @@ const desenhosGdLocal = criarDesenhosGreendocs({ dados: DADOS, entrar: () => ent
 // No PC (Windows): o laço que atende os pedidos, ligado só com a url e a chave da ponte no cofre.
 const NUVEM = process.env.CENTRAL_PONTE_NUVEM === "1" || process.platform !== "win32"
 // noPc: a tela só oferece o que depende do Windows deste PC (Abrir SAP no menu Link rápido) fora da nuvem
-const CONFIG_PUBLICA = { ...configPublica(obterConfig()), noPc: !NUVEM }
+// sapPelaPonte: na nuvem, "Abrir SAP" pede ao PC pela ponte (07/12/2026)
+const CONFIG_PUBLICA = { ...configPublica(obterConfig()), noPc: !NUVEM, sapPelaPonte: NUVEM }
 // campainha (30/11/2026, decisão do usuário: o PC só coleta quando ele clica no site): a nuvem toca o tópico
 // secreto no ntfy (ponte.ntfy da configuração) e o PC, que assina o tópico, vem buscar o pedido
 const NTFY = obterConfig().ponte.ntfy
@@ -153,6 +155,8 @@ const acaoZeevVisita = atenderAcaoZeevVisita({ zeevVisita: zeevVisitaLocal })
 const acaoDemandas = atenderAcaoDemandas({ demandas: demandasLocal, ambiente: () => cofre.ambiente("demandas") })
 // depois de baixar, a lista das pastas vai de novo para a nuvem (os arquivos novos aparecem na aba Arquivos)
 const acaoGreendocs = atenderAcaoGreendocs({ desenhosGd: desenhosGdLocal, aoBaixar: () => { try { iniciarTarefa("arquivos") } catch { /* já rodando */ } } })
+// Abrir SAP logado pedido pela nuvem (Link rápido, 07/12/2026): o PC abre e loga com a senha do cofre
+const acaoSap = atenderAcaoSap({ abrir: () => abrirSap({ ambiente: () => cofre.ambiente("sap") }) })
 const pontePc = NUVEM ? null : criarPontePc({
   ntfy: NTFY,
   credenciais: () => cofre.ambiente("ponte"),
@@ -161,7 +165,7 @@ const pontePc = NUVEM ? null : criarPontePc({
   lerSnapshot: async fonte => { try { return JSON.parse((await fs.readFile(path.join(DADOS, "integracoes", fonte, "ultimo.json"), "utf8")).replace(/^﻿/, "")) } catch { return null } },
   alertasDe: alertasDaExecucao,
   // ações que a nuvem pede com dados (criar, abrir e editar demanda), feitas aqui com a senha do cofre deste PC
-  acoes: (tarefa, carga, extra) => (tarefa.startsWith("greendocs:") ? acaoGreendocs : tarefa.startsWith("zeev:visita-") ? acaoZeevVisita : tarefa.startsWith("zeev:") ? acaoZeevCompra : acaoDemandas)(tarefa, carga, extra),
+  acoes: (tarefa, carga, extra) => (tarefa === "sap:abrir" ? acaoSap : tarefa.startsWith("greendocs:") ? acaoGreendocs : tarefa.startsWith("zeev:visita-") ? acaoZeevVisita : tarefa.startsWith("zeev:") ? acaoZeevCompra : acaoDemandas)(tarefa, carga, extra),
 })
 if (pontePc) quandoTarefaTerminar((tarefa, info) => pontePc.aoTerminar(tarefa, info))
 
@@ -179,7 +183,7 @@ const ROTEADORES = [
     return true
   },
   // gravou ou apagou a url e a chave da ponte (PC): o laço lê o cofre de novo
-  criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, nuvem: NUVEM, aoMudarCredencial: id => { if (pontePc && (id === "ponte" || id === null)) pontePc.recarregar().catch(() => {}) } }),
+  criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, nuvem: NUVEM, ponte, aoMudarCredencial: id => { if (pontePc && (id === "ponte" || id === null)) pontePc.recarregar().catch(() => {}) } }),
   criarRotasZeevCompra({ zeevCompra, padroes: padroesCompra, armazem, auditar }),
   criarRotasMateriais({ materiais: criarMateriais({ dados: DADOS }), armazem, auditar, rascunho: rascunhoNovo }),
   criarRotasIntegracoes({ DADOS, auditar, cofre, entrarGreendocs, arquivoGreendocs, resumosFast, demandas }),

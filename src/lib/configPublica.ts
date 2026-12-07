@@ -17,6 +17,8 @@ export interface ConfigPublica {
   linksRapidos?: { rotulo: string; url: string }[]
   /** a Central está rodando no PC com Windows (na nuvem não vem ou vem false): libera "Abrir SAP" */
   noPc?: boolean
+  /** na nuvem: "Abrir SAP" pede ao PC do trabalho pela ponte */
+  sapPelaPonte?: boolean
 }
 
 let atual: ConfigPublica | null = null
@@ -36,7 +38,7 @@ export function config(): ConfigPublica {
 export const linksRapidos = (cfg: ConfigPublica = config()) => cfg.linksRapidos ?? []
 
 /** "Abrir SAP" só aparece na Central do PC: a nuvem não tem SAP GUI. */
-export const podeAbrirSap = (cfg: ConfigPublica = config()) => cfg.noPc === true
+export const podeAbrirSap = (cfg: ConfigPublica = config()) => cfg.noPc === true || cfg.sapPelaPonte === true
 
 const ROTULOS = {
   empresa: c => c.empresa.nome,

@@ -329,7 +329,12 @@ export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, aco
 
   async function ligar() {
     ligado = true
-    if (await obterCred()) comecar()
+    if (await obterCred()) {
+      comecar()
+      // ao subir (07/12/2026): pergunta à nuvem na hora. Sem isso, a coleta que morreu com o reinício do PC
+      // ficava "rodando" na nuvem até o prazo de 2 h, e o pedido que chegou com o PC fora esperava a campainha
+      tocou()
+    }
   }
 
   function desligar() {

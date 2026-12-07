@@ -1,4 +1,4 @@
-// Link rápido (07/12/2026): no topo, um menu com "Abrir SAP" (só na Central do PC) e os sites de uso diário.
+// Link rápido (07/12/2026): no topo, um menu com "Abrir SAP" (abre logado; na nuvem, no PC do trabalho pela ponte) e os sites de uso diário.
 // Os endereços vêm de linksRapidos em config/central.json (não ficam no código). No celular a mesma lista
 // entra no rodapé do menu ☰ (LinksRapidosCelular).
 
@@ -7,13 +7,13 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { abrirSap } from "@/lib/api"
-import { linksRapidos, podeAbrirSap } from "@/lib/configPublica"
+import { config, linksRapidos, podeAbrirSap } from "@/lib/configPublica"
 
 async function pedirSap() {
-  const id = toast.loading("Abrindo o SAP...")
+  const id = toast.loading(config().noPc ? "Abrindo o SAP e entrando..." : "Pedindo ao PC do trabalho para abrir o SAP e entrar...")
   try {
-    await abrirSap()
-    toast.success("SAP Logon aberto", { id })
+    const r = await abrirSap()
+    toast.success(r.jaEstava ? "O SAP já estava aberto e logado no PC" : "SAP aberto e logado no PC", { id })
   } catch (e) {
     toast.error(e instanceof Error ? e.message : "Não deu para abrir o SAP", { id })
   }

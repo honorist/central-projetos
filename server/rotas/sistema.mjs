@@ -15,12 +15,12 @@ import { abrirSap } from "../sap-abrir.mjs"
 
 let ultimoDiagnosticoVersoes = 0
 
-export function criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, nuvem = false, aoMudarCredencial = () => {} }) {
+export function criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, nuvem = false, ponte = null, aoMudarCredencial = () => {} }) {
   return async function rotasSistema(req, res, url, { a, b, c }) {
-    // menu Link rápido do topo (07/12/2026): abre a janela do SAP Logon neste PC
+    // menu Link rápido do topo (07/12/2026): abre o SAP logado neste PC (na nuvem, no PC pela ponte)
     if (a === "sap" && b === "abrir" && req.method === "POST") {
-      const r = await abrirSap({ nuvem })
-      responder(res, r.status, r.ok ? { ok: true } : { erro: r.erro })
+      const r = await abrirSap({ nuvem, ponte, ambiente: () => cofre.ambiente("sap") })
+      responder(res, r.status, r.ok ? { ok: true, jaEstava: r.jaEstava } : { erro: r.erro })
       return true
     }
 

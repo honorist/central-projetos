@@ -260,14 +260,16 @@ describe("fila de pedidos", () => {
     expect(ponte.estado().pedidos.find(x => x.tarefa === "demandas").situacao).toBe("rodando")
   })
 
-  it("cancelar tira o pendente; o que já está no PC não", () => {
+  it("cancelar tira o pendente e também o que já está no PC (07/12/2026); 'tudo' só os pendentes", () => {
     const ponte = nova({ agora: relogio() })
     ponte.enfileirar("sap")
     ponte.enfileirar("demandas")
     ponte.proximo() // sap foi para o PC
+    expect(ponte.cancelar("tudo")).toBe(true) // demandas, pendente
+    expect(ponte.estado().pedidos.find(x => x.tarefa === "sap").situacao).toBe("rodando")
+    expect(ponte.cancelar("sap")).toBe(true)
     expect(ponte.cancelar("sap")).toBe(false)
-    expect(ponte.cancelar("demandas")).toBe(true)
-    expect(ponte.cancelar("demandas")).toBe(false)
+    expect(ponte.estadosDasTarefas().sap).toBeUndefined()
     expect(ponte.proximo()).toBeNull()
   })
 

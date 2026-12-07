@@ -246,7 +246,20 @@ describe("campainha", () => {
     expect(esperas.slice(0, 4)).toEqual([5000, 10000, 20000, 40000])
     expect(m.logs.filter(l => /campainha/.test(l))).toHaveLength(2) // caiu, depois ouvindo
     expect(m.logs.join("\n")).not.toContain(TOPICO)
-    expect(rede.daNuvem()).toEqual([])
+    // só a pergunta de quando liga (07/12/2026); a campainha caída não gera outras
+    expect(rede.daNuvem().every(c => c.url.includes("/api/ponte/pedido"))).toBe(true)
+  })
+
+  it("ao ligar, pergunta à nuvem na hora dizendo que não roda nada (derruba a coleta que morreu no reinício)", async () => {
+    const rede = redeFalsa()
+    let pc
+    const m = montar({ rede, esperar: async () => { pc.desligar() } })
+    pc = m.pc
+    await pc.ligar()
+    await new Promise(r => setTimeout(r, 20))
+    const pergunta = rede.daNuvem().find(c => c.url.includes("/api/ponte/pedido"))
+    expect(pergunta?.url).toMatch(/rodando=$/)
+    pc.desligar()
   })
 
   it("recarregar lê o cofre de novo", async () => {

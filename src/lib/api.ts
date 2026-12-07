@@ -50,7 +50,7 @@ export const acessoEu = () => chamar<{ usuario: Usuario }>("/api/acesso/eu").the
 /** Nomes e endereços que a tela mostra (config/central.json do servidor), só com sessão. */
 export const lerConfigPublica = () => chamar<ConfigPublica>("/api/config")
 /** Menu Link rápido: abre a janela do SAP Logon no PC onde a Central roda (na nuvem o servidor recusa). */
-export const abrirSap = () => chamar<{ ok: boolean }>("/api/sap/abrir", postar({}))
+export const abrirSap = () => chamar<{ ok: boolean; jaEstava?: boolean }>("/api/sap/abrir", postar({}))
 export const entrar = (email: string, senha: string, continuar: boolean) =>
   chamar<{ usuario: Usuario }>("/api/acesso/entrar", postar({ email, senha, continuar })).then(r => r.usuario)
 /** Primeiro master: só funciona no próprio PC (o servidor recusa de fora). */
