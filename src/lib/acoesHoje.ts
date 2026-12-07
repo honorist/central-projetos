@@ -11,9 +11,10 @@ import { data, dinheiroUsd, textoUsd } from "./format"
 import { diasEntre, documentosDoUsuario, parDaRc, tarefaAtrasada } from "./vinculos"
 import { rotaDoc, rotaRc, rotaZeev } from "./links"
 import { config, regexPrimeiroNome } from "@/lib/configPublica"
+import { pedidosAbertos, quandoVisita, type PedidoVisita } from "./orientacoes"
 
-export type TipoAcao = "rc" | "zeev" | "gd" | "todo" | "email"
-export const NOME_TIPO: Record<TipoAcao, string> = { rc: "RC", zeev: "Zeev", gd: "GreenDocs", todo: "To-do", email: "Email" }
+export type TipoAcao = "rc" | "zeev" | "gd" | "todo" | "email" | "visita"
+export const NOME_TIPO: Record<TipoAcao, string> = { rc: "RC", zeev: "Zeev", gd: "GreenDocs", todo: "To-do", email: "Email", visita: "Visita" }
 
 /** o usuário, pelo primeiro nome de pessoas.eu (tarefa com ele de responsável continua "com você") */
 const eu = () => regexPrimeiroNome(config().pessoas.eu)
@@ -61,7 +62,7 @@ export function acaoDaTarefa(t: Tarefa, nomeProjeto: Map<string, string>, hoje: 
   return { chave: `todo:${t.id}`, tipo: "todo", codigo: "", titulo: t.titulo, projeto: t.projetoId ? nomeProjeto.get(t.projetoId) : undefined, situacao: t.prazo ? `prazo ${data(t.prazo)}` : "sem prazo", com: delegada, comVoce: !delegada, area: false, dias: atraso, prazo: t.prazo, tarefa: t }
 }
 
-export function acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes = [] }: { projetos: Projeto[]; snaps: Snapshots; tarefas: Tarefa[]; hoje: string; descartes?: Pick<Descarte, "tipo" | "chave">[] }): Acao[] {
+export function acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes = [], visitas = [] }: { projetos: Projeto[]; snaps: Snapshots; tarefas: Tarefa[]; hoje: string; descartes?: Pick<Descarte, "tipo" | "chave">[]; visitas?: PedidoVisita[] }): Acao[] {
   const out: Acao[] = []
   const nomeProjeto = new Map(projetos.map(p => [p.id, p.nome]))
 
@@ -115,6 +116,14 @@ export function acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes = [] }: 
     out.push(acaoDaTarefa(t, nomeProjeto, hoje))
   }
 
+  // pedidos de visita do formulário público (07/12/2026): com você até preparar no Zeev; "dias" = desde o pedido
+  for (const v of pedidosAbertos(visitas)) {
+    out.push({
+      chave: `visita:${v.id}`, tipo: "visita", codigo: "Visita", titulo: `${v.empresa}: ${v.visitantes.length} visitante${v.visitantes.length === 1 ? "" : "s"}`,
+      situacao: `${quandoVisita(v)}, preparar no Zeev`, comVoce: true, area: false, dias: diasEntre(v.criadoEm.slice(0, 10), hoje), prazo: v.dataInicio, rota: "/orientacoes/pedidos",
+    })
+  }
+
   // e-mails saíram desta lista (pedido do usuário, 02/12/2026); continuam na Agenda/emails
   // o que o usuário tirou da lista (botão em cada linha) não volta: descarte "acao-hoje" com a chave da ação
   const tiradas = chavesTiradas(descartes)
@@ -146,7 +155,7 @@ export function agruparPorPessoa(acoes: Acao[]): Grupo[] {
   return gs.sort((a, b) => Number(b.comVoce) - Number(a.comVoce) || (b.maisAntigo ?? 0) - (a.maisAntigo ?? 0))
 }
 
-const TITULO_SISTEMA: Record<TipoAcao, string> = { rc: "RCs dos meus projetos", zeev: "Zeev", gd: "GreenDocs: comigo e termos", todo: "To-do", email: "Emails importantes" }
+const TITULO_SISTEMA: Record<TipoAcao, string> = { rc: "RCs dos meus projetos", zeev: "Zeev", gd: "GreenDocs: comigo e termos", todo: "To-do", email: "Emails importantes", visita: "Pedidos de visita" }
 /** Por sistema: RC, Zeev, GreenDocs e To-do, nessa ordem (o To-do aparece mesmo vazio, para o campo de nova tarefa). */
 export function agruparPorSistema(acoes: Acao[]): Grupo[] {
   return (["rc", "zeev", "gd", "todo"] as TipoAcao[]).map(t => ({ chave: t, titulo: TITULO_SISTEMA[t], comVoce: t === "todo", area: false, acoes: acoes.filter(a => a.tipo === t) }))

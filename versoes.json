@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.10.0",
+    "data": "2026-12-07",
+    "titulo": "Orientações para terceiros e visitantes",
+    "itens": [
+      "Nova aba Orientações com as páginas de Emissão de crachá e de Visita, que antes ficavam no Notion.",
+      "Cada página tem um passo a passo numerado, com prazos, faixas de atenção, contatos clicáveis e documentos para baixar.",
+      "O link público abre sem login e mostra só a página: quem recebe não consegue entrar no resto da Central.",
+      "Editar muda textos, etapas, blocos, contatos, endereço e anexos; Ver como o visitante vê mostra o resultado antes de salvar.",
+      "O formulário Solicitar visita manda o pedido para a aba Pedidos de visita e para O que pede ação, na tela Hoje.",
+      "Preparar no Zeev abre o Acesso Visitantes já preenchido no Chrome do PC e para antes do envio; quem envia é você."
+    ]
+  },
+  {
     "versao": "0.9.0",
     "data": "2026-12-07",
     "titulo": "Link rápido no topo",

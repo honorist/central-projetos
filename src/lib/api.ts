@@ -595,3 +595,24 @@ export const preencherCompra = (rc: RcZeev, projetoId: string, pep: string) =>
   chamar<{ ok: boolean; preenchidos: string[]; vazios: string[]; erros?: string[]; aviso_final?: string }>("/api/zeev/compra/preencher", { ...postar({ rc, projetoId, pep }), signal: LONGO() })
 export const lerPadroesCompra = () => chamar<PadroesCompra>("/api/zeev/compra/padroes")
 export const gravarPadroesCompra = (p: PadroesCompra) => chamar<PadroesCompra>("/api/zeev/compra/padroes", { method: "PUT", body: JSON.stringify(p) })
+
+// --- Orientações (07/12/2026): páginas públicas de crachá e de visita, anexos e pedidos de visita no Zeev ---
+type ResultadoZeevVisita = { ok: boolean; erros?: string[]; avisos?: string[]; resumo?: { rotulo: string; valor: string }[]; vazios?: string[]; aviso_final?: string }
+
+/** Página (ori_cracha, ori_visita) ou padrões do Zeev (ori_zeev); null se ainda não existe. */
+export async function lerOrientacao<T>(id: string): Promise<T | null> {
+  try { return await chamar<T>(`/api/orientacoes/${id}`) } catch (e) {
+    if (e instanceof Error && /não encontrado/i.test(e.message)) return null
+    throw e
+  }
+}
+/** Grava com a versão lida (409 se outra aba gravou depois); sem versão (registro novo) grava direto. */
+export const salvarOrientacao = <T extends { id: string; atualizadoEm?: string }>(reg: T) =>
+  chamar<T>(`/api/orientacoes/${reg.id}`, { method: "PUT", body: JSON.stringify(reg.atualizadoEm ? { dados: reg, versao: reg.atualizadoEm } : { dados: reg, forcar: true }) })
+export const anexosOrientacao = (id: string) => chamar<{ nome: string; tamanho: number; modificadoEm: string }[]>(`/api/orientacoes/${id}/anexos`)
+export const enviarAnexoOrientacao = (id: string, nome: string, base64: string) =>
+  chamar<{ nome: string }>(`/api/orientacoes/${id}/anexo`, { method: "POST", body: JSON.stringify({ nome, base64 }), signal: AbortSignal.timeout(180000) })
+export const removerAnexoOrientacao = (id: string, nome: string) => chamar<void>(`/api/orientacoes/${id}/anexo/${encodeURIComponent(nome)}`, { method: "DELETE" })
+/** Confere (validar) ou abre o Chrome do PC com o Acesso Visitantes preenchido e parado antes do envio. */
+export const visitaNoZeev = (id: string, validar: boolean) =>
+  chamar<ResultadoZeevVisita>(`/api/visitas/${id}/zeev`, { method: "POST", body: JSON.stringify({ validar }), signal: AbortSignal.timeout(240000) })

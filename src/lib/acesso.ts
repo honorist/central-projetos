@@ -55,7 +55,7 @@ export function problemaDaSenha(senha: string, repetir: string): string {
 export const ROTULO_PAPEL: Record<Papel, string> = { master: "Master", editor: "Edita tudo", leitor: "Só lê" }
 
 /** Telas que o master libera por usuário: as mesmas do menu (src/App.tsx) e do servidor (ABAS_CENTRAL). */
-export const IDS_TELAS = ["hoje", "projetos", "estudos", "documentos", "status", "zeev", "financeiro", "terceiros", "demandas", "alocados", "tarefas", "reunioes", "integracoes"] as const
+export const IDS_TELAS = ["hoje", "projetos", "estudos", "documentos", "status", "zeev", "financeiro", "terceiros", "demandas", "alocados", "orientacoes", "tarefas", "reunioes", "integracoes"] as const
 export type IdTela = (typeof IDS_TELAS)[number]
 
 // Fonte única das telas do menu (04/12/2026): o App monta as abas daqui e o servidor é conferido por teste.
@@ -71,6 +71,8 @@ export const TELAS_MENU: readonly { id: IdTela; rotulo: string; grupo: string; a
   { id: "terceiros", rotulo: "Rainbow", grupo: "Acompanhar", atalho: "r" },
   { id: "demandas", rotulo: "Demandas", grupo: "Acompanhar" },
   { id: "alocados", rotulo: "Alocados", grupo: "Acompanhar", atalho: "a" },
+  // páginas públicas de crachá e de visita e os pedidos de visita (07/12/2026)
+  { id: "orientacoes", rotulo: "Orientações", grupo: "Acompanhar", atalho: "o" },
   { id: "tarefas", rotulo: "Tarefas", grupo: "Anotações", atalho: "t" },
   { id: "reunioes", rotulo: "Mapa mental", grupo: "Anotações", atalho: "m" },
   { id: "integracoes", rotulo: "Configurar", grupo: "Configurar", atalho: "i" },

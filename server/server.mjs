@@ -33,7 +33,10 @@ import { paginaGeral, paginaOrganograma, paraOrganograma } from "./organograma-p
 import { criarFotos } from "./reports-fotos.mjs"
 import { backupSemanal, criarCofre } from "./cofre.mjs"
 import { criarPcs } from "./pcs.mjs"
-import { criarAnexosApp, criarAnexosFel } from "./anexos-fel.mjs"
+import { criarAnexosApp, criarAnexosFel, criarAnexosOrientacao } from "./anexos-fel.mjs"
+import { criarRotasOrientacoes } from "./rotas/orientacoes.mjs"
+import { criarLimite, PAGINAS } from "./orientacoes.mjs"
+import { atenderAcaoZeevVisita, criarZeevVisita, criarZeevVisitaPelaPonte } from "./zeev-visita.mjs"
 import { criarQuadros } from "./quadros.mjs"
 import { criarDemandas } from "./demandas.mjs"
 import { atenderAcaoDemandas, criarDemandasPelaPonte } from "./demandas-nuvem.mjs"
@@ -143,6 +146,10 @@ const desenhosGd = ponte ? criarDesenhosPelaPonte({ ponte }) : desenhosGdLocal
 // Nova compra no Zeev: na nuvem validar e preencher vão pela ponte (o MCP e o Chrome só existem no PC)
 const zeevCompra = ponte ? criarZeevCompraPelaPonte({ ponte, local: zeevCompraLocal }) : zeevCompraLocal
 const acaoZeevCompra = atenderAcaoZeevCompra({ zeevCompra: zeevCompraLocal })
+// pedido de visita no Zeev (Orientações, 07/12/2026): mesmo caminho da compra, processo Acesso Visitantes
+const zeevVisitaLocal = criarZeevVisita()
+const zeevVisita = ponte ? criarZeevVisitaPelaPonte({ ponte }) : zeevVisitaLocal
+const acaoZeevVisita = atenderAcaoZeevVisita({ zeevVisita: zeevVisitaLocal })
 const acaoDemandas = atenderAcaoDemandas({ demandas: demandasLocal, ambiente: () => cofre.ambiente("demandas") })
 // depois de baixar, a lista das pastas vai de novo para a nuvem (os arquivos novos aparecem na aba Arquivos)
 const acaoGreendocs = atenderAcaoGreendocs({ desenhosGd: desenhosGdLocal, aoBaixar: () => { try { iniciarTarefa("arquivos") } catch { /* já rodando */ } } })
@@ -154,13 +161,16 @@ const pontePc = NUVEM ? null : criarPontePc({
   lerSnapshot: async fonte => { try { return JSON.parse((await fs.readFile(path.join(DADOS, "integracoes", fonte, "ultimo.json"), "utf8")).replace(/^﻿/, "")) } catch { return null } },
   alertasDe: alertasDaExecucao,
   // ações que a nuvem pede com dados (criar, abrir e editar demanda), feitas aqui com a senha do cofre deste PC
-  acoes: (tarefa, carga, extra) => (tarefa.startsWith("greendocs:") ? acaoGreendocs : tarefa.startsWith("zeev:") ? acaoZeevCompra : acaoDemandas)(tarefa, carga, extra),
+  acoes: (tarefa, carga, extra) => (tarefa.startsWith("greendocs:") ? acaoGreendocs : tarefa.startsWith("zeev:visita-") ? acaoZeevVisita : tarefa.startsWith("zeev:") ? acaoZeevCompra : acaoDemandas)(tarefa, carga, extra),
 })
 if (pontePc) quandoTarefaTerminar((tarefa, info) => pontePc.aoTerminar(tarefa, info))
 
 const ROTEADORES = [
   // primeiro: /api/acesso nunca pode cair na rota genérica das coleções
   criarRotasAcesso({ acesso, auditar }),
+  // páginas de orientação (crachá e visita): /api/publico/ abre sem login e para aqui (nunca cai em outro roteador);
+  // anexos das páginas e "Preparar no Zeev" só com sessão
+  criarRotasOrientacoes({ armazem, auditar, anexos: criarAnexosOrientacao(DADOS), limite: criarLimite(), atrasDeProxy: !ehLoopback(enderecoDeEscuta()), zeevVisita }),
   criarRotasPonte({ ponte, pontePc, auditar }),
   // nomes e endereços que a tela mostra (config/central.json lida na subida), só com sessão
   async (req, res, _url, { a }) => {
@@ -303,6 +313,8 @@ function portao(req, res, url) {
   if (rotaAcesso && ROTAS_PUBLICAS.has(b)) return null
   // rotas da ponte que respondem pela chave (a rota confere): a sessão nunca vale nelas
   if (api && a === "ponte" && ROTAS_PONTE_CHAVE.has(b)) return null
+  // páginas de orientação para terceiros (07/12/2026): só o que criarRotasOrientacoes responde sob /api/publico/
+  if (api && a === "publico") return null
   if (!api && !PAGINA_PROTEGIDA.test(url.pathname)) return null
   const usuario = quemPede(req)
   if (!usuario) {
@@ -404,6 +416,17 @@ async function despachar(req, res, url) {
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     })
+    res.end(conteudo)
+  } else if (req.method === "GET" && /^\/orientacoes\/[a-z]+\/?$/.test(url.pathname)) {
+    // página pública de orientação (crachá ou visita): o bundle próprio dela, nunca o app da Central
+    const slug = url.pathname.split("/")[2]
+    if (!Object.hasOwn(PAGINAS, slug)) return responder(res, 404, { erro: "Página não encontrada" })
+    let conteudo
+    try { conteudo = await lerDist(path.join(DIST, "orientacoes.html")) } catch {
+      res.writeHead(503, { "Content-Type": "text/plain; charset=utf-8" })
+      return res.end("Página não compilada. Rode: npm run build")
+    }
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" })
     res.end(conteudo)
   } else if (req.method === "GET" && /^\/fel(\/|$)/.test(url.pathname)) {
     // app Gestão FEL de um estudo (/fel/?estudo=<FAST>), aberto pelo botão na página do estudo

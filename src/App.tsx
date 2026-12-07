@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react"
-import { AlertTriangle, ChartColumn, ShieldAlert, Check, CheckSquare, Loader2, ClipboardList, FileText, FolderKanban, HardHat, Lightbulb, Moon, Network, PlugZap, Presentation, Rows3, Rows4, Search, Settings2, Sun, Sunrise, TreePine, UsersRound, Wallet, WifiOff, Workflow, Wrench } from "lucide-react"
+import { AlertTriangle, ChartColumn, IdCard, ShieldAlert, Check, CheckSquare, Loader2, ClipboardList, FileText, FolderKanban, HardHat, Lightbulb, Moon, Network, PlugZap, Presentation, Rows3, Rows4, Search, Settings2, Sun, Sunrise, TreePine, UsersRound, Wallet, WifiOff, Workflow, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ErroDaAba } from "@/components/ErroDaAba"
@@ -52,6 +52,7 @@ const IntegracoesView = abaPreguicosa(() => import("@/components/Paineis").then(
 const ReunioesView = abaPreguicosa(() => import("@/components/ReunioesView").then(m => ({ default: m.ReunioesView })))
 const PessoasView = abaPreguicosa(() => import("@/components/PessoasView").then(m => ({ default: m.PessoasView })))
 const AppsView = abaPreguicosa(() => import("@/components/AppsProjeto").then(m => ({ default: m.AppsView })))
+const TelaOrientacoes = abaPreguicosa(() => import("@/components/orientacoes/TelaOrientacoes").then(m => ({ default: m.TelaOrientacoes })))
 const ReportsView = abaPreguicosa(() => import("@/components/ReportsView").then(m => ({ default: m.ReportsView })))
 
 // As telas (id, nome e destino) têm uma fonte só, TELAS_MENU em lib/acesso (04/12/2026); aqui entra só o ícone.
@@ -60,7 +61,7 @@ const ReportsView = abaPreguicosa(() => import("@/components/ReportsView").then(
 // A Agenda saiu do menu, mas a tela continua: os links "agenda completa" e "ver a Agenda" levam a ela.
 const ICONE_TELA: Record<IdTela, typeof Sunrise> = {
   hoje: Sunrise, projetos: FolderKanban, estudos: Lightbulb, documentos: FileText, status: Presentation, zeev: Workflow,
-  financeiro: Wallet, terceiros: HardHat, demandas: Wrench, alocados: ClipboardList, tarefas: CheckSquare, reunioes: Network, integracoes: PlugZap,
+  financeiro: Wallet, terceiros: HardHat, demandas: Wrench, alocados: ClipboardList, orientacoes: IdCard, tarefas: CheckSquare, reunioes: Network, integracoes: PlugZap,
 }
 const ABAS = TELAS_MENU.map(t => ({ ...t, icone: ICONE_TELA[t.id] }))
 
@@ -445,6 +446,8 @@ function Central({ usuario }: { usuario: Usuario }) {
               <TerceirosView contrato={rota[1]} />
             ) : aba === "integracoes" ? (
               <IntegracoesView sub={rota[1]} />
+            ) : aba === "orientacoes" ? (
+              <TelaOrientacoes sub={rota[1]} />
             ) : aba === "reunioes" ? (
               <ReunioesView rota={rota} />
             ) : (

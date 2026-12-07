@@ -129,7 +129,7 @@ function exigirSenha(senha) {
 }
 
 /** Telas do menu (ids de src/App.tsx), na ordem do menu: o que o master pode liberar para cada usuário (03/12/2026). */
-export const ABAS_CENTRAL = Object.freeze(["hoje", "projetos", "estudos", "documentos", "status", "zeev", "financeiro", "terceiros", "demandas", "alocados", "tarefas", "reunioes", "integracoes"])
+export const ABAS_CENTRAL = Object.freeze(["hoje", "projetos", "estudos", "documentos", "status", "zeev", "financeiro", "terceiros", "demandas", "alocados", "orientacoes", "tarefas", "reunioes", "integracoes"])
 /** Papéis que a tela Usuários cria ou troca (o master só nasce pelo criarMaster). */
 export const PAPEIS_CRIAVEIS = Object.freeze(["editor", "leitor"])
 

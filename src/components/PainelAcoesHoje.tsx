@@ -4,7 +4,7 @@
 // rascunho de cobrança do bloco) ou Por sistema. Contas em lib/acoesHoje.
 
 import { useState, type ReactNode } from "react"
-import { AlarmClock, Check, EyeOff, FileClock, Mail, Receipt, Undo2, Workflow } from "lucide-react"
+import { AlarmClock, Check, EyeOff, FileClock, IdCard, Mail, Receipt, Undo2, Workflow } from "lucide-react"
 import { toast } from "sonner"
 import { useShallow } from "zustand/react/shallow"
 import type { Cobranca } from "@/lib/cobranca"
@@ -28,9 +28,9 @@ type Visao = "lista" | "pessoa" | "sistema"
 type Filtro = TipoAcao | "tudo"
 
 const ICONE: Record<TipoAcao, ReactNode> = {
-  rc: <Receipt className="size-3.5" />, zeev: <Workflow className="size-3.5" />, gd: <FileClock className="size-3.5" />, todo: <AlarmClock className="size-3.5" />, email: <Mail className="size-3.5" />,
+  rc: <Receipt className="size-3.5" />, zeev: <Workflow className="size-3.5" />, gd: <FileClock className="size-3.5" />, todo: <AlarmClock className="size-3.5" />, email: <Mail className="size-3.5" />, visita: <IdCard className="size-3.5" />,
 }
-const COR_TIPO: Record<TipoAcao, string> = { rc: "text-[var(--selo-info-texto)]", zeev: "text-[#7E4E9B]", gd: "text-[var(--marca-verde-escuro)]", todo: "text-[var(--marca-carvao)]", email: "text-[var(--selo-info-texto)]" }
+const COR_TIPO: Record<TipoAcao, string> = { rc: "text-[var(--selo-info-texto)]", zeev: "text-[#7E4E9B]", gd: "text-[var(--marca-verde-escuro)]", todo: "text-[var(--marca-carvao)]", email: "text-[var(--selo-info-texto)]", visita: "text-[var(--marca-verde-escuro)]" }
 
 /** Dias parado: número solto, cor pela gravidade e um traço à esquerda (sem bolinha). */
 function DiasParado({ dias, todo }: { dias?: number; todo?: boolean }) {
@@ -59,7 +59,7 @@ const TagQuem = ({ area }: { area: boolean }) => (
 )
 
 export function PainelAcoesHoje() {
-  const { projetos, snaps, tarefas, pessoas, salvar, descartes, criar, remover } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps, tarefas: s.tarefas, pessoas: s.pessoas, salvar: s.salvar, descartes: s.descartes, criar: s.criar, remover: s.remover })))
+  const { projetos, snaps, tarefas, pessoas, salvar, descartes, criar, remover, visitas } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps, tarefas: s.tarefas, pessoas: s.pessoas, salvar: s.salvar, descartes: s.descartes, criar: s.criar, remover: s.remover, visitas: s.visitas })))
   const [verTiradas, setVerTiradas] = useState(false)
   const [visao, setVisao] = useLembrado<Visao>("hoje-acoes-visao", "lista")
   const [filtro, setFiltro] = useState<Filtro>("tudo")
@@ -77,7 +77,7 @@ export function PainelAcoesHoje() {
   }
   const { historico, anterior } = useHistoricoCobranca()
   const hoje = hojeISO()
-  const acoes = acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes })
+  const acoes = acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes, visitas })
   // em US$ com R$ no mouse; sem câmbio do dia, por moeda (29/11/2026)
   const semPedido = rcsDoHoje(projetos, snaps.sap, hoje).total
   const temSemPedido = Object.values(semPedido.porMoeda).some(v => v > 0)
@@ -93,7 +93,7 @@ export function PainelAcoesHoje() {
   }
   const concluir = (a: Acao) => a.tarefa && salvar("tarefas", { ...a.tarefa, status: "Feito", concluidaEm: hoje })
   // tirar da lista (02/12/2026): some daqui e não volta (fica nos descartes, vale em qualquer aparelho); dá para desfazer
-  const tiradas = acoesTiradas({ projetos, snaps, tarefas, hoje, descartes })
+  const tiradas = acoesTiradas({ projetos, snaps, tarefas, hoje, descartes, visitas })
   const tirar = async (a: Acao) => {
     const d = await criar("descartes", { tipo: "acao-hoje", chave: a.chave, titulo: `${a.codigo ? `${a.codigo} · ` : ""}${a.titulo}` })
     if (d) toast.success("Tirado da lista", { description: a.titulo, action: { label: "Desfazer", onClick: () => void remover("descartes", d.id) } })

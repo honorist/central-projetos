@@ -13,6 +13,12 @@ export const criarAnexosFel = dados => criarAnexos(dados, { nome: "gestaofel-ane
 /** Anexos das APPs (evidência da prevenção): dados/apps-anexos/<id da APP>/, com as mesmas regras. */
 export const criarAnexosApp = dados => criarAnexos(dados, { nome: "apps-anexos", reId: /^app_[a-z0-9]+$/, invalido: "APP inválida." })
 
+/**
+ * Anexos das páginas de orientação (crachá e visita): dados/orientacoes-anexos/<ori_cracha|ori_visita>/.
+ * Tudo o que estiver aqui sai sem login na página pública: só arquivos para terceiros.
+ */
+export const criarAnexosOrientacao = dados => criarAnexos(dados, { nome: "orientacoes-anexos", reId: /^ori_(cracha|visita)$/, invalido: "Página inválida." })
+
 function criarAnexos(dados, { nome: nomePasta, reId, invalido }) {
   const raiz = path.join(dados, nomePasta)
 

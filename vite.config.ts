@@ -16,6 +16,16 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "src"),
     },
   },
+  // duas entradas: o app da Central e a página pública de orientação (/orientacoes/<slug>, sem login), que
+  // compila só o que ela importa (página, formulário de visita e o CSS), nunca o app
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(import.meta.dirname, "index.html"),
+        orientacoes: path.resolve(import.meta.dirname, "orientacoes.html"),
+      },
+    },
+  },
   server: {
     port: 5310,
     proxy: { "/api": "http://127.0.0.1:4310" },

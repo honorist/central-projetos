@@ -7,6 +7,7 @@ import * as api from "@/lib/api"
 import type {
   AnaliseApp, Base, Cliente, Cobrado, Colecao, Conflito, Descarte, Fixado, Nota, Pessoa, Projeto, ReportMensal, Semana, Snapshots, StatusIntegracoes, Tarefa, Visao,
 } from "@/lib/tipos"
+import type { PedidoVisita } from "@/lib/orientacoes"
 
 type Mapa = {
   projetos: Projeto
@@ -21,9 +22,10 @@ type Mapa = {
   reports: ReportMensal
   apps: AnaliseApp
   cobrancas: Cobrado
+  visitas: PedidoVisita
 }
 
-const COLECOES: Colecao[] = ["projetos", "tarefas", "notas", "pessoas", "visoes", "descartes", "semanas", "fixados", "clientes", "reports", "apps", "cobrancas"]
+const COLECOES: Colecao[] = ["projetos", "tarefas", "notas", "pessoas", "visoes", "descartes", "semanas", "fixados", "clientes", "reports", "apps", "cobrancas", "visitas"]
 const FONTES = ["sap", "zeev", "greendocs", "alocados", "engv10", "outlook", "rainbow", "demandas", "cronogramas"] as const
 
 export interface ConflitoEdicao {
@@ -47,6 +49,8 @@ interface Estado {
   reports: ReportMensal[]
   apps: AnaliseApp[]
   cobrancas: Cobrado[]
+  /** pedidos de visita do formulário público (Orientações); as páginas em si são lidas pela aba */
+  visitas: PedidoVisita[]
   conflitosArquivo: Conflito[]
   conflitoEdicao: ConflitoEdicao | null
   snaps: Snapshots
@@ -141,6 +145,7 @@ export const useCentral = create<Estado>((set, get) => {
     reports: [],
     apps: [],
     cobrancas: [],
+    visitas: [],
     conflitosArquivo: [],
     conflitoEdicao: null,
     snaps: SNAPS_VAZIOS,

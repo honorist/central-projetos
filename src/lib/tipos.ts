@@ -202,7 +202,7 @@ export interface Descarte extends Base {
   de?: string
 }
 
-export type Colecao = "projetos" | "tarefas" | "notas" | "pessoas" | "visoes" | "descartes" | "semanas" | "fixados" | "clientes" | "reports" | "apps" | "cobrancas"
+export type Colecao = "projetos" | "tarefas" | "notas" | "pessoas" | "visoes" | "descartes" | "semanas" | "fixados" | "clientes" | "reports" | "apps" | "cobrancas" | "visitas"
 
 /**
  * Uma cobrança montada na Central (29/11/2026). "Enviada" não é gravado: sai dos Itens Enviados

@@ -16,6 +16,8 @@ fs.mkdirSync(path.join(dist, "assets"), { recursive: true })
 fs.writeFileSync(path.join(dist, "index.html"), '<!doctype html><html><head><script type="module" src="/assets/index-abc123.js"></script></head><body>central de teste</body></html>')
 fs.writeFileSync(path.join(dist, "assets", "index-abc123.js"), "console.log('indice')")
 fs.writeFileSync(path.join(dist, "assets", "Aba-def456.js"), "console.log('aba')")
+// a página pública de orientação (bundle próprio, sem o app)
+fs.writeFileSync(path.join(dist, "orientacoes.html"), "<!doctype html><html><body>orientacao publica</body></html>")
 // segredo da sessão e token interno da Central de teste (CENTRAL_LOCAL), fora da pasta de dados
 const local = path.join(tmp, "local")
 const MASTER = { email: "master@teste.com", nome: "Master", senha: "senha-do-master-1" }
@@ -117,7 +119,7 @@ describe("servidor (fumaça)", () => {
   })
   it("dist inteiro em memória na subida: o chunk responde mesmo depois de sumir do disco", async () => {
     const log = () => fs.readdirSync(path.join(tmp, "logs")).filter(n => n.endsWith(".jsonl")).map(n => fs.readFileSync(path.join(tmp, "logs", n), "utf8")).join("")
-    await esperar(() => fs.existsSync(path.join(tmp, "logs")) && /dist em memória: 3 arquivo/.test(log()))
+    await esperar(() => fs.existsSync(path.join(tmp, "logs")) && /dist em memória: 4 arquivo/.test(log()))
     fs.rmSync(path.join(dist, "assets", "Aba-def456.js"))
     const r = await pedir("GET", "/assets/Aba-def456.js")
     expect(r.status).toBe(200)
@@ -487,5 +489,76 @@ describe("compra no Zeev: quem pode (03/12/2026)", () => {
   it("gerar sem projeto conhecido: 404", async () => {
     const r = await pedir("POST", "/api/zeev/compra/gerar", JSON.stringify({ projetoId: "p_naoexiste", tipo: "servico", itens: [] }))
     expect(r.status).toBe(404)
+  })
+})
+
+describe("orientações públicas (crachá e visita)", () => {
+  const PNG = Buffer.from("89504e470d0a1a0a", "hex").toString("base64")
+  const amanha = new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10)
+  const pedido = { empresa: "Empresa X", solicitante: { nome: "Ana Souza", email: "ana@x.com" }, dataInicio: amanha, horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: true, motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", estrangeiro: false, email: "ana@x.com" }] }
+
+  it("antes de publicar: a página abre (bundle próprio) e o conteúdo dá 404; slug inválido dá 404", async () => {
+    const pag = await fetch(`http://127.0.0.1:${porta}/orientacoes/cracha`)
+    expect(pag.status).toBe(200)
+    expect(await pag.text()).toContain("orientacao publica")
+    expect((await fetch(`http://127.0.0.1:${porta}/orientacoes/outra`)).status).toBe(404)
+    expect((await comCookie("", "GET", "/api/publico/orientacoes/cracha")).status).toBe(404)
+    expect((await comCookie("", "GET", "/api/publico/orientacoes/ori_zeev")).status).toBe(404)
+  })
+
+  it("orientações só se editam com login e com o esquema; não se criam por POST", async () => {
+    expect((await comCookie("", "PUT", "/api/orientacoes/ori_cracha", { dados: { titulo: "x" }, forcar: true })).status).toBe(401)
+    expect((await comCookie(cookieMaster, "POST", "/api/orientacoes", { dados: { titulo: "x" } })).status).toBe(400)
+    expect((await comCookie(cookieMaster, "PUT", "/api/orientacoes/ori_outra", { dados: { titulo: "x" }, forcar: true })).status).toBe(400)
+    expect((await comCookie(cookieMaster, "PUT", "/api/orientacoes/ori_cracha", { dados: { titulo: "x", campoNovo: 1 }, forcar: true })).status).toBe(400)
+    const ok = await comCookie(cookieMaster, "PUT", "/api/orientacoes/ori_cracha", { dados: { titulo: "Crachá", etapas: [{ titulo: "Credenciamento", prazo: "antes" }], secoes: [], anexos: [{ nome: "foto.png" }] }, forcar: true })
+    expect(ok.status).toBe(200)
+    await comCookie(cookieMaster, "PUT", "/api/orientacoes/ori_zeev", { dados: { matricula: "123", nomeSolicitante: "Fulano", aprovador1: "Chefe", tipoEpi: "Completa" }, forcar: true })
+    await comCookie(cookieMaster, "PUT", "/api/orientacoes/ori_visita", { dados: { titulo: "Visita", formularioVisita: true }, forcar: true })
+  })
+
+  it("publicada: sem login lê o conteúdo e os anexos permitidos, nunca os padrões do Zeev", async () => {
+    const r = await comCookie("", "GET", "/api/publico/orientacoes/cracha")
+    expect(r.status).toBe(200)
+    const p = await r.json()
+    expect(p.titulo).toBe("Crachá")
+    expect(p.id).toBeUndefined()
+    expect(JSON.stringify(p)).not.toContain("123")
+    // anexo: só a página do anexo, só tipo de documento ou imagem, sem caminho livre
+    expect((await comCookie(cookieMaster, "POST", "/api/orientacoes/ori_cracha/anexo", { nome: "foto.png", base64: PNG })).status).toBe(201)
+    expect((await comCookie(cookieMaster, "POST", "/api/orientacoes/ori_cracha/anexo", { nome: "pagina.html", base64: PNG })).status).toBe(400)
+    expect((await comCookie("", "POST", "/api/orientacoes/ori_cracha/anexo", { nome: "foto.png", base64: PNG })).status).toBe(401)
+    const img = await comCookie("", "GET", "/api/publico/orientacoes/cracha/anexo/foto.png")
+    expect(img.status).toBe(200)
+    expect(img.headers.get("content-type")).toBe("image/png")
+    expect((await comCookie("", "GET", "/api/publico/orientacoes/visita/anexo/foto.png")).status).toBe(404)
+    expect((await comCookie("", "GET", "/api/publico/orientacoes/cracha/anexo/..%2F..%2Fusuarios.json")).status).toBe(404)
+    expect((await comCookie("", "GET", "/api/publico/orientacoes/cracha/anexo/foto.png/x")).status).toBe(404)
+  })
+
+  it("sem login, nada além das rotas públicas: API, lista de pedidos e Zeev continuam fechados", async () => {
+    for (const rota of ["/api/projetos", "/api/orientacoes", "/api/orientacoes/ori_zeev", "/api/visitas", "/api/orientacoes/ori_cracha/anexos", "/api/config"]) {
+      expect((await comCookie("", "GET", rota)).status, rota).toBe(401)
+    }
+    expect((await comCookie("", "POST", "/api/visitas/vis_x/zeev", { validar: true })).status).toBe(401)
+    expect((await comCookie("", "GET", "/api/publico/projetos")).status).toBe(404)
+    expect((await comCookie("", "GET", "/api/publico/")).status).toBe(404)
+    expect((await comCookie("", "POST", "/api/publico/orientacoes/cracha", {})).status).toBe(404)
+  })
+
+  it("pedido de visita: valida, grava como novo, isca responde sem gravar e o limite por IP dá 429", async () => {
+    expect((await comCookie("", "POST", "/api/publico/visita", { ...pedido, visitantes: [] })).status).toBe(400)
+    expect((await comCookie("", "POST", "/api/publico/visita", { ...pedido, dataInicio: "2020-01-01" })).status).toBe(400)
+    // sem X-Central: recusado como qualquer escrita de fora
+    expect((await fetch(`http://127.0.0.1:${porta}/api/publico/visita`, { method: "POST", body: JSON.stringify(pedido), headers: { "Content-Type": "text/plain" } })).status).toBe(403)
+    expect((await comCookie("", "POST", "/api/publico/visita", { ...pedido, site: "spam" })).status).toBe(201)
+    expect((await comCookie("", "POST", "/api/publico/visita", pedido)).status).toBe(201)
+    const lista = await (await comCookie(cookieMaster, "GET", "/api/visitas")).json()
+    expect(lista.registros).toHaveLength(1)
+    expect(lista.registros[0]).toMatchObject({ empresa: "Empresa X", estado: "novo" })
+    expect((await comCookie(cookieMaster, "POST", "/api/visitas", { dados: pedido })).status).toBe(400)
+    const codigos = []
+    for (let i = 0; i < 5; i++) codigos.push((await comCookie("", "POST", "/api/publico/visita", pedido)).status)
+    expect(codigos).toContain(429)
   })
 })

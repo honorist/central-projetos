@@ -3,6 +3,8 @@
 // TypeScript, mas o servidor é quem grava: scripts, outro PC e chamadas à mão passam por aqui).
 // Valor null é aceito em qualquer campo: é como o cliente diz "apague este campo".
 
+import { validarOrientacao, validarVisita } from "./orientacoes.mjs"
+
 export const ETAPAS_NORMA = ["Estudo", "Planejamento", "Suprimentos", "Engenharia", "Implantação", "Comissionamento", "Encerramento"]
 export const FASES = ["Ideia", "FEL 1", "FEL 2", "FEL 3", "Execução", "Comissionamento", "Encerrado"]
 export const STATUS_PROJETO = ["Planejado", "Em andamento", "Atenção", "Parado", "Concluído", "Cancelado"]
@@ -107,4 +109,5 @@ export function validar(esquema, dados, { nomeObrigatorio = "nome" } = {}) {
 export const validarProjeto = dados => validar(PROJETO, dados)
 
 /** Validador por coleção; coleção sem validador grava como antes. */
-export const VALIDADORES = { projetos: validarProjeto }
+// o segundo argumento é o id da rota (PUT); no POST vem undefined
+export const VALIDADORES = { projetos: validarProjeto, orientacoes: validarOrientacao, visitas: validarVisita }

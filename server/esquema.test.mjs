@@ -30,8 +30,8 @@ describe("esquema do projeto", () => {
     expect(validarProjeto({ marcos: [{ data: "2026-10-28", tipo: "outro", texto: "x", quem: "eu" }] })).toBe("marcos: campo desconhecido quem")
     expect(validarProjeto({ marcos: "fase" })).toBe("marcos: esperado lista de marcos")
   })
-  it("só projetos têm validador por enquanto", () => {
-    expect(Object.keys(VALIDADORES)).toEqual(["projetos"])
+  it("projetos, orientações e pedidos de visita têm validador", () => {
+    expect(Object.keys(VALIDADORES)).toEqual(["projetos", "orientacoes", "visitas"])
   })
 })
 

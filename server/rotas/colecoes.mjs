@@ -32,6 +32,8 @@ export function criarRotasColecoes({ armazem, auditar }) {
     }
     if (req.method === "POST" && !b) {
       const { dados } = await lerCorpo(req)
+      // orientações têm ids fixos (crachá, visita, padrões do Zeev) e pedidos de visita só nascem do formulário público
+      if (a === "orientacoes" || a === "visitas") return responder(res, 400, { erro: "Este registro não se cria por aqui" })
       const invalido = VALIDADORES[a]?.(dados)
       if (invalido) return responder(res, 400, { erro: invalido })
       const r = await armazem.salvar(a, { ...dados, id: undefined })
@@ -42,7 +44,7 @@ export function criarRotasColecoes({ armazem, auditar }) {
       const { dados, versao, forcar } = await lerCorpo(req)
       // sem a versão lida, quem salva sobrescreve às cegas o que o outro PC gravou: só com forcar explícito
       if (versao === undefined && !forcar) return responder(res, 400, { erro: "Mande a versão lida (versao = atualizadoEm) ou forcar: true" })
-      const invalido = VALIDADORES[a]?.(dados)
+      const invalido = VALIDADORES[a]?.(dados, b)
       if (invalido) return responder(res, 400, { erro: invalido })
       const antes = a === "projetos" ? await armazem.obter(a, b) : null
       const r = await armazem.salvar(a, { ...dados, id: b }, forcar ? undefined : versao)
