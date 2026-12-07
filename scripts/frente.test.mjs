@@ -16,3 +16,15 @@ describe("orquestrador das frentes", () => {
     expect(choques({ a: ["x.ts", "y.ts"], b: ["y.ts"], c: ["z.ts"] })).toEqual({ "y.ts": ["a", "b"] })
   })
 })
+
+describe("publicar espera a coleta do PC terminar (07/12/2026)", () => {
+  it("acha coletores e o gravar-snapshot na linha de comando dos node", async () => {
+    const { coletasRodando } = await import("./frente.mjs")
+    expect(coletasRodando([
+      String.raw`node.exe app\scripts\sap-coletar.mjs tmp\sap.json --so rcs`,
+      "node scripts/gravar-snapshot.mjs sap /tmp/x.json",
+      "node server/server.mjs", "node scripts/frente.mjs publicar x", "", undefined,
+    ])).toEqual(["sap-coletar", "gravar-snapshot"])
+    expect(coletasRodando(["node server/server.mjs"])).toEqual([])
+  })
+})

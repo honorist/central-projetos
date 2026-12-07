@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.11.12",
+    "data": "2026-12-07",
+    "titulo": "Publicação não interrompe mais a coleta do PC",
+    "itens": [
+      "Ao publicar uma versão nova, a Central do PC espera a coleta em andamento terminar antes de reiniciar, em vez de cortar a coleta no meio.",
+      "Se a coleta passar de 20 minutos, a Central do PC não é reiniciada e o aviso diz para reiniciar depois."
+    ]
+  },
+  {
     "versao": "0.11.11",
     "data": "2026-12-07",
     "titulo": "Documento aprovado sai das pendências",

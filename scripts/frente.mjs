@@ -227,9 +227,45 @@ function testar(principal) {
   } finally { fs.rmSync(relatorio, { force: true }) }
 }
 
-/** O vigia (scripts/servico.mjs) sobe o servidor de novo em ~5 s, já com o código publicado. */
+/**
+ * Coletas rodando no PC, pela linha de comando dos processos node (07/12/2026: a publicação reiniciava a
+ * Central no meio de uma coleta do SAP, que caía com "o SAP travou ou foi fechado"). Exportado para teste.
+ */
+export function coletasRodando(linhas) {
+  const nomes = new Set()
+  for (const l of linhas) {
+    const m = /scripts[\\/]([\w-]*(?:-coletar|gravar-snapshot)[\w-]*)\.mjs/i.exec(String(l ?? ""))
+    if (m) nomes.add(m[1])
+  }
+  return [...nomes]
+}
+export const ESPERA_COLETA_MIN = 20
+const ESPERA_PASSO_MS = 15000
+
+function linhasDosNodes() {
+  try {
+    return execFileSync("powershell", ["-NoProfile", "-Command",
+      "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | ForEach-Object { $_.CommandLine }"], { encoding: "utf8" }).split(/\r?\n/)
+  } catch { return [] }
+}
+
+const dormir = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+
+/**
+ * O vigia (scripts/servico.mjs) sobe o servidor de novo em ~5 s, já com o código publicado. Com coleta
+ * rodando, espera ela terminar (até ESPERA_COLETA_MIN); se não terminar, não reinicia e avisa: a nuvem já
+ * está publicada e o PC pega o código novo no próximo reinício.
+ */
 function reiniciarCentralDoPc() {
   if (process.platform !== "win32") return
+  const fim = Date.now() + ESPERA_COLETA_MIN * 60000
+  let rodando = coletasRodando(linhasDosNodes())
+  if (rodando.length) console.log(`Coleta rodando no PC (${rodando.join(", ")}): a Central do PC só reinicia quando ela terminar (até ${ESPERA_COLETA_MIN} min).`)
+  while (rodando.length && Date.now() < fim) { dormir(ESPERA_PASSO_MS); rodando = coletasRodando(linhasDosNodes()) }
+  if (rodando.length) {
+    console.log(`A coleta (${rodando.join(", ")}) passou de ${ESPERA_COLETA_MIN} min: a Central do PC NÃO foi reiniciada. Rode Parar Central.bat e Abrir Central.bat quando ela terminar.`)
+    return
+  }
   try {
     execFileSync("powershell", ["-NoProfile", "-Command",
       "$c = Get-NetTCPConnection -LocalPort 4310 -State Listen -ErrorAction SilentlyContinue; if ($c) { Stop-Process -Id ($c.OwningProcess | Select-Object -Unique) -Force; 'Central do PC reiniciando com o código novo.' }"], { stdio: "inherit" })
