@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.11.3",
+    "data": "2026-12-07",
+    "titulo": "Link rápido no site",
+    "itens": [
+      "O menu Link rápido do topo passa a mostrar os sites de uso diário também no site da nuvem."
+    ]
+  },
+  {
     "versao": "0.11.2",
     "data": "2026-12-07",
     "titulo": "Publicação das frentes de trabalho",

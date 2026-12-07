@@ -142,6 +142,14 @@ describe("configPublica", () => {
 })
 
 describe("linksRapidosDe", () => {
+  it("sem a lista no arquivo, lê a variável CENTRAL_LINKS_RAPIDOS; a do arquivo vence; JSON quebrado vira lista vazia", () => {
+    const env = { CENTRAL_LINKS_RAPIDOS: JSON.stringify([{ rotulo: "Painel", url: "https://painel.exemplo.com" }]) }
+    expect(linksRapidosDe({}, env)).toEqual([{ rotulo: "Painel", url: "https://painel.exemplo.com/" }])
+    expect(linksRapidosDe({ linksRapidos: [] }, env)).toEqual([])
+    expect(linksRapidosDe({}, { CENTRAL_LINKS_RAPIDOS: "[quebrado" })).toEqual([])
+    expect(linksRapidosDe({}, {})).toEqual([])
+  })
+
   it("lista válida: rótulo e endereço, na ordem da configuração", () => {
     expect(linksRapidosDe({ linksRapidos: [{ rotulo: " E-mail ", url: "https://mail.exemplo.com/caixa" }, { rotulo: "Painel", url: "http://painel.exemplo.com" }] }))
       .toEqual([{ rotulo: "E-mail", url: "https://mail.exemplo.com/caixa" }, { rotulo: "Painel", url: "http://painel.exemplo.com/" }])

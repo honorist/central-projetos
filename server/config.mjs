@@ -179,10 +179,16 @@ export function regexNomeSolto(nome) {
 /**
  * Links do menu "Link rápido" do topo (linksRapidos, opcional): lista de { rotulo, url }. Só entra o que tem
  * rótulo e endereço http ou https; o resto é descartado em silêncio (um link errado não derruba o servidor).
+ * Sem a lista no arquivo, vale a variável CENTRAL_LINKS_RAPIDOS (o mesmo JSON): é como a nuvem recebe os links,
+ * já que o arquivo dela fica no volume e não sai da pasta do PC.
  */
-export function linksRapidosDe(cfg) {
-  if (!Array.isArray(cfg?.linksRapidos)) return []
-  return cfg.linksRapidos.flatMap(l => {
+export function linksRapidosDe(cfg, env = process.env) {
+  let lista = cfg?.linksRapidos
+  if (!Array.isArray(lista) && env.CENTRAL_LINKS_RAPIDOS) {
+    try { lista = JSON.parse(env.CENTRAL_LINKS_RAPIDOS) } catch { lista = null }
+  }
+  if (!Array.isArray(lista)) return []
+  return lista.flatMap(l => {
     const rotulo = typeof l?.rotulo === "string" ? l.rotulo.trim() : ""
     let url = null
     try { url = typeof l?.url === "string" ? new URL(l.url.trim()) : null } catch { /* fica null */ }
