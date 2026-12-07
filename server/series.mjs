@@ -41,7 +41,7 @@ export async function serieSap(armazem, hoje = hojeLocal()) {
 const cacheGd = new Map() // "data|projetos ativos" -> parados
 export const DIAS_DOC_PARADO = 7 // o mesmo de src/lib/vinculos.ts (o teste confere)
 /** Etapa que encerra o documento: a mesma de src/lib/greendocs.ts (etapaEncerrada). */
-export const etapaEncerrada = etapa => /liberado|migrado para (o )?meridian/i.test(etapa ?? "")
+export const etapaEncerrada = etapa => /liberado|migrado para (o )?meridian|^(\[(DE|DOC)\]\s*)?aprovado$/i.test(String(etapa ?? "").trim())
 /**
  * Documento parado: a MESMA regra do número do topo da Hoje (src/lib/projetosHoje.ts, docsParados):
  * não concluído, etapa não encerrada e parado há DIAS_DOC_PARADO dias ou mais. series.test.mjs confere

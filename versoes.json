@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.11.11",
+    "data": "2026-12-07",
+    "titulo": "Documento aprovado sai das pendências",
+    "itens": [
+      "Documento na etapa Aprovado do GreenDocs sai da lista de pendências e da contagem de parados, como já acontecia com Liberado.",
+      "Aprovação Adicional e Para Aprovação continuam como pendência."
+    ]
+  },
+  {
     "versao": "0.11.10",
     "data": "2026-12-07",
     "titulo": "GreenDocs mais claro para a reunião com as empresas",

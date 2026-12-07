@@ -51,7 +51,7 @@ describe("gráfico de docs parados com a mesma regra do topo da Hoje (07/12/2026
     const casos = [
       { diasParado: 7 }, { diasParado: 6 }, { diasParado: 30, concluido: true }, {},
       { diasParado: 30, etapa: "[DE] Liberado" }, { diasParado: 30, etapa: "Migrado para Meridian" },
-      { diasParado: 30, etapa: "migrado para o meridian" }, { diasParado: 30, etapa: "[DOC] Comentários" },
+      { diasParado: 30, etapa: "migrado para o meridian" }, { diasParado: 30, etapa: "[DOC] Comentários" }, { diasParado: 30, etapa: "[DOC] Aprovado" }, { diasParado: 30, etapa: "Aprovação Adicional Gerentes" },
     ]
     expect(DIAS_DOC_PARADO).toBe(DIAS_DA_TELA)
     expect(casos.map(docParado)).toEqual(casos.map(c => docsParadosDaTela([c]).length === 1))
