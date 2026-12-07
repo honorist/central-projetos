@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.11.4",
+    "data": "2026-12-07",
+    "titulo": "Slide da programação semanal na nuvem",
+    "itens": [
+      "Gerar slide, na programação semanal dos Alocados, volta a funcionar na Central da nuvem e baixa o PowerPoint."
+    ]
+  },
+  {
     "versao": "0.11.3",
     "data": "2026-12-07",
     "titulo": "Link rápido no site",

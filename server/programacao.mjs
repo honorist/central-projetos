@@ -5,13 +5,14 @@
 // <pasta da contratada>/Relatorios/Comunicacao_Semanal (a pasta tem o nome da contratada, ao lado de Apps).
 
 import fs from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { createRequire } from "node:module"
 import { obterConfig } from "./config.mjs"
 
 const PASTA = process.env.CENTRAL_PROGRAMACAO_DIR ?? path.resolve(import.meta.dirname, "..", "..", "..", obterConfig().contratada.nome, "Relatorios", "Comunicacao_Semanal")
-// o pptxgenjs instalado no MCP do GreenDocs
-const PPTX = process.env.PPTXGEN_DIR ?? path.join(obterConfig().mcps.greendocs, "node_modules", "pptxgenjs")
+// o pptxgenjs do próprio app (o do MCP do GreenDocs só existe no PC; na nuvem o slide não saía)
+const PPTX = process.env.PPTXGEN_DIR ?? "pptxgenjs"
 const contratada = () => obterConfig().contratada.nome
 
 const V = "16874A", V2 = "41AB34", LIMA = "94C11F", TX = "33373E", MUT = "6B6F75", ZEB = "F3F6F1", LN = "DDE3DA", AMB = "B7791F"
@@ -80,11 +81,17 @@ export async function gerarSlideProgramacao(dados) {
     ])], opt(6.3, y + 0.32, 6.6, [0.5, 2.2, 1.0, 1.0, 1.9]))
   }
 
-  fs.mkdirSync(PASTA, { recursive: true })
-  let arquivo = path.join(PASTA, `Slide_Programacao_${inicio}.pptx`)
+  // na nuvem a pasta da contratada não existe (e pode não dar para criar): grava na pasta temporária,
+  // o arquivo vai para o navegador do mesmo jeito
+  let pasta = PASTA
+  try { fs.mkdirSync(pasta, { recursive: true }) } catch {
+    pasta = path.join(os.tmpdir(), "central-programacao")
+    fs.mkdirSync(pasta, { recursive: true })
+  }
+  let arquivo = path.join(pasta, `Slide_Programacao_${inicio}.pptx`)
   // aberto no PowerPoint (travado): grava outro com a hora no nome
   try { if (fs.existsSync(arquivo)) fs.closeSync(fs.openSync(arquivo, "r+")) } catch {
-    arquivo = path.join(PASTA, `Slide_Programacao_${inicio}_${new Date().toTimeString().slice(0, 5).replace(":", "h")}.pptx`)
+    arquivo = path.join(pasta, `Slide_Programacao_${inicio}_${new Date().toTimeString().slice(0, 5).replace(":", "h")}.pptx`)
   }
   await pres.writeFile({ fileName: arquivo })
   return arquivo
