@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { DIAS_FALHA, DIAS_PARTIDAS, falhaVigente, podePularPartidas, rcsPorContratoDoAlv, contratosDoZeev, colunasDaGrade, linhaDaRc, pedidosParaVerificarTodos, rcsDaMe5a, sapCaiu, itensDaMe2n, limparTextoRc, linhaDoLayout, montarContratos, montarRcs, partesDaColeta, pedidosDasPartidas, pepsParaColetar, rcEmLiberacao, usdPlausivel, nomesDosFornecedores, codigosSemNome, contratosDoZeevOuAnteriores } from "./sap-coletar.mjs"
+import { DIAS_FALHA, DIAS_PARTIDAS, falhaVigente, podePularPartidas, realSemPedidos, rcsPorContratoDoAlv, contratosDoZeev, colunasDaGrade, linhaDaRc, pedidosParaVerificarTodos, rcsDaMe5a, sapCaiu, itensDaMe2n, limparTextoRc, linhaDoLayout, montarContratos, montarRcs, partesDaColeta, pedidosDasPartidas, pepsParaColetar, rcEmLiberacao, usdPlausivel, nomesDosFornecedores, codigosSemNome, contratosDoZeevOuAnteriores } from "./sap-coletar.mjs"
 
 describe("partes da coleta do SAP (botões)", () => {
   it("sem --so lê tudo; cada parte só a dela", () => {
@@ -512,5 +512,23 @@ describe("fila nas janelas com janela travada (02/12/2026)", () => {
     expect(chamadas).toBe(0)
     expect(avisos[0]).toMatch(/o SAP travou.*3 item/)
     expect(sapCaiu(avisos)).toBe(true)
+  })
+})
+
+describe("pedidos que não explicam o realizado do PEP (07/12/2026)", () => {
+  const linhas = [{ pep: "504-E.99.9.00010", real: 457757, compromisso: 151108 }]
+  const base = { pep: "504-E.99.9.00010", linhas, pepsAntes: linhas, lidaEm: "2026-12-03", hojeISO: "2026-12-07" }
+  it("realizado sem pedido acima da folga: relê as partidas mesmo sem mudança nos totais", () => {
+    expect(podePularPartidas({ ...base, pedidosAntes: [] })).toBe(false)
+    expect(podePularPartidas({ ...base, pedidosAntes: [{ pep: "504-E.99.9.00010", realUsd: 100000 }] })).toBe(false)
+  })
+  it("pedidos explicam o realizado (ou sobra só lançamento direto pequeno): pode pular", () => {
+    expect(podePularPartidas({ ...base, pedidosAntes: [{ pep: "504-E.99.9.00010", realUsd: 457365 }] })).toBe(true)
+    expect(podePularPartidas({ ...base, pedidosAntes: [{ pep: "504-E.99.9.00010.703", realUsd: 457757 }] })).toBe(true)
+    expect(podePularPartidas(base)).toBe(true) // sem a lista (chamada antiga): só os totais
+  })
+  it("conta só os pedidos do PEP e dos filhos", () => {
+    expect(realSemPedidos("504-E.99.9.00010", linhas, [{ pep: "504-E.99.9.00010", realUsd: 457000 }, { pep: "504-E.99.9.00020", realUsd: 999 }])).toBe(757)
+    expect(realSemPedidos("504-E.99.9.00099", linhas, [])).toBe(0)
   })
 })

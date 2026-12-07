@@ -238,6 +238,18 @@ export function falhaVigente(falhas, chave, hojeISO, dias = DIAS_FALHA) {
 
 /** Partidas da S_ALR sem mudança nos totais são relidas de qualquer jeito a cada 7 dias (pedido do usuário, 11/11/2026). */
 export const DIAS_PARTIDAS = 7
+/**
+ * Realizado do PEP (US$) que os pedidos não explicam acima disto = lista de pedidos incompleta: as partidas
+ * são relidas. Abaixo fica como lançamento direto no PEP (a linha "realizado sem pedido" da tela).
+ */
+export const FOLGA_REAL_SEM_PEDIDO = 1000
+/** Realizado da linha do PEP menos o realizado dos pedidos dele. Exportado para teste. */
+export function realSemPedidos(pep, linhas, pedidos) {
+  const topo = linhas.find(l => l.pep === pep)
+  if (!topo) return 0
+  const explicado = (pedidos ?? []).filter(p => String(p.pep ?? "").startsWith(pep)).reduce((s, p) => s + (p.realUsd ?? 0), 0)
+  return (topo.real ?? 0) - explicado
+}
 const mesmoValor = (a, b) => Math.abs((a ?? 0) - (b ?? 0)) < 0.005
 
 /**
@@ -246,8 +258,11 @@ const mesmoValor = (a, b) => Math.abs((a ?? 0) - (b ?? 0)) < 0.005
  * foram lidas há menos de 7 dias. A verificação completa do projeto relê sempre (quem chama decide).
  * Não mexe na aprovação: as RCs (ME5A e ME53N) e a liberação dos pedidos (ME23N) são lidas à parte. Exportado para teste.
  */
-export function podePularPartidas({ pep, linhas, pepsAntes, lidaEm, hojeISO, dias = DIAS_PARTIDAS }) {
+export function podePularPartidas({ pep, linhas, pepsAntes, lidaEm, hojeISO, dias = DIAS_PARTIDAS, pedidosAntes }) {
   if (!lidaEm || !pepsAntes || hojeISO >= maisDias(lidaEm, dias)) return false
+  // os pedidos conhecidos não explicam o realizado do PEP: relê (07/12/2026: um projeto com
+  // US$ 457 mil realizados e nenhum pedido na lista porque as partidas não voltavam a ser lidas)
+  if (pedidosAntes && realSemPedidos(pep, linhas, pedidosAntes) > FOLGA_REAL_SEM_PEDIDO) return false
   const antes = pepsAntes.filter(p => String(p.pep ?? "").startsWith(pep))
   if (!linhas.length || antes.length !== linhas.length) return false
   return linhas.every(l => { const a = antes.find(p => p.pep === l.pep); return !!a && mesmoValor(a.real, l.real) && mesmoValor(a.compromisso, l.compromisso) })
@@ -1012,7 +1027,7 @@ async function main(saida, args) {
         const c = await carteira(s, pep, !primeira.has(s.id)); primeira.add(s.id)
         // totais iguais aos da coleta anterior e partidas lidas há menos de 7 dias: ficam as partidas (e os
         // pedidos) da coleta anterior; a verificação completa do projeto relê sempre
-        if (!partes.completa && podePularPartidas({ pep, linhas: c.linhas, pepsAntes: anterior?.peps, lidaEm: anterior?.partidasLidasEm?.[pep], hojeISO })) {
+        if (!partes.completa && podePularPartidas({ pep, linhas: c.linhas, pepsAntes: anterior?.peps, lidaEm: anterior?.partidasLidasEm?.[pep], hojeISO, pedidosAntes: anterior?.pedidos })) {
           partidasMantidas.push(pep)
           carteiras.set(pep, { ...c, real: undefined, compr: undefined })
           return
@@ -1112,6 +1127,12 @@ async function main(saida, args) {
       // pedido que estava só com compromisso e sumiu das partidas de compromisso: já foi todo realizado ou cancelado
       if (c.compr) for (const p of pedidosPorNumero.values()) if (String(p.pep ?? "").startsWith(pep) && !pedidos.some(n => n.pedido === p.pedido)) p.compromissoUsd = p.compromissoBrl = 0
       for (const [k, v] of u) rcUsd.set(k, (rcUsd.get(k) ?? 0) + v)
+      // leitura que deixou realizado sem pedido acima da folga não conta como lida: a próxima coleta relê
+      const falta = realSemPedidos(pep, c.linhas, [...pedidosPorNumero.values()])
+      if (partidasLidas.has(pep) && falta > FOLGA_REAL_SEM_PEDIDO) {
+        partidasLidas.delete(pep)
+        alerta(`partidas de ${pep}: os pedidos lidos explicam US$ ${Math.round(c.linhas.find(l => l.pep === pep)?.real - falta)} de US$ ${Math.round(c.linhas.find(l => l.pep === pep)?.real)} realizados; a próxima coleta relê`)
+      }
     }
     // as RCs dos PEPs (ME5A + ME53N) só vêm no SAP completo; nas partes, ficam as da coleta anterior
     const rcsSaida = partes.rcsDosPeps ? juntarRcsMantidas(montarRcs(linhasMe5a, lidas, anterior, rcUsd, hoje), anterior, mantidos) : (anterior?.rcs ?? [])
