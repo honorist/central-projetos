@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.11.7",
+    "data": "2026-12-07",
+    "titulo": "Pedido rateado entre projetos aparece em todos",
+    "itens": [
+      "Pedido com custo em mais de um projeto, como uma mensalidade rateada, aparece no financeiro de cada um deles, e não só no último lido.",
+      "O mesmo pedido em dois PEPs do projeto vira uma linha só, com a soma.",
+      "Diferença pequena entre o total do PEP e as partidas do SAP (até 1% do realizado) não faz mais a coleta reler o PEP toda vez."
+    ]
+  },
+  {
     "versao": "0.11.6",
     "data": "2026-12-07",
     "titulo": "Todos os pedidos realizados no financeiro do projeto",

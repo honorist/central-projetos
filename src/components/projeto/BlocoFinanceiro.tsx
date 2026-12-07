@@ -172,7 +172,15 @@ const SEM_PEDIDO = "sem pedido"
 /** Junta pedidos (partidas da S_ALR) e as RCs que viraram pedido: uma linha por pedido, mais a do realizado sem pedido. */
 function montarCompras(pedidos: SapPedido[], rcs: SapRc[], cambio?: number, semPedidoUsd = 0): Compra[] {
   const m = new Map<string, Compra>()
+  // o mesmo pedido em dois PEPs do projeto (pai e filho fora dele) vira uma linha com a soma (07/12/2026)
+  const soma = (a?: number, b?: number) => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0))
   for (const pd of pedidos) {
+    const ja = m.get(pd.pedido)
+    if (ja) {
+      Object.assign(ja, { realUsd: soma(ja.realUsd, pd.realUsd), compromissoUsd: soma(ja.compromissoUsd, pd.compromissoUsd), realBrl: soma(ja.realBrl, pd.realBrl), compromissoBrl: soma(ja.compromissoBrl, pd.compromissoBrl) })
+      for (const rc of pd.rcs ?? []) if (!ja.rcs.includes(rc)) ja.rcs.push(rc)
+      continue
+    }
     m.set(pd.pedido, { pedido: pd.pedido, descricao: pd.descricao, fornecedor: pd.fornecedor, fornecedorCodigo: pd.fornecedorCodigo, rcs: [...(pd.rcs ?? [])], realUsd: pd.realUsd, compromissoUsd: pd.compromissoUsd, realBrl: pd.realBrl, compromissoBrl: pd.compromissoBrl })
   }
   for (const rc of rcs) {

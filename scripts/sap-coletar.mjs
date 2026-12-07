@@ -243,6 +243,12 @@ export const DIAS_PARTIDAS = 7
  * são relidas. Abaixo fica como lançamento direto no PEP (a linha "realizado sem pedido" da tela).
  */
 export const FOLGA_REAL_SEM_PEDIDO = 1000
+/**
+ * Folga do PEP: US$ 1.000 ou 1% do realizado, o maior. O total da carteira e a soma das partidas da S_ALR
+ * podem diferir um pouco (07/12/2026: US$ 3.468 em US$ 457.757, sem pedido nenhum que explique); sem a
+ * parte em %, esse PEP seria relido em toda coleta.
+ */
+export const folgaRealSemPedido = (pep, linhas) => Math.max(FOLGA_REAL_SEM_PEDIDO, 0.01 * Math.abs(linhas.find(l => l.pep === pep)?.real ?? 0))
 /** Realizado da linha do PEP menos o realizado dos pedidos dele. Exportado para teste. */
 export function realSemPedidos(pep, linhas, pedidos) {
   const topo = linhas.find(l => l.pep === pep)
@@ -262,7 +268,7 @@ export function podePularPartidas({ pep, linhas, pepsAntes, lidaEm, hojeISO, dia
   if (!lidaEm || !pepsAntes || hojeISO >= maisDias(lidaEm, dias)) return false
   // os pedidos conhecidos não explicam o realizado do PEP: relê (07/12/2026: um projeto com
   // US$ 457 mil realizados e nenhum pedido na lista porque as partidas não voltavam a ser lidas)
-  if (pedidosAntes && realSemPedidos(pep, linhas, pedidosAntes) > FOLGA_REAL_SEM_PEDIDO) return false
+  if (pedidosAntes && realSemPedidos(pep, linhas, pedidosAntes) > folgaRealSemPedido(pep, linhas)) return false
   const antes = pepsAntes.filter(p => String(p.pep ?? "").startsWith(pep))
   if (!linhas.length || antes.length !== linhas.length) return false
   return linhas.every(l => { const a = antes.find(p => p.pep === l.pep); return !!a && mesmoValor(a.real, l.real) && mesmoValor(a.compromisso, l.compromisso) })
@@ -734,6 +740,8 @@ export function lerAnterior(dir) {
 }
 
 // ---------------------------------------------------------------- montagem
+/** Um pedido por PEP: o mesmo número pode ter partidas em vários PEPs. Exportado para teste. */
+export const chavePedido = p => `${p.pedido}|${p.pep ?? ""}`
 /** Pedidos do PEP pelas partidas: real (Doc.compras) e compromisso (Tp.ref "PED.", Nº doc.ref). */
 export function pedidosDasPartidas(pep, real, compr) {
   const m = new Map()
@@ -1091,17 +1099,19 @@ async function main(saida, args) {
       : ((anterior?.contratos ?? []).find(a => a.contrato === c.contrato)?.rcs ?? [])]))
 
     // 3) montagem no formato que a Central já usa
+    // chave = pedido + PEP (07/12/2026): o mesmo pedido pode ter partidas em vários PEPs (mensalidade rateada
+    // entre projetos); com a chave só pelo número, o último PEP lido levava o pedido e ele sumia dos outros
     const pedidosPorNumero = new Map(), rcUsd = new Map()
     const pepsSaida = []
     // sem a parte do budget (botão "Contratos"): PEPs e pedidos ficam os da coleta anterior
     if (!partes.budget) {
       pepsSaida.push(...(anterior?.peps ?? []))
-      for (const p of anterior?.pedidos ?? []) pedidosPorNumero.set(p.pedido, { ...p })
+      for (const p of anterior?.pedidos ?? []) pedidosPorNumero.set(chavePedido(p), { ...p })
     }
     // PEPs mantidos: carteira e pedidos como na coleta anterior
     for (const pep of partes.budget ? mantidos : []) {
       pepsSaida.push(...(anterior?.peps ?? []).filter(p => p.pep.startsWith(pep)))
-      for (const p of (anterior?.pedidos ?? []).filter(p => String(p.pep ?? "").startsWith(pep))) pedidosPorNumero.set(p.pedido, { ...p })
+      for (const p of (anterior?.pedidos ?? []).filter(p => String(p.pep ?? "").startsWith(pep))) pedidosPorNumero.set(chavePedido(p), { ...p })
     }
     for (const pep of partes.budget ? peps : []) {
       const c = carteiras.get(pep)
@@ -1113,11 +1123,11 @@ async function main(saida, args) {
         ...(l.realAnterior !== undefined ? { realAnterior: l.realAnterior, compromissoAnterior: l.compromissoAnterior } : {}) })
       // pedidos já conhecidos desse PEP ficam: as partidas de real da S_ALR só trazem o período
       // atual, e o real lançado antes não some (se as partidas não vieram, fica tudo como estava)
-      for (const p of (anterior?.pedidos ?? []).filter(p => String(p.pep ?? "").startsWith(pep))) pedidosPorNumero.set(p.pedido, { ...p })
+      for (const p of (anterior?.pedidos ?? []).filter(p => String(p.pep ?? "").startsWith(pep))) pedidosPorNumero.set(chavePedido(p), { ...p })
       const { pedidos, rcUsd: u } = pedidosDasPartidas(pep, c.real, c.compr)
       for (const p of pedidos) {
-        const velho = pedidosPorNumero.get(p.pedido)
-        pedidosPorNumero.set(p.pedido, {
+        const velho = pedidosPorNumero.get(chavePedido(p))
+        pedidosPorNumero.set(chavePedido(p), {
           ...velho, ...p,
           // compromisso é sempre o de hoje; real: o maior entre o lido agora e o já conhecido
           ...(velho && (velho.realUsd ?? 0) > p.realUsd ? { realUsd: velho.realUsd, realBrl: velho.realBrl } : {}),
@@ -1129,7 +1139,7 @@ async function main(saida, args) {
       for (const [k, v] of u) rcUsd.set(k, (rcUsd.get(k) ?? 0) + v)
       // leitura que deixou realizado sem pedido acima da folga não conta como lida: a próxima coleta relê
       const falta = realSemPedidos(pep, c.linhas, [...pedidosPorNumero.values()])
-      if (partidasLidas.has(pep) && falta > FOLGA_REAL_SEM_PEDIDO) {
+      if (partidasLidas.has(pep) && falta > folgaRealSemPedido(pep, c.linhas)) {
         partidasLidas.delete(pep)
         alerta(`partidas de ${pep}: os pedidos lidos explicam US$ ${Math.round(c.linhas.find(l => l.pep === pep)?.real - falta)} de US$ ${Math.round(c.linhas.find(l => l.pep === pep)?.real)} realizados; a próxima coleta relê`)
       }
@@ -1154,14 +1164,15 @@ async function main(saida, args) {
       etapa("rcs_sumidas")
     }
     // pedido <- RC (ME53N) e nome do fornecedor que a Central já conhecia
-    const pedAntes = new Map((anterior?.pedidos ?? []).map(p => [p.pedido, p]))
+    const pedAntes = new Map((anterior?.pedidos ?? []).map(p => [chavePedido(p), p]))
     for (const p of pedidosPorNumero.values()) {
-      const velho = pedAntes.get(p.pedido)
+      const velho = pedAntes.get(chavePedido(p))
       p.rcs = [...new Set([...(velho?.rcs ?? []), ...rcsSaida.filter(r => r.pedido === p.pedido).map(r => r.rc)])]
       p.fornecedor ??= velho?.fornecedor ?? (p.fornecedorCodigo ? `Fornecedor ${p.fornecedorCodigo}` : undefined)
       if (velho?.fornecedorCodigo && !p.fornecedorCodigo) p.fornecedorCodigo = velho.fornecedorCodigo
     }
-    for (const r of rcsSaida) { const p = pedidosPorNumero.get(r.pedido); if (p && !r.fornecedor) r.fornecedor = p.fornecedor }
+    const porNumero = new Map([...pedidosPorNumero.values()].map(p => [p.pedido, p]))
+    for (const r of rcsSaida) { const p = porNumero.get(r.pedido); if (p && !r.fornecedor) r.fornecedor = p.fornecedor }
 
     // contrato cujo fornecedor não foi lido fica como estava na coleta anterior
     const contratosAntes = new Map((anterior?.contratos ?? []).map(c => [c.contrato, c]))
@@ -1189,7 +1200,7 @@ async function main(saida, args) {
     const itensDoContrato = new Map()
     for (const c of contratos) for (const i of c.itens) itensDoContrato.set(i.pedido, [...(itensDoContrato.get(i.pedido) ?? []), i])
     const aConferir = pedidosParaMe23n({
-      pedidos: [...pedidosPorNumero.keys(), ...itensDoContrato.keys()], itensDoContrato, statusPedidos,
+      pedidos: [...new Set([...pedidosPorNumero.values()].map(p => p.pedido)), ...itensDoContrato.keys()], itensDoContrato, statusPedidos,
       pepDoPedido: new Map([...pedidosPorNumero.values()].filter(p => p.pep).map(p => [p.pedido, p.pep])),
       mantidos, lidos: peps, completa: !!partes.completa,
     })

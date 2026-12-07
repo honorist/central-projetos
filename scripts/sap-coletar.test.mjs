@@ -526,9 +526,21 @@ describe("pedidos que não explicam o realizado do PEP (07/12/2026)", () => {
     expect(podePularPartidas({ ...base, pedidosAntes: [{ pep: "504-E.99.9.00010", realUsd: 457365 }] })).toBe(true)
     expect(podePularPartidas({ ...base, pedidosAntes: [{ pep: "504-E.99.9.00010.703", realUsd: 457757 }] })).toBe(true)
     expect(podePularPartidas(base)).toBe(true) // sem a lista (chamada antiga): só os totais
+    // diferença pequena entre a carteira e as partidas (até 1% do realizado): não relê toda coleta
+    expect(podePularPartidas({ ...base, pedidosAntes: [{ pep: "504-E.99.9.00010", realUsd: 454289 }] })).toBe(true)
+    expect(podePularPartidas({ ...base, pedidosAntes: [{ pep: "504-E.99.9.00010", realUsd: 450000 }] })).toBe(false)
   })
   it("conta só os pedidos do PEP e dos filhos", () => {
     expect(realSemPedidos("504-E.99.9.00010", linhas, [{ pep: "504-E.99.9.00010", realUsd: 457000 }, { pep: "504-E.99.9.00020", realUsd: 999 }])).toBe(757)
     expect(realSemPedidos("504-E.99.9.00099", linhas, [])).toBe(0)
+  })
+})
+
+describe("mesmo pedido em vários PEPs (07/12/2026)", () => {
+  it("a chave é pedido + PEP: mensalidade rateada fica em cada projeto", async () => {
+    const { chavePedido } = await import("./sap-coletar.mjs")
+    const a = { pedido: "3500000001", pep: "504-E.99.9.00010" }, b = { pedido: "3500000001", pep: "504-M.99.9.00018" }
+    expect(chavePedido(a)).not.toBe(chavePedido(b))
+    expect(new Map([a, b].map(p => [chavePedido(p), p])).size).toBe(2)
   })
 })
