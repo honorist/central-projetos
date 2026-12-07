@@ -50,9 +50,9 @@ export function choques(porFrente) {
 // --- execução -------------------------------------------------------------------------------------------
 
 const git = (args, cwd, opcoes = {}) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opcoes }).trim()
-// npm e npx são .cmd no Windows e só rodam pelo shell; o resto vai direto, para argumento com espaço (a
+// npm, npx e railway (instalado pelo npm) são .cmd no Windows e só rodam pelo shell; o resto vai direto, para argumento com espaço (a
 // mensagem do commit) não ser quebrado em vários
-const rodar = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: "inherit", shell: process.platform === "win32" && ["npm", "npx"].includes(cmd) })
+const rodar = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: "inherit", shell: process.platform === "win32" && ["npm", "npx", "railway"].includes(cmd) })
 
 /** A pasta principal: a dona do .git (as frentes são worktrees dela). */
 function pastaPrincipal(cwd = process.cwd()) {
