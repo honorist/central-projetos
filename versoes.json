@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.11.9",
+    "data": "2026-12-07",
+    "titulo": "Compras do projeto na ordem da compra",
+    "itens": [
+      "Na tabela de compras do financeiro a RC vem primeiro, porque é onde a compra começa, e logo depois o documento de compra.",
+      "A coluna Pedido passa a se chamar Documento de compra, como no SAP."
+    ]
+  },
+  {
     "versao": "0.11.8",
     "data": "2026-12-07",
     "titulo": "Fornecedor em todos os pedidos do financeiro",

@@ -217,18 +217,18 @@ function TabelaCompras({ compras, cambio, p, arquivos }: { compras: Compra[]; ca
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="text-left text-xs uppercase text-muted-foreground">
-          <tr>{th("pedido", "Pedido", "py-1")}<th><span className="inline-flex items-center gap-1">Situação <VerificarTodosPedidos /></span></th>{th("descricao", "Descrição")}{th("fornecedor", "Fornecedor")}<th>RC</th>{p.pasta && <th title="Arquivos da pasta ligados ao pedido">Arquivos</th>}{th("valorRcUsd", "Valor da RC (US$)", "text-right", true)}{th("realUsd", "Realizado (US$)", "text-right", true)}{th("compromissoUsd", "Compromissado (US$)", "text-right", true)}</tr>
+          <tr><th className="py-1" title="Requisição de compra: onde a compra começa">RC</th>{th("pedido", "Documento de compra")}<th><span className="inline-flex items-center gap-1">Situação <VerificarTodosPedidos /></span></th>{th("descricao", "Descrição")}{th("fornecedor", "Fornecedor")}{p.pasta && <th title="Arquivos da pasta ligados ao pedido">Arquivos</th>}{th("valorRcUsd", "Valor da RC (US$)", "text-right", true)}{th("realUsd", "Realizado (US$)", "text-right", true)}{th("compromissoUsd", "Compromissado (US$)", "text-right", true)}</tr>
         </thead>
         <tbody className="cp-cascata">
           {ordenadas.map(c => (
             <tr key={c.pedido} className="border-t">
-              <td className="py-1 font-mono text-xs font-semibold">{c.semPedido ? <span className="text-muted-foreground" title="O SAP mostra este valor no Realizado do PEP, mas sem pedido de compra e sem partida individual na S_ALR (lançamento direto: reserva de material, ordem, rateio)">sem pedido</span> : <LinkPedido pedido={c.pedido} />}</td>
+              <td className="py-1 font-mono text-xs">{c.semPedido ? "-" : c.rcs.length ? <ListaLinks tipo="rc" numeros={c.rcs} /> : <span className="text-muted-foreground" title="Pedido sem RC (compra direta)">sem RC</span>}</td>
+              <td className="font-mono text-xs font-semibold">{c.semPedido ? <span className="text-muted-foreground" title="O SAP mostra este valor no Realizado do PEP, mas sem pedido de compra e sem partida individual na S_ALR (lançamento direto: reserva de material, ordem, rateio)">sem pedido</span> : <LinkPedido pedido={c.pedido} />}</td>
               <td className="text-xs">{c.semPedido ? "-" : <><SituacaoPedido pedido={c.pedido} status={statusPedidos?.[c.pedido]} /><LiberacaoDoPedido lib={liberacao?.[c.pedido]} /></>}</td>
               <td className="max-w-72 truncate" title={c.descricao}>{c.descricao ?? "-"}</td>
               <td className="max-w-52 truncate text-xs" title={[c.fornecedor, c.fornecedorCodigo && `código ${c.fornecedorCodigo}`].filter(Boolean).join(" · ")}>
                 {c.fornecedor ?? (c.fornecedorCodigo ? `Fornecedor ${c.fornecedorCodigo}` : "-")}
               </td>
-              <td className="font-mono text-xs">{c.semPedido ? "-" : c.rcs.length ? <ListaLinks tipo="rc" numeros={c.rcs} /> : <span className="text-muted-foreground" title="Pedido sem RC (compra direta)">sem RC</span>}</td>
               {p.pasta && <td>{c.semPedido ? null : arquivos ?<ArquivosPedido p={p} pedido={c.pedido} fornecedor={c.fornecedor} arquivos={arquivos} /> : <span className="text-xs text-muted-foreground">...</span>}</td>}
               <td className="text-right tabular-nums text-xs text-muted-foreground whitespace-nowrap">{v(c.valorRcUsd, c.valorRcBrl)}</td>
               <td className="text-right tabular-nums whitespace-nowrap">{v(c.realUsd, c.realBrl)}</td>
