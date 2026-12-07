@@ -196,6 +196,21 @@ describe("modelo novo do report (executivo, 05/11/2026; o anterior fica de backu
     expect(midias.some(b => b.equals(fs.readFileSync(foto)))).toBe(true)
   })
 
+  it("markdown no modelo novo: carteira e página do projeto saem formatadas, sem asteriscos (07/12/2026)", async () => {
+    const arq = await gerarReportCliente({ cliente: { nome: "Markdown" }, mes: "2026-10", hoje: "2026-10-27", itens: [
+      item({ destaque: "**Skid** entregue", entregas: ["**Teste** feito"], proximos: ["*Comissionar*"], riscos: "# Prazo\nfornecedor" }),
+    ] }, { raiz: tmp })
+    const zip = await JSZip.loadAsync(fs.readFileSync(arq))
+    const textoDe = x => [...x.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]).join("\n")
+    const carteira = await zip.file("ppt/slides/slide2.xml").async("string")
+    const p1 = await zip.file("ppt/slides/slide3.xml").async("string")
+    expect(textoDe(carteira) + textoDe(p1)).not.toContain("*")
+    expect(carteira).toMatch(/<a:rPr[^>]*\bb="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>Skid<\/a:t>/)
+    expect(p1).toMatch(/<a:rPr[^>]*\bb="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>Teste<\/a:t>/)
+    expect(p1).toMatch(/<a:rPr[^>]*\bi="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>Comissionar<\/a:t>/)
+    expect(textoDe(p1)).not.toMatch(/^# /m)
+  })
+
   it("modelo anterior continua igual (backup)", async () => {
     const arq = await gerarReportCliente({ cliente: { nome: "Backup" }, mes: "2026-10", hoje: "2026-10-27", modelo: "anterior", itens: [item()] }, { raiz: tmp })
     const zip = await JSZip.loadAsync(fs.readFileSync(arq))

@@ -15,6 +15,8 @@ const CASOS = [
   { entregas: linhas(12), proximos: linhas(3), riscos: "risco", apoio: ["apoio 1", "apoio 2"], fotos: [{ legenda: "Legenda" }, {}] },
   { destaque: "x", entregas: linhas(30), proximos: [], riscos: "", apoio: [], fotos: [{}] },
   { entregas: ["Linha muito comprida ".repeat(20), "\tcom tabulação"], proximos: ["  "], riscos: "a\r\nb", apoio: [""] },
+  // markdown (07/12/2026): no limite exato de uma linha, as marcações não podem contar como letras
+  { destaque: "**x**", entregas: [`**${"a".repeat(75)}**`, `# ${"a".repeat(75)}`, `    - ${"b".repeat(60)}`], proximos: ["*c*"], riscos: `*${"r".repeat(157)}*`, apoio: [] },
   ...[14, 13, 12, 11, 10, 9, 15, 12.5, "12", null].map(fonte => ({ destaque: "x", entregas: linhas(26), proximos: linhas(5), riscos: "r", apoio: ["a"], fotos: [{ legenda: "L" }], fonte })),
 ]
 
@@ -32,6 +34,15 @@ describe("conta de linhas dos textos do mês (report do estudo em FEL)", () => {
     expect([FONTE_PADRAO, FONTE_MINIMA, FOTO_MINIMA]).toEqual([14, 10, 1.2])
     expect([14, 13, 10].map(fonteTextosFel)).toEqual([14, 13, 10])
     expect([undefined, null, 9, 15, 12.5, "12", NaN].map(fonteTextosFel)).toEqual([14, 14, 14, 14, 14, 14, 14])
+  })
+
+  it("mede sem as marcações de markdown: **, # e - não contam como letras (07/12/2026)", () => {
+    const e = "a".repeat(75), r = "a".repeat(157)
+    // linhas suficientes para passar da altura mínima dos quadros (1,2 e 0,6 pol.)
+    const com = layoutTextosFel({ entregas: Array(4).fill([`**${e}**`, `# ${e}`]).flat(), riscos: Array(4).fill(`*${r}*`).join("\n") })
+    const sem = layoutTextosFel({ entregas: Array(8).fill(e), riscos: Array(4).fill(r).join("\n") })
+    expect([com.hEP, com.hRA]).toEqual([sem.hEP, sem.hRA])
+    expect(com.tEnt.split("\n")[0]).toBe(`**${e}**`)
   })
 
   it("texto curto cabe; as imagens ficam com o que sobra até perto do rodapé", () => {

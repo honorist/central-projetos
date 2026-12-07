@@ -128,6 +128,16 @@ describe("destaque e pedidos ao cliente", () => {
     expect(html).toContain("Liberar a área &lt;G1&gt;")
     expect(html).toContain("<b>Destaque do mês:</b> Skid entregue")
   })
+  it("markdown nos textos sai formatado no e-mail e continua escapado (07/12/2026)", () => {
+    const p = projeto({ clienteId: "c_1" })
+    const r = { id: "r_1", projetoId: "p_1", mes: "2026-10", destaque: "**Skid** entregue", entregas: ["*Teste* <ok>"], riscos: "# Prazo\n- fornecedor", apoio: ["**Liberar** área"], ...base } as ReportMensal
+    const { html } = reportEmHtml({ id: "c_1", nome: "Energia", ...base } as never, "2026-10", itensDoCliente("c_1", [p], [r], snaps, "2026-10"))
+    expect(html).toContain("<b>Destaque do mês:</b> <b>Skid</b> entregue")
+    expect(html).toContain("<li><i>Teste</i> &lt;ok&gt;</li>")
+    expect(html).toContain('<b style="color:#2E7D32">Prazo</b><br>• fornecedor')
+    expect(html).toContain("<b>Liberar</b> área")
+    expect(html).not.toContain("**")
+  })
   it("compra de RC em R$ numa carteira em US$ guarda o valor original", () => {
     const fin = { budget: 1, real: 0, compromisso: 0, saldo: 0, consumoPct: 0, rcsAbertas: [], peps: [], temDados: true, pedidos: [],
       rcs: [{ rc: "101", valor: 500000, moeda: "BRL", valorUsd: 98884.58, criadaEm: "2026-10-20", pendentes: [] }] } as unknown as Financeiro

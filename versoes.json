@@ -1,5 +1,17 @@
 [
   {
+    "versao": "0.11.0",
+    "data": "2026-12-07",
+    "titulo": "Negrito, itálico e títulos nos textos do report",
+    "itens": [
+      "Nos textos do mês do report, o que estiver entre asteriscos duplos sai em negrito, entre asteriscos simples sai em itálico, e a linha que começa com # vira título.",
+      "A linha que começa com hífen vira item com marcador, mantendo o recuo.",
+      "Vale para o slide e para o rascunho de e-mail, no report dos projetos e no da Gestão FEL.",
+      "Ctrl+B e Ctrl+I marcam o trecho selecionado.",
+      "O aviso de texto longo mede o texto sem as marcações, e Melhorar para diretoria mantém as marcações que você escreveu."
+    ]
+  },
+  {
     "versao": "0.10.0",
     "data": "2026-12-07",
     "titulo": "Orientações para terceiros e visitantes",

@@ -17,6 +17,12 @@ export const FOTO_MINIMA = 1.2
 /** Fonte dos textos do mês: a escolhida no report (inteira, de 10 a 14 pt) ou a padrão. */
 export const fonteTextosFel = v => (Number.isInteger(v) && v >= FONTE_MINIMA && v <= FONTE_PADRAO ? v : FONTE_PADRAO)
 
+// mede o texto sem as marcações de markdown (07/12/2026): a mesma regra do limparMd (markdown-texto.mjs), repetida
+// aqui porque este arquivo não importa nada
+const semMd = t => String(t).split("\n").map(l => {
+  const tit = /^\s*#{1,3}\s+(.*)$/.exec(l), m = /^(\s*)[-*]\s+(.*)$/.exec(l)
+  return (tit ? tit[1] : m ? `${m[1]}• ${m[2]}` : l).replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, "$1").replace(/\*(?=\S)(.+?)(?<=\S)\*/g, "$1")
+}).join("\n")
 // o PowerPoint some com os espaços do começo da linha: viram espaços fixos para o subitem manter o recuo digitado
 const recuo = t => t.replace(/^[ \t]+/, m => " ".repeat(m.replace(/\t/g, "    ").length))
 // como foram escritos (sem marcador, espaços e linhas em branco mantidos)
@@ -32,7 +38,7 @@ export function layoutTextosFel(it, temLegenda = (it.fotos ?? []).some(f => f.le
   const wl = (W - 1.2) * 0.58 - 0.4, wm = (wl - 0.6) / 2
   const alturaTxt = (texto, w, hMin) => {
     const porLinha = Math.max(1, Math.floor((w * 72) / (fonte * 0.47)))
-    const n = String(texto).split("\n").reduce((t, l) => t + Math.max(1, Math.ceil(l.length / porLinha)), 0)
+    const n = semMd(texto).split("\n").reduce((t, l) => t + Math.max(1, Math.ceil(l.length / porLinha)), 0)
     return Math.max(hMin, (n * fonte * 1.2) / 72 + 0.1)
   }
   let y = 2.15 + 1.45 + 0.35

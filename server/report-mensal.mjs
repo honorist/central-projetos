@@ -13,6 +13,7 @@ import { PASTA_REPORTS } from "./email.mjs"
 import { arquivoMarca } from "./config.mjs"
 import { apresentacaoFel } from "./apresentacao-fel.mjs"
 import { layoutTextosFel } from "./layout-fel.mjs"
+import { limparMd, runsMd } from "./markdown-texto.mjs"
 import {
   VERDE, VERDE_CAPA, VERDE_ESC, LIMA, TINTA, TX, MUT, LN, VERMELHO, AMARELO,
   FAROL, LEGENDA, MESES, TIT, CORPO, W, H,
@@ -50,6 +51,14 @@ const dentro = (s, texto, x, y, w, h, opc = {}) => {
   // sem fonte fixa: a maior (até 15 pt) em que o texto cabe no quadro
   const ajuste = opc.fontSize ? { texto: texto || "-", fontSize: opc.fontSize } : caber(texto || "-", w - 0.6, h - 0.5)
   s.addText(ajuste.texto, { x: x + 0.3, y: y + 0.35, w: w - 0.6, h: h - 0.5, fontFace: CORPO, color: TX, valign: "top", margin: 0, isTextBox: true, ...opc, fontSize: ajuste.fontSize })
+}
+/**
+ * Texto com markdown (07/12/2026) já medido pelo `caber` sem as marcações: trechos formatados; se o caber
+ * precisou cortar com "…", vai o texto limpo cortado (nunca um ** aberto).
+ */
+const mdMedido = (original, ajuste) => {
+  const cortou = ajuste.texto.endsWith("…") && !limparMd(original).trimEnd().endsWith("…")
+  return cortou ? [{ text: ajuste.texto, options: {} }] : runsMd(String(original).trim(), { fontSize: ajuste.fontSize })
 }
 const lista = (itens, vazio = "-") => (itens?.length
   ? itens.map((t, i) => ({ text: t, options: { bullet: { indent: 16 }, breakLine: i < itens.length - 1, paraSpaceAfter: 4 } }))
@@ -389,11 +398,13 @@ function carteiraNova(pres, itens, mes) {
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: x0, y: meio - 0.3, w: colB, h: 0.6, fill: { color: et.c }, line: { color: et.c }, rectRadius: 0.06 })
     s.addText(et.t, { x: x0, y: meio - 0.3, w: colB, h: 0.6, fontFace: TIT, fontSize: 14, bold: true, color: "FFFFFF", align: "center", valign: "middle", margin: 0, isTextBox: true })
     const xt = x0 + colB + 0.6, wt = xs[0] - 1.2 - xt
-    const dq = caber(it.destaque || "-", wt, Math.max(0.4, linhaH - 1.05), 16, 11)
+    const dq = caber(limparMd(it.destaque || "-"), wt, Math.max(0.4, linhaH - 1.05), 16, 11)
+    const dqRuns = it.destaque ? mdMedido(it.destaque, dq).map(r => ({ text: r.text, options: { fontSize: dq.fontSize, color: "4A4A4A", ...r.options } })) : []
+    if (dqRuns.length) dqRuns[dqRuns.length - 1].options.breakLine = true
     s.addText([
       { text: it.nome, options: { fontSize: 22, bold: true, color: TX, breakLine: true } },
-      // sem destaque escrito no mês: só o nome e o PEP (o "-" solto ficava estranho)
-      ...(it.destaque ? [{ text: dq.texto, options: { fontSize: dq.fontSize, color: "4A4A4A", breakLine: true } }] : []),
+      // sem destaque escrito no mês: só o nome e o PEP (o "-" solto ficava estranho); com markdown formatado
+      ...dqRuns,
       { text: it.pep ?? "", options: { fontSize: 11, color: MUT } },
     ], { x: xt, y: y + 0.08, w: wt, h: linhaH - 0.16, fontFace: TIT, margin: 0, valign: "middle", isTextBox: true, fit: "shrink" })
     const st = it.status ?? {}
@@ -457,9 +468,12 @@ function paginaProjetoNova(pres, it, mes, fotos) {
   secaoNova(pres, s, "PRÓXIMOS PASSOS", xl + wm + 0.6, y, wm)
   const listaTxt = (itens, vazio) => (itens?.length ? itens.map(t => `• ${t}`).join("\n") : vazio)
   const hEP = 2.0
-  const ent = caber(listaTxt(it.entregas, "Sem entregas no mês"), wm, hEP, 14, 10), prox = caber(listaTxt(it.proximos, "A definir"), wm, hEP, 14, 10)
-  s.addText(ent.texto, { x: xl, y: y + 0.55, w: wm, h: hEP, fontFace: TIT, fontSize: Math.min(ent.fontSize, prox.fontSize), color: it.entregas?.length ? TX : MUT, valign: "top", margin: 0, isTextBox: true })
-  s.addText(prox.texto, { x: xl + wm + 0.6, y: y + 0.55, w: wm, h: hEP, fontFace: TIT, fontSize: Math.min(ent.fontSize, prox.fontSize), color: it.proximos?.length ? TX : MUT, valign: "top", margin: 0, isTextBox: true })
+  // markdown (07/12/2026): mede sem as marcações e escreve formatado, as duas colunas na mesma fonte
+  const tEnt = listaTxt(it.entregas, "Sem entregas no mês"), tProx = listaTxt(it.proximos, "A definir")
+  const ent = caber(limparMd(tEnt), wm, hEP, 14, 10), prox = caber(limparMd(tProx), wm, hEP, 14, 10)
+  const fEP = Math.min(ent.fontSize, prox.fontSize)
+  s.addText(mdMedido(tEnt, { ...ent, fontSize: fEP }), { x: xl, y: y + 0.55, w: wm, h: hEP, fontFace: TIT, fontSize: fEP, color: it.entregas?.length ? TX : MUT, valign: "top", margin: 0, isTextBox: true })
+  s.addText(mdMedido(tProx, { ...prox, fontSize: fEP }), { x: xl + wm + 0.6, y: y + 0.55, w: wm, h: hEP, fontFace: TIT, fontSize: fEP, color: it.proximos?.length ? TX : MUT, valign: "top", margin: 0, isTextBox: true })
   y += 0.55 + hEP + 0.25
 
   // plano de recuperação: só quando o prazo está fora (e há algo escrito)
@@ -489,8 +503,9 @@ function paginaProjetoNova(pres, it, mes, fotos) {
 
   // riscos
   secaoNova(pres, s, "RISCOS", xl, y, wl, VERMELHO)
-  const rs = caber(it.riscos?.trim() || "Sem pontos de atenção no mês.", wl, 0.95, 13, 10)
-  s.addText(rs.texto, { x: xl, y: y + 0.55, w: wl, h: 0.95, fontFace: TIT, fontSize: rs.fontSize, color: it.riscos?.trim() ? TX : MUT, italic: !it.riscos?.trim(), valign: "top", margin: 0, isTextBox: true })
+  const tRs = it.riscos?.trim() || "Sem pontos de atenção no mês."
+  const rs = caber(limparMd(tRs), wl, 0.95, 13, 10)
+  s.addText(mdMedido(tRs, rs), { x: xl, y: y + 0.55, w: wl, h: 0.95, fontFace: TIT, fontSize: rs.fontSize, color: it.riscos?.trim() ? TX : MUT, italic: !it.riscos?.trim(), valign: "top", margin: 0, isTextBox: true })
   y += 0.55 + 0.95 + 0.25
 
   // registro fotográfico: até 3, cada uma na proporção dela (nunca esticada), no espaço que sobrou
@@ -640,24 +655,24 @@ function paginaFel(pres, it, mes, fotos) {
   // destaque do mês (quando escrito)
   if (it.destaque?.trim()) {
     const y = L.yDestaque
-    const dq = caber(it.destaque.trim(), wl - 0.7, 0.75, 16, 11)
+    const dq = caber(limparMd(it.destaque.trim()), wl - 0.7, 0.75, 16, 11)
     s.addShape(pres.shapes.RECTANGLE, { x: xl, y, w: wl, h: 0.95, fill: { color: TINTA }, line: { color: TINTA } })
     s.addShape(pres.shapes.RECTANGLE, { x: xl, y, w: 0.1, h: 0.95, fill: { color: VERDE_ESC }, line: { color: VERDE_ESC } })
-    s.addText(dq.texto, { x: xl + 0.35, y: y + 0.1, w: wl - 0.7, h: 0.75, fontFace: TIT, fontSize: dq.fontSize, bold: true, color: TX, valign: "middle", margin: 0, isTextBox: true })
+    s.addText(mdMedido(it.destaque, dq), { x: xl + 0.35, y: y + 0.1, w: wl - 0.7, h: 0.75, fontFace: TIT, fontSize: dq.fontSize, bold: true, color: TX, valign: "middle", margin: 0, isTextBox: true })
   }
 
   // entregas e próximos passos do FEL: como foram escritos (sem marcador, espaços e linhas em branco mantidos)
   secaoNova(pres, s, "ENTREGAS DO MÊS", xl, L.yEP, wm)
   secaoNova(pres, s, "PRÓXIMOS PASSOS", xl + wm + 0.6, L.yEP, wm)
-  s.addText(L.tEnt, { x: xl, y: L.yEP + 0.55, w: wm, h: L.hEP, fontFace: TIT, fontSize: FT, color: it.entregas?.some(t => t.trim()) ? TX : MUT, valign: "top", margin: 0, isTextBox: true })
-  s.addText(L.tProx, { x: xl + wm + 0.6, y: L.yEP + 0.55, w: wm, h: L.hEP, fontFace: TIT, fontSize: FT, color: it.proximos?.some(t => t.trim()) ? TX : MUT, valign: "top", margin: 0, isTextBox: true })
+  s.addText(runsMd(L.tEnt, { fontSize: FT }), { x: xl, y: L.yEP + 0.55, w: wm, h: L.hEP, fontFace: TIT, fontSize: FT, color: it.entregas?.some(t => t.trim()) ? TX : MUT, valign: "top", margin: 0, isTextBox: true })
+  s.addText(runsMd(L.tProx, { fontSize: FT }), { x: xl + wm + 0.6, y: L.yEP + 0.55, w: wm, h: L.hEP, fontFace: TIT, fontSize: FT, color: it.proximos?.some(t => t.trim()) ? TX : MUT, valign: "top", margin: 0, isTextBox: true })
 
   // riscos e, ao lado, o que precisamos da liderança; também como foram escritos, sem marcador (pedido de 10/11/2026)
   secaoNova(pres, s, "RISCOS", xl, L.yRA, L.wRisco, VERMELHO)
-  s.addText(L.tRisco, { x: xl, y: L.yRA + 0.55, w: L.wRisco, h: L.hRA, fontFace: TIT, fontSize: FT, color: it.riscos?.trim() ? TX : MUT, italic: !it.riscos?.trim(), valign: "top", margin: 0, isTextBox: true })
+  s.addText(runsMd(L.tRisco, { fontSize: FT }), { x: xl, y: L.yRA + 0.55, w: L.wRisco, h: L.hRA, fontFace: TIT, fontSize: FT, color: it.riscos?.trim() ? TX : MUT, italic: !it.riscos?.trim(), valign: "top", margin: 0, isTextBox: true })
   if (L.temApoio) {
     secaoNova(pres, s, "APOIO", xl + wm + 0.6, L.yRA, wm, "B7791F")
-    s.addText(L.tApoio, { x: xl + wm + 0.6, y: L.yRA + 0.55, w: wm, h: L.hRA, fontFace: TIT, fontSize: FT, color: TX, valign: "top", margin: 0, isTextBox: true })
+    s.addText(runsMd(L.tApoio, { fontSize: FT }), { x: xl + wm + 0.6, y: L.yRA + 0.55, w: wm, h: L.hRA, fontFace: TIT, fontSize: FT, color: TX, valign: "top", margin: 0, isTextBox: true })
   }
 
   // imagens (renders, fotos de campo): até 3, na proporção de cada uma

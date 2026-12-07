@@ -93,6 +93,23 @@ describe("página do estudo em FEL no report mensal", () => {
     expect((await gerar(itemFel({ apoio: ["Decidir X"] }), "apoio")).texto).toContain("APOIO")
   })
 
+  it("markdown nos textos do mês: negrito, itálico e título saem formatados, sem os asteriscos (07/12/2026)", async () => {
+    const { texto, xml } = await gerar(itemFel({ destaque: "**2 de 3** orçamentos", entregas: ["**Valmet** recebida", "# Prazo", "    - sub"], riscos: "*A1 vence*", apoio: ["**Decidir** critério"] }), "markdown")
+    expect(texto).not.toMatch(/\*|^# /m)
+    expect(xml).toMatch(/<a:rPr[^>]*\bb="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>Valmet<\/a:t>/)
+    expect(xml).toMatch(/<a:rPr[^>]*\bb="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>2 de 3<\/a:t>/)
+    expect(xml).toMatch(/<a:rPr[^>]*\bi="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>A1 vence<\/a:t>/)
+    expect(xml).toMatch(/<a:rPr[^>]*sz="1600"[^>]*\bb="1"[^>]*>(?:(?!<\/a:r>).)*<a:t>Prazo<\/a:t>|<a:rPr[^>]*\bb="1"[^>]*sz="1600"[^>]*>(?:(?!<\/a:r>).)*<a:t>Prazo<\/a:t>/)
+    // recuo vira espaço fixo, depois o marcador; o texto do item vem no trecho seguinte (`texto` junta trechos com \n)
+    expect(texto).toMatch(/^[  ]{4}• \nsub$/m)
+  })
+
+  it("destaque longo demais é cortado com … e nunca deixa ** aberto", async () => {
+    const { texto } = await gerar(itemFel({ destaque: `**${"palavra ".repeat(400).trim()}**` }), "markdown-longo")
+    expect(texto).toContain("…")
+    expect(texto).not.toContain("*")
+  })
+
   it("sem textos e sem imagens, os avisos de vazio", async () => {
     const { texto } = await gerar(itemFel({ destaque: undefined, entregas: [], proximos: [], riscos: undefined, fotos: [] }), "vazio")
     expect(texto).toContain("Sem entregas no mês")

@@ -27,7 +27,7 @@ export function pedidoDiretoria({ campo, texto, contexto }) {
     `Reescreva o texto abaixo, que é o campo "${c.nome}" do report mensal de um estudo de engenharia da ${empresa.nome} (${fabrica}), para ser lido pela diretoria.`,
     contexto ? `Contexto: ${String(contexto).slice(0, 300)}` : "",
     "Regras:",
-    `- Formato: ${c.forma}. Sem marcadores (nem "-", nem "•"), sem numeração, sem título, sem aspas.`,
+    `- Formato: ${c.forma}. Sem numeração, sem aspas. Mantenha exatamente as marcações **negrito**, *itálico* e as linhas de título (#) que estiverem no texto; não crie marcações novas.`,
     "- Português do Brasil, direto e executivo: comece pelo que importa (resultado, decisão, impacto), frases curtas, voz ativa, sem rodeios e sem adjetivos vazios.",
     "- Não invente nada: nenhum fato, número, data, valor, nome ou compromisso que não esteja no texto. Mantenha siglas, TAGs e termos técnicos como estão.",
     "- Pode juntar itens repetidos e cortar o que não acrescenta, mas não perca informação relevante.",

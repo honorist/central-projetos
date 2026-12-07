@@ -26,6 +26,19 @@ import { Secao, ValorUsd, Vazio } from "./comum"
 import { projetoAtivo } from "@/lib/projetoAtivo"
 import { datasDivergentes, mesDoReport } from "@/lib/reportDatas"
 import { data } from "@/lib/format"
+import { envolverMarca } from "@/lib/markdownTexto"
+
+/** Ctrl+B / Ctrl+I nos textos do report: põe ** ou * em volta do trecho selecionado (markdown, 07/12/2026). */
+function onAtalhoMd(e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>, aplicar: (v: string) => void) {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return
+  const tecla = e.key.toLowerCase()
+  if (tecla !== "b" && tecla !== "i") return
+  e.preventDefault()
+  const el = e.currentTarget
+  const x = envolverMarca(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, tecla === "b" ? "**" : "*")
+  aplicar(x.valor)
+  requestAnimationFrame(() => el.setSelectionRange(x.ini, x.fim))
+}
 
 export function ReportsView() {
   const { projetos, clientes, reports, snaps, salvar, pessoas } = useCentral(useShallow(s => ({ projetos: s.projetos, clientes: s.clientes, reports: s.reports, snaps: s.snaps, salvar: s.salvar, pessoas: s.pessoas })))
@@ -484,7 +497,7 @@ function EditorReport({ p, mes, crono, onFechar }: { p: Projeto; mes: string; cr
         <p className="text-sm font-semibold">{rotulo}{dica && <span className="font-normal text-muted-foreground"> ({dica})</span>}</p>
         {itens.map((t, i) => (
           <div key={i} className="flex gap-1">
-            <Input value={t} onChange={e => setR({ ...r, [campo]: itens.map((x, j) => (j === i ? e.target.value : x)) })} />
+            <Input value={t} onChange={e => setR({ ...r, [campo]: itens.map((x, j) => (j === i ? e.target.value : x)) })} onKeyDown={e => onAtalhoMd(e, v => setR({ ...r, [campo]: itens.map((x, j) => (j === i ? v : x)) }))} />
             <Button size="sm" variant="ghost" title="Tirar" onClick={() => setR({ ...r, [campo]: itens.filter((_, j) => j !== i) })}><X className="size-4" /></Button>
           </div>
         ))}
@@ -519,6 +532,7 @@ function EditorReport({ p, mes, crono, onFechar }: { p: Projeto; mes: string; cr
           <Textarea rows={3} value={r.objetivos ?? ""} placeholder={objetivo.texto || "Escreva os objetivos na aba do projeto"} onChange={e => setR({ ...r, objetivos: e.target.value })} />
         </div>
 
+        <p className="text-xs text-muted-foreground">Nos textos do mês: **negrito**, *itálico*, # título no começo da linha e - item. Ctrl+B e Ctrl+I marcam o trecho selecionado.</p>
         <div className="grid gap-4 md:grid-cols-2">
           {lista("entregas", "Entregas do mês", sug.entregas)}
           {lista("proximos", "Próximos passos", sug.proximos)}
@@ -526,7 +540,7 @@ function EditorReport({ p, mes, crono, onFechar }: { p: Projeto; mes: string; cr
 
         <div className="space-y-1">
           <p className="text-sm font-semibold">Destaque do mês <span className="font-normal text-muted-foreground">(uma frase; vai na visão geral e no topo do projeto no e-mail. Vazio = a 1ª entrega)</span></p>
-          <Input value={r.destaque ?? ""} placeholder={r.entregas?.[0] || "Ex.: Skid de medição montado e testado"} onChange={e => setR({ ...r, destaque: e.target.value })} />
+          <Input value={r.destaque ?? ""} placeholder={r.entregas?.[0] || "Ex.: Skid de medição montado e testado"} onChange={e => setR({ ...r, destaque: e.target.value })} onKeyDown={e => onAtalhoMd(e, v => setR({ ...r, destaque: v }))} />
         </div>
 
         {lista("apoio", "Precisamos de vocês", sug.apoio, "decisões, aprovações, acessos ou liberações que dependem do cliente; sai em destaque no e-mail e na visão geral")}
@@ -563,7 +577,7 @@ function EditorReport({ p, mes, crono, onFechar }: { p: Projeto; mes: string; cr
 
         <div className="space-y-1">
           <p className="text-sm font-semibold">Riscos / pontos de atenção</p>
-          <Textarea rows={3} value={r.riscos ?? ""} onChange={e => setR({ ...r, riscos: e.target.value })} placeholder="Sem pontos de atenção no mês." />
+          <Textarea rows={3} value={r.riscos ?? ""} onChange={e => setR({ ...r, riscos: e.target.value })} onKeyDown={e => onAtalhoMd(e, v => setR({ ...r, riscos: v }))} placeholder="Sem pontos de atenção no mês." />
           {sug.riscos.some(s => !(r.riscos ?? "").includes(s)) && (
             <div className="flex flex-wrap gap-1">
               <span className="text-2xs text-muted-foreground">Sugestões:</span>

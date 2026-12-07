@@ -7,6 +7,7 @@ import type { Cliente, Farol, Pessoa, Projeto, ReportMensal, ResumoCronograma, S
 import { divisaoDe, equipeDoProjeto, membrosComFuncao } from "./pessoas"
 import { DIAS_DOC_PARADO, alocadosDoProjeto, docsDoProjeto, financeiroDoProjeto, objetivoDoProjeto, valorUsdDaRc, zeevDoProjeto, type Financeiro } from "./vinculos"
 import { citaEmpresa, config, ehDivisaoDaEmpresa } from "@/lib/configPublica"
+import { htmlMd } from "./markdownTexto"
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
 
@@ -302,29 +303,29 @@ export function reportEmHtml(cliente: Cliente, mes: string, itens: ItemReport[],
   const verde = "#00B050"
   const th = `style="background:${verde};color:#fff;padding:4px 8px;text-align:left;font-weight:bold"`
   const td = 'style="border:1px solid #D9D9D9;padding:4px 8px;vertical-align:top"'
-  const lista = (l?: string[]) => (l?.length ? `<ul style="margin:0;padding-left:16px">${l.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : "-")
+  const lista = (l?: string[]) => (l?.length ? `<ul style="margin:0;padding-left:16px">${l.map(i => `<li>${htmlMd(i)}</li>`).join("")}</ul>` : "-")
   const farol = (rot: string, f?: Farol) => `<span style="display:inline-block;margin-right:10px"><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${f ? COR_FAROL[f] : "#BFBFBF"};vertical-align:middle"></span> ${rot}</span>`
   const blocos = itens.map(({ projeto: p, report: r, objetivos, lider, orcamento: o, cfe, status, prazo, fisico: fis }) => {
     const { overRun, atraso } = faroisAutomaticos({ budget: o.budget, cfe, ...prazo })
     const titulo = `${p.pep ? `${esc(p.pep)} – ` : ""}${esc(p.nome)}`
     return `<table style="border-collapse:collapse;width:100%;margin:0 0 16px;font-size:10pt">
 <tr><td colspan="2" style="background:${verde};color:#fff;padding:6px 8px;font-size:12pt;font-weight:bold">${titulo}</td></tr>
-${destaqueDo(r) ? `<tr><td ${td} colspan="2"><b>Destaque do mês:</b> ${esc(destaqueDo(r))}</td></tr>` : ""}
+${destaqueDo(r) ? `<tr><td ${td} colspan="2"><b>Destaque do mês:</b> ${htmlMd(destaqueDo(r))}</td></tr>` : ""}
 <tr><td ${td} width="50%"><b>Líder do projeto:</b> ${esc(lider || "-")}</td><td ${td}><b>Status:</b> ${farol("Prazo", status.prazo)}${farol("Custo", status.custo)}</td></tr>
 <tr><td ${td}><b>Término:</b> base line ${prazo.baseline ? dataBr(prazo.baseline) : "-"} · tendência ${prazo.tendencia ? dataBr(prazo.tendencia) : "-"}${atraso ? ` (${atraso > 0 ? "+" : ""}${atraso} dias)` : ""}</td><td ${td}><b>CFE:</b> ${o.budget || cfe ? valor(cfe, o.moeda) : "-"}${overRun !== undefined ? ` · over run ${(overRun * 100).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : ""}</td></tr>
 <tr><td ${td}><b>Objetivos:</b> ${esc(objetivos || "-")}</td><td ${td}><b>Avanço físico:</b> previsto ${pct(fis?.previsto)} · realizado ${pct(fis?.realizado)}${fis?.dataStatus ? ` (em ${dataBr(fis.dataStatus)})` : ""}<br>
 <b>Orçamento:</b> ${o.budget ? valor(o.budget, o.moeda) : "-"}${o.temDados ? ` · realizado ${valor(o.real, o.moeda)} · compromissado ${valor(o.compromisso, o.moeda)}` : ""}</td></tr>
 <tr><th ${th}>Entregas</th><th ${th}>Próximos passos</th></tr>
 <tr><td ${td}>${lista(r?.entregas)}</td><td ${td}>${lista(r?.proximos)}</td></tr>
-<tr><td ${td} colspan="2"><b>Riscos / pontos de atenção:</b> ${esc(r?.riscos || "Sem pontos de atenção no mês.")}</td></tr>
+<tr><td ${td} colspan="2"><b>Riscos / pontos de atenção:</b> ${htmlMd(r?.riscos || "Sem pontos de atenção no mês.")}</td></tr>
 <tr><td ${td} colspan="2"><b>Segurança e meio ambiente:</b> ${esc(r?.seguranca || "Sem ocorrência")}</td></tr>
 ${apoioDo(r).length ? `<tr><td ${td} colspan="2"><b>Precisamos de vocês:</b> ${lista(apoioDo(r))}</td></tr>` : ""}
-${r?.comentarios ? `<tr><td ${td} colspan="2"><b>Comentários:</b> ${esc(r.comentarios)}</td></tr>` : ""}
+${r?.comentarios ? `<tr><td ${td} colspan="2"><b>Comentários:</b> ${htmlMd(r.comentarios)}</td></tr>` : ""}
 </table>`
   }).join("\n")
   const par = (t: string) => `<p style="margin:0 0 8px">${t}</p>`
   // o que depende do cliente, de todos os projetos, logo no começo (é o que ele mais precisa ler)
-  const pedidos = itens.flatMap(({ projeto: p, report: r }) => apoioDo(r).map(a => `<li><b>${esc(p.nome)}:</b> ${esc(a)}</li>`))
+  const pedidos = itens.flatMap(({ projeto: p, report: r }) => apoioDo(r).map(a => `<li><b>${esc(p.nome)}:</b> ${htmlMd(a)}</li>`))
   const quadroApoio = pedidos.length ? `<table style="border-collapse:collapse;width:100%;margin:0 0 16px;font-size:10pt"><tr><td style="border:2px solid #F2B705;background:#FFF8E1;padding:8px 10px"><b>Precisamos de vocês</b><ul style="margin:4px 0 0;padding-left:16px">${pedidos.join("")}</ul></td></tr></table>` : ""
   const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">
 ${par("Prezados,")}
