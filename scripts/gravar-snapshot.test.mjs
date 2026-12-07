@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { blocoProvavel, dataISO, normalizar, numeroBR } from "./gravar-snapshot.mjs"
+import { blocoProvavel, dataISO, mesclarContratos, normalizar, numeroBR } from "./gravar-snapshot.mjs"
 
 describe("numeroBR", () => {
   it("converte o formato do SAP", () => {
@@ -191,5 +191,26 @@ describe("normalizar cronogramas (30/11/2026)", () => {
   it("guarda pasta, nomes, resumos, erros e o PC que leu", () => {
     const s = normalizar("cronogramas", { pasta: "pasta-c", arquivos: ["A.mpp"], resumos: { "A.mpp": { previsto: 1 } }, erros: { "B.mpp": "x" }, pc: "PC1", alertas: ["y"] }, null, "2026-11-30")
     expect(s).toMatchObject({ data: "2026-11-30", ok: true, pasta: "pasta-c", arquivos: ["A.mpp"], resumos: { "A.mpp": { previsto: 1 } }, erros: { "B.mpp": "x" }, pc: "PC1", alertas: ["y"] })
+  })
+})
+
+describe("Rainbow: um contrato só mesclado no snapshot (07/12/2026)", () => {
+  const anterior = {
+    coletadoEm: "2026-12-07T10:00:00.000Z", dias: 60,
+    contratos: [{ contrato: "4699990001", empresas: [{ nome: "A" }] }, { contrato: "4699990002", empresas: [] }],
+    alertas: ["contrato 4699990001 não encontrado no Rainbow", "contrato 4699990002: X não foi lida"],
+  }
+  it("troca só o contrato vindo; os outros, a ordem e a hora da coleta completa ficam", () => {
+    const s = normalizar("rainbow", { parcial: true, dias: 60, contratos: [{ contrato: "4699990001", empresas: [{ nome: "B" }] }], alertas: [] }, anterior, "2026-12-07")
+    expect(s.contratos.map(c => c.contrato)).toEqual(["4699990001", "4699990002"])
+    expect(s.contratos[0].empresas[0].nome).toBe("B")
+    expect(s.coletadoEm).toBe(anterior.coletadoEm)
+    expect(s.alertas).toEqual(["contrato 4699990002: X não foi lida"])
+    expect(Object.keys(s.atualizadoEm)).toEqual(["4699990001"])
+  })
+  it("contrato novo entra no fim; coleta completa continua substituindo tudo", () => {
+    expect(mesclarContratos(anterior.contratos, [{ contrato: "004699990003" }]).map(c => c.contrato)).toEqual(["4699990001", "4699990002", "004699990003"])
+    const cheio = normalizar("rainbow", { dias: 60, contratos: [{ contrato: "1" }] }, anterior, "2026-12-07")
+    expect(cheio.contratos).toEqual([{ contrato: "1" }])
   })
 })

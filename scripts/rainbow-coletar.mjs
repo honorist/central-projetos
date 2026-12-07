@@ -201,29 +201,112 @@ export function chavesDosFornecedores(grupos, fornecedores) {
   return out
 }
 
+// ---------------------------------------------------------------- um contrato só e consultas (07/12/2026)
+/**
+ * Argumentos: --dias N; --contrato N [--fornecedor X] atualiza só esse contrato (mesclado no snapshot);
+ * --consulta <arquivo> lê o pedido de consulta única ({id, tipo: "contrato"|"pessoa", valor}) de um arquivo,
+ * para o CPF não ir na linha de comando. Exportado para teste.
+ */
+export function argsDaColeta(args) {
+  const val = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : undefined }
+  const contrato = String(val("--contrato") ?? "").replace(/\D/g, "")
+  return { dias: Number(val("--dias")) || DIAS_PADRAO, contrato: contrato || undefined, fornecedor: val("--fornecedor") || undefined, consulta: val("--consulta") || undefined }
+}
+
+/** "31/12/2026" -> dias até a data (negativo = passou); sem data, undefined. Exportado para teste. */
+export function diasAte(validade, hoje = new Date()) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(validade ?? ""))
+  if (!m) return undefined
+  const alvo = Date.UTC(+m[3], +m[2] - 1, +m[1])
+  const base = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())
+  return Math.round((alvo - base) / 864e5)
+}
+
+/** Documento de um prestador para a tela: válido = "ok"; o resto pelo mesmo nível da coleta. Exportado para teste. */
+export function docDaPessoa(d, hoje) {
+  const dias = diasAte(d.validade, hoje)
+  const valido = /v[aá]lido/i.test(d.situacao ?? "") && !(typeof dias === "number" && dias < 0)
+  return { grupo: d.grupo, documento: d.documento, situacao: d.situacao, validade: d.validade || undefined, dias, nivel: valido ? "ok" : nivel(d.situacao ?? "", dias) }
+}
+
+/** Pessoa achada, sem CPF (o Rainbow não devolve CPF na lista, mas por garantia só estes campos). Exportado para teste. */
+export const pessoaDaConsulta = (empresa, f, docs, hoje) => ({
+  nome: f.nome, empresa, funcao: f.funcao || undefined, matricula: f.matricula || undefined,
+  desligado: f.desligado === true || f.desligado === "1" || f.desligado === 1 || undefined,
+  documentos: docs.map(d => docDaPessoa(d, hoje)),
+})
+
+/** CPF digitado (11 dígitos) ou nome. */
+export const ehCpf = v => String(v ?? "").replace(/\D/g, "").length === 11 && !/[a-z]/i.test(String(v))
+
+const MAX_EMPRESAS_PESSOA = 10, MAX_PESSOAS = 10
+
+/** Consulta de uma pessoa por nome ou CPF: empresas onde aparece, cada pessoa achada e os documentos dela. */
+async function consultarPessoa(valor, imp) {
+  const { buscarEmpresas, listarPrestadores, documentos } = await imp("terceiros.mjs")
+  const cpf = ehCpf(valor) ? String(valor).replace(/\D/g, "") : ""
+  const nome = cpf ? "" : String(valor).trim()
+  const empresas = await buscarEmpresas({ prestador_nome: nome, prestador_cpf: cpf, incluir_desligados: false })
+  const pessoas = []
+  for (const e of empresas.slice(0, MAX_EMPRESAS_PESSOA)) {
+    const { lista } = await listarPrestadores(e, { nome, cpf, por_pagina: 20 })
+    for (const f of lista) {
+      if (pessoas.length >= MAX_PESSOAS) break
+      const grupos = (f.funcionario_status || []).length ? f.funcionario_status : [{ id_grupo_cobranca: "0" }]
+      const docs = await documentos({ id_func_terc: f.id_func_terc, tipodocumento: 1, viewMode: 0, modo_cadastro: 0 }, grupos)
+      pessoas.push(pessoaDaConsulta(e.nome, f, docs))
+    }
+  }
+  return { pessoas, maisEmpresas: Math.max(0, empresas.length - MAX_EMPRESAS_PESSOA) }
+}
+
 function lerMapa() { try { return JSON.parse(fs.readFileSync(ARQ_MAPA, "utf8")) } catch { return {} } }
 function gravarMapa(m) { fs.mkdirSync(path.dirname(ARQ_MAPA), { recursive: true }); fs.writeFileSync(ARQ_MAPA, JSON.stringify(m)) }
 
 async function main(saida, args) {
-  const posDias = args.indexOf("--dias")
-  const dias = posDias >= 0 ? Number(args[posDias + 1]) || DIAS_PADRAO : DIAS_PADRAO
+  const opcoes = argsDaColeta(args)
+  const { dias } = opcoes
+  // consulta única: o pedido vem num arquivo (o CPF não vai na linha de comando nem no log)
+  let consulta = null
+  if (opcoes.consulta) {
+    try { consulta = JSON.parse(fs.readFileSync(opcoes.consulta, "utf8")) } catch { consulta = null }
+    if (!consulta?.id || !["contrato", "pessoa"].includes(consulta.tipo) || !consulta.valor) {
+      console.log("ALERTA: o pedido da consulta não foi encontrado (já feita ou servidor reiniciado): faça a consulta de novo")
+      process.exitCode = 1
+      return
+    }
+  }
+  const umContrato = consulta?.tipo === "contrato" ? String(consulta.valor).replace(/\D/g, "") : opcoes.contrato
   // os da aba Contratos menos os que o usuário tirou da verificação na tela Terceiros
   const excluidos = new Set(lerContratosArquivoSync(path.join(DADOS, "rainbow-excluidos.json")).map(a => a.contrato))
   const acompanhados = lerContratosArquivoSync(path.join(DADOS, "contratos-acompanhados.json")).filter(a => !excluidos.has(a.contrato))
   // contratos avulsos (tela Terceiros): só verificação; o que já é acompanhado não repete
   const jaTem = new Set(acompanhados.map(a => a.contrato))
   const avulsos = lerContratosArquivoSync(path.join(DADOS, "rainbow-avulsos.json")).filter(a => !jaTem.has(a.contrato)).map(a => ({ ...a, avulso: true }))
-  const alvos = [...acompanhados, ...avulsos]
+  const todosAlvos = [...acompanhados, ...avulsos]
+  const alvos = umContrato
+    ? [todosAlvos.find(a => semZeros(a.contrato) === semZeros(umContrato)) ?? { contrato: umContrato, avulso: true, ...(opcoes.fornecedor ? { fornecedor: opcoes.fornecedor } : {}) }]
+    : consulta ? [] : todosAlvos
   const imp = f => import(pathToFileURL(path.join(dirMcp(), f)).href)
   let sessao
   const alertas = []
   const alerta = t => { alertas.push(t); console.log(`ALERTA: ${t}`) }
   const t0 = Date.now()
   const seg = () => Math.round((Date.now() - t0) / 1000)
+  const gravarConsulta = resultado => fs.writeFileSync(saida, JSON.stringify({ consulta: { id: consulta.id, tipo: consulta.tipo, ...resultado, alertas } }, null, 1), "utf8")
   try {
     const [{ buscarContratos, linhasDeContratos }, { buscarEmpresas, DASH }, { vencimentos }, s] =
       await Promise.all([imp("contratos.mjs"), imp("terceiros.mjs"), imp("vencimentos.mjs"), imp("session.mjs")])
     sessao = s
+    if (consulta?.tipo === "pessoa") {
+      console.log("PROGRESSO 0/1 procurando a pessoa")
+      const r = await consultarPessoa(consulta.valor, imp)
+      if (!r.pessoas.length) alerta("ninguém encontrado no Rainbow com essa busca")
+      if (r.maisEmpresas) alerta(`a busca achou gente em mais ${r.maisEmpresas} empresa(s) além das ${MAX_EMPRESAS_PESSOA} lidas: refine o nome`)
+      gravarConsulta(r)
+      console.log(`PROGRESSO 1/1 pronto: ${r.pessoas.length} pessoa(s) (${seg()} s)`)
+      return
+    }
     if (!alvos.length) alerta("nenhum contrato escolhido na aba Contratos nem avulso na tela Terceiros: nada para ler no Rainbow")
     console.log("PROGRESSO 0/3 lista de empresas")
 
@@ -237,8 +320,14 @@ async function main(saida, args) {
     const mapa = lerMapa()
     const codigos = alvos.flatMap(a => [a.contrato, ...pedidosDoSap(a.contrato)])
     const fornecedores = alvos.map(a => a.fornecedor || fornecedorDoSap(a.contrato)).filter(Boolean)
-    const sempre = new Set([...chavesComCodigos(mapa, codigos), ...chavesDosFornecedores(grupos, fornecedores)])
-    const plano = quemReler(grupos, mapa, { sempre })
+    const conhecidas = chavesComCodigos(mapa, codigos)
+    const sempre = new Set([...conhecidas, ...chavesDosFornecedores(grupos, fornecedores)])
+    // um contrato só: sem a leitura por segurança (rápido); contrato que o mapa ainda não conhece e sem
+    // fornecedor que case relê os contratos de todas as empresas, uma vez (depois o mapa já sabe)
+    const plano = !umContrato ? quemReler(grupos, mapa, { sempre })
+      : sempre.size ? quemReler(grupos, mapa, { sempre, maxSeguranca: 0 })
+        : quemReler(grupos, mapa, { sempre: new Set(grupos.keys()), maxSeguranca: 0 })
+    if (umContrato && !sempre.size) console.log(`  contrato ${umContrato} ainda não está no mapa: lendo os contratos de todas as empresas (demora uns minutos)`)
     console.log(`PROGRESSO 1/3 contratos de ${plano.chaves.length} empresas`)
     const reler = plano.chaves.flatMap(k => grupos.get(k))
     const res = reler.length ? await s.callMany(DASH, "ObterContratos", reler.map(e => ({ id_emp_terc: e.id_emp_terc, status: [1, 2, 3], exibe_contratos_vencidos: true }))) : []
@@ -335,12 +424,16 @@ async function main(saida, args) {
         ...(iPrincipal < 0 ? { semPrincipal: true } : {}), ...marca, empresas,
       })
     }
-    fs.writeFileSync(saida, JSON.stringify({ dias, contratos, alertas }, null, 1), "utf8")
+    if (consulta) gravarConsulta({ contratos })
+    else fs.writeFileSync(saida, JSON.stringify({ dias, contratos, alertas, ...(umContrato ? { parcial: true } : {}) }, null, 1), "utf8")
     console.log("PROGRESSO 3/3 pronto")
     const pend = contratos.flatMap(c => c.empresas).flatMap(e => e.pendencias)
     console.log(`Rainbow: ${contratos.length} contratos, ${contratos.reduce((n, c) => n + c.empresas.length, 0)} empresas, ${pend.length} pendências (${seg()} s)`)
   } catch (e) {
     console.log(`ALERTA: não foi possível ler o Rainbow (${e.message})`)
+    process.exitCode = 1
+    // um contrato ou consulta: o snapshot dos outros contratos não é marcado com erro
+    if (umContrato || consulta) return
     // mantém o último dado bom e marca o alerta na Central
     execFileSync(process.execPath, [path.join(AQUI, "gravar-snapshot.mjs"), "rainbow", "--erro", e.message.slice(0, 120)], { stdio: "inherit" })
     process.exitCode = 1

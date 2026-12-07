@@ -571,3 +571,28 @@ describe("nova tentativa sozinha: só não tenta de novo quando falta login (02/
     expect(faltaLogin("Apareceu popup de logon duplicado no SAP")).toBe(true)
   })
 })
+
+describe("Rainbow: um contrato só e consulta única (07/12/2026)", () => {
+  it("rainbow-contrato:<n> lê só ele e grava no snapshot rainbow (mescla), na trava do Rainbow", () => {
+    const def = definicao("rainbow-contrato:4699990001")
+    expect(def.trava).toBe("rainbow")
+    const [ler, gravar] = def.passos()
+    expect(ler.args.join(" ")).toMatch(/rainbow-coletar\.mjs .*rainbow-contrato-4699990001\.json --contrato 4699990001$/)
+    expect(gravar.args.join(" ")).toMatch(/gravar-snapshot\.mjs rainbow .*rainbow-contrato-4699990001\.json$/)
+    expect(definicao("rainbow-contrato:12")).toBeUndefined()
+    expect(definicao("rainbow-contrato:46999x")).toBeUndefined()
+  })
+  it("rainbow-consulta:<id> passa só o arquivo do pedido (a busca não vai na linha de comando)", () => {
+    const def = definicao("rainbow-consulta:0123456789ab")
+    expect(def.trava).toBe("rainbow")
+    expect(def.rotulo).toBe("Rainbow · consulta")
+    const [ler, gravar] = def.passos()
+    expect(ler.args.join(" ")).toMatch(/rainbow-coletar\.mjs .*--consulta .*rainbow-consulta-0123456789ab\.pedido\.json$/)
+    expect(gravar.args.join(" ")).toMatch(/rainbow-consulta-gravar\.mjs /)
+    expect(definicao("rainbow-consulta:12345678901")).toBeUndefined()
+    expect(definicao("rainbow-consulta:../../x")).toBeUndefined()
+  })
+  it("os ids novos não entram no 'tudo' nem na nova tentativa sozinha (não são fonte)", () => {
+    expect(FONTES).not.toContain("rainbow-contrato:4699990001")
+  })
+})

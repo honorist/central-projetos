@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.12.0",
+    "data": "2026-12-07",
+    "titulo": "Rainbow: ler um contrato só, consultar uma vez e buscar pessoa",
+    "itens": [
+      "Adicionar um contrato na tela Rainbow lê só aquele contrato, em vez de reler todos.",
+      "Cada contrato da lista ganhou um botão para ler só ele de novo; os outros ficam como estavam.",
+      "Novo botão Só consultar: lê um contrato uma vez, sem colocar na lista.",
+      "Nova busca de pessoa por nome ou CPF, com empresa, função e a situação de cada documento.",
+      "O CPF só serve para achar a pessoa: não fica gravado nem aparece na tela.",
+      "As consultas ficam numa seção própria (as últimas 20), cada uma pode ser apagada."
+    ]
+  },
+  {
     "versao": "0.11.12",
     "data": "2026-12-07",
     "titulo": "Publicação não interrompe mais a coleta do PC",

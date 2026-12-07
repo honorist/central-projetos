@@ -178,7 +178,33 @@ function tarefaProjeto(sistema, id) {
   }
 }
 
+/** Atualizar só um contrato no Rainbow (tela Terceiros): mescla no snapshot, os outros ficam (07/12/2026). */
+function tarefaRainbowContrato(numero) {
+  const saida = path.join(TMP, `rainbow-contrato-${numero}.json`)
+  return {
+    rotulo: `Rainbow · contrato ${numero}`, trava: "rainbow",
+    passos: () => [node(script("rainbow-coletar.mjs"), saida, "--contrato", numero), node(script("gravar-snapshot.mjs"), "rainbow", saida)],
+  }
+}
+
+/** Arquivo do pedido de uma consulta única (a busca, que pode ser CPF, não vai na linha de comando). */
+export const arquivoPedidoConsulta = id => path.join(TMP, `rainbow-consulta-${id}.pedido.json`)
+
+/** Consulta única no Rainbow (contrato ou pessoa): resultado em dados/rainbow-consultas.json, fora do snapshot. */
+function tarefaRainbowConsulta(id) {
+  const saida = path.join(TMP, `rainbow-consulta-${id}.json`)
+  const pedido = arquivoPedidoConsulta(id)
+  return {
+    rotulo: "Rainbow · consulta", trava: "rainbow",
+    passos: () => [node(script("rainbow-coletar.mjs"), saida, "--consulta", pedido), node(script("rainbow-consulta-gravar.mjs"), saida, pedido)],
+  }
+}
+
 export function definicao(tarefa) {
+  const rbc = /^rainbow-contrato:(\d{6,12})$/.exec(tarefa)
+  if (rbc) return tarefaRainbowContrato(rbc[1])
+  const rbq = /^rainbow-consulta:([a-f0-9]{12})$/.exec(tarefa)
+  if (rbq) return tarefaRainbowConsulta(rbq[1])
   const rc = /^rc:(\d{8,10})$/.exec(tarefa)
   if (rc) return tarefaRc(rc[1])
   const ped = /^pedido:(\d{10})$/.exec(tarefa)

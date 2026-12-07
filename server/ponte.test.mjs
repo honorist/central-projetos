@@ -34,7 +34,7 @@ describe("fontes que vão pela ponte", () => {
   it("SAP e as partes dele, Outlook e demandas; as outras rodam na nuvem", () => {
     expect(FONTES_PONTE).toEqual(["sap", "outlook", "demandas", "cronogramas", "arquivos"])
     for (const t of ["sap", "sap-rcs", "sap-budget", "sap-projeto:p_1", "rc:1012345678", "pedido:4500000001", "outlook", "demandas"]) expect(ehDaPonte(t), t).toBe(true)
-    for (const t of ["greendocs", "alocados", "engv10", "status", "gd-projeto:p_1", "tudo", "web", "rapido", "sap-rodada", "", undefined]) expect(ehDaPonte(t), String(t)).toBe(false)
+    for (const t of ["greendocs", "alocados", "engv10", "status", "gd-projeto:p_1", "rainbow-contrato:4699990001", "rainbow-consulta:0123456789ab", "tudo", "web", "rapido", "sap-rodada", "", undefined]) expect(ehDaPonte(t), String(t)).toBe(false)
     expect(fonteDaTarefa("sap-rcs")).toBe("sap")
     expect(fonteDaTarefa("rc:1012345678")).toBe("sap")
     expect(fonteDaTarefa("demandas")).toBe("demandas")

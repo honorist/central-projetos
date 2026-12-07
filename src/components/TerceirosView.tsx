@@ -6,8 +6,9 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { ArrowLeft, HardHat, Trash2 } from "lucide-react"
 import { Trilha } from "./Trilha"
-import { rainbowAvulsos, rainbowExcluidos, salvarRainbowAvulsos, salvarRainbowExcluidos, type ContratoAcompanhado } from "@/lib/api"
-import { dispararAtualizacao } from "@/lib/execucoes"
+import { apagarConsultaRainbow, consultarRainbow, consultasRainbow, rainbowAvulsos, rainbowExcluidos, salvarRainbowAvulsos, salvarRainbowExcluidos, type ConsultaRainbow, type ContratoAcompanhado, type DocPessoaRainbow, type PessoaRainbow } from "@/lib/api"
+import { dispararAtualizacao, reconsultar, useExecucoes } from "@/lib/execucoes"
+import { toast } from "sonner"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import { ir } from "@/lib/rota"
@@ -65,19 +66,21 @@ export function TerceirosView({ contrato }: { contrato?: string }) {
           <AdicionarContrato av={av} />
           <ul className="mt-2 space-y-1.5 text-sm">
             {principal.contratos.map(rc => (
-              <LinhaContrato key={rc.contrato} excluir={() => (rc.avulso ? av.excluir(rc.contrato) : av.tirarAcompanhado(rc.contrato))}>
+              <LinhaContrato key={rc.contrato} atualizar={rc.contrato} excluir={() => (rc.avulso ? av.excluir(rc.contrato) : av.tirarAcompanhado(rc.contrato))}>
                 <CartaoContrato rc={rc} nome={(rc.avulso && fornecedorAvulso(rc.contrato)) || nomeDoContrato(rc, snaps.sap)} ativo={rc.contrato === contrato} />
               </LinhaContrato>
             ))}
             {pendentes.map(a => (
-              <LinhaContrato key={a.contrato} excluir={() => av.excluir(a.contrato)}>
-                <li className="rounded-md border border-dashed px-3 py-1.5 text-muted-foreground"><span className="font-mono text-xs">{a.contrato}</span> {a.fornecedor ?? ""} · aguardando a leitura do Rainbow</li>
+              <LinhaContrato key={a.contrato} atualizar={a.contrato} excluir={() => av.excluir(a.contrato)}>
+                <li className="rounded-md border border-dashed px-3 py-1.5 text-muted-foreground"><span className="font-mono text-xs">{a.contrato}</span> {a.fornecedor ?? ""} · aguardando a leitura do Rainbow <EstadoExecucao tarefa={`rainbow-contrato:${a.contrato}`} curto /></li>
               </LinhaContrato>
             ))}
           </ul>
         </Secao>
         <VencePrimeiro snap={principal} />
       </div>
+
+      <ConsultasRainbow />
 
       {selecionado && <Trilha passos={[{ rotulo: "Rainbow", rota: "/terceiros" }, { rotulo: `Contrato ${selecionado.contrato}` }]} />}
       {selecionado ? (
@@ -178,20 +181,21 @@ function useAvulsos() {
     setErro("")
     try { setExcluidos((await salvarRainbowExcluidos(nova)).lista) } catch (e) { setErro(String((e as Error).message ?? e)) }
   }
-  const salvar = async (nova: ContratoAcompanhado[], ler: boolean) => {
+  // adicionar lê só aquele contrato no Rainbow (07/12/2026; antes disparava a leitura de todos)
+  const salvar = async (nova: ContratoAcompanhado[], lerContrato?: string) => {
     setErro("")
-    try { setLista((await salvarRainbowAvulsos(nova)).lista); if (ler) dispararAtualizacao("rainbow") } catch (e) { setErro(String((e as Error).message ?? e)) }
+    try { setLista((await salvarRainbowAvulsos(nova)).lista); if (lerContrato) dispararAtualizacao(`rainbow-contrato:${lerContrato}`) } catch (e) { setErro(String((e as Error).message ?? e)) }
   }
   return {
     lista, excluidos, erro,
     // pesquisar um que tinha sido tirado traz ele de volta
     adicionar: async (contrato: string, fornecedor: string) => {
       if (excluidos.some(x => x.contrato === contrato)) await salvarExcluidos(excluidos.filter(x => x.contrato !== contrato))
-      await salvar([...(lista ?? []).filter(x => x.contrato !== contrato), { contrato, ...(fornecedor ? { fornecedor } : {}) }], true)
+      await salvar([...(lista ?? []).filter(x => x.contrato !== contrato), { contrato, ...(fornecedor ? { fornecedor } : {}) }], contrato)
     },
     /** contrato da aba Contratos: sai só da verificação do Rainbow, continua no Financeiro */
     tirarAcompanhado: (contrato: string) => salvarExcluidos([...excluidos.filter(x => x.contrato !== contrato), { contrato }]),
-    excluir: (contrato: string) => salvar((lista ?? []).filter(x => x.contrato !== contrato), false),
+    excluir: (contrato: string) => salvar((lista ?? []).filter(x => x.contrato !== contrato)),
   }
 }
 
@@ -204,21 +208,24 @@ function AdicionarContrato({ av }: { av: ReturnType<typeof useAvulsos> }) {
       <form className="flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); if (!limpo) return; av.adicionar(limpo, fornecedor.trim()); setNumero(""); setFornecedor("") }}>
         <input className="h-8 w-36 rounded-md border bg-background px-2 font-mono text-sm" placeholder="Nº do contrato" inputMode="numeric" value={numero} onChange={e => setNumero(e.target.value)} />
         <input className="h-8 min-w-40 flex-1 rounded-md border bg-background px-2 text-sm" placeholder="Fornecedor (opcional)" title="Ajuda a achar a contratada entre as empresas do contrato" value={fornecedor} onChange={e => setFornecedor(e.target.value)} />
-        <button type="submit" disabled={!limpo} className="h-8 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Pesquisar no Rainbow</button>
+        <button type="submit" disabled={!limpo} title="Adiciona à lista e lê só este contrato no Rainbow agora" className="h-8 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Adicionar e ler</button>
+        <button type="button" disabled={!limpo} title="Lê este contrato uma vez, sem colocar na lista; o resultado aparece em Consultas" className="h-8 rounded-md border px-3 text-xs font-semibold hover:bg-secondary disabled:opacity-50"
+          onClick={() => { if (!limpo) return; void consultar("contrato", limpo); setNumero(""); setFornecedor("") }}>Só consultar</button>
       </form>
-      <p className="mt-1 text-2xs text-muted-foreground">O contrato pesquisado fica salvo nesta lista e é verificado em toda leitura do Rainbow (não entra na aba Contratos do Financeiro).</p>
+      <p className="mt-1 text-2xs text-muted-foreground">"Adicionar e ler": fica nesta lista e é verificado em toda leitura do Rainbow (não entra na aba Contratos do Financeiro). "Só consultar": lê uma vez, sem guardar na lista.</p>
       {av.erro && <p className="text-xs text-[var(--selo-perigo-texto)]">{av.erro}</p>}
     </div>
   )
 }
 
 /** Cartão do contrato com o botão de excluir, que pede confirmação na própria linha. */
-function LinhaContrato({ excluir, children }: { excluir?: () => void; children: ReactNode }) {
+function LinhaContrato({ excluir, atualizar, children }: { excluir?: () => void; atualizar?: string; children: ReactNode }) {
   const [confirmar, setConfirmar] = useState(false)
   if (!excluir) return <>{children}</>
   return (
     <li className="flex items-start gap-1.5">
       <ul className="min-w-0 flex-1">{children}</ul>
+      {atualizar && <span className="mt-0.5 shrink-0"><BotaoAtualizar tarefa={`rainbow-contrato:${atualizar}`} variante="ghost" compacto titulo={`Ler só o contrato ${atualizar} no Rainbow agora`} /></span>}
       {confirmar ? (
         <span className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--selo-perigo-texto)]/40 bg-[var(--selo-perigo-fundo)]/60 px-2 py-1 text-xs">
           Excluir da lista?
@@ -294,5 +301,125 @@ function TodasAsPessoas() {
         ) : <p className="mt-2 text-muted-foreground">Ninguém{soPendentes ? " com pendência" : ""}{busca ? ` com "${busca}"` : ""}.</p>}
       </div>
     </Secao>
+  )
+}
+
+// ---------------------------------------------------------------- consultas únicas (07/12/2026)
+// Um contrato ou uma pessoa (nome ou CPF), lidos uma vez no Rainbow, sem entrar na lista. O resultado fica em
+// dados/rainbow-consultas.json (as últimas 20); o CPF nunca volta do servidor (a busca aparece mascarada).
+const ouvintesConsulta = new Set<(id: string) => void>()
+
+async function consultar(tipo: "contrato" | "pessoa", valor: string) {
+  try {
+    const r = await consultarRainbow(tipo, valor)
+    toast.info(r.estado === "fila" ? "Consulta no Rainbow na fila: começa quando a leitura atual terminar" : "Consultando no Rainbow; o resultado aparece em Consultas")
+    ouvintesConsulta.forEach(f => f(r.id))
+    reconsultar()
+  } catch (e) {
+    toast.error((e as Error).message)
+  }
+}
+
+const ativaConsulta = (estado?: string) => estado === "rodando" || estado === "fila"
+const quandoFeita = (iso: string) => new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+
+function ConsultasRainbow() {
+  const [lista, setLista] = useState<ConsultaRainbow[]>([])
+  const [esperando, setEsperando] = useState<string[]>([])
+  const [pessoa, setPessoa] = useState("")
+  const ex = useExecucoes()
+  const recarregar = () => { consultasRainbow().then(r => setLista(r.lista)).catch(() => {}) }
+  useEffect(() => {
+    recarregar()
+    const f = (id: string) => setEsperando(v => [...v, id])
+    ouvintesConsulta.add(f)
+    return () => { ouvintesConsulta.delete(f) }
+  }, [])
+  // consulta que terminou: relê a lista; a que ainda roda mostra o andamento
+  const prontas = esperando.filter(id => { const e = ex[`rainbow-consulta:${id}`]; return e && !ativaConsulta(e.estado) })
+  const rodando = esperando.filter(id => !prontas.includes(id))
+  useEffect(() => { if (prontas.length) recarregar() }, [prontas.length])
+  const falhas = prontas.slice(-1).filter(id => ex[`rainbow-consulta:${id}`]?.estado === "erro")
+  const apagar = (id: string) => { apagarConsultaRainbow(id).then(r => setLista(r.lista)).catch(e => toast.error((e as Error).message)) }
+  const valor = pessoa.trim()
+  return (
+    <Secao titulo="Consultas" acao={<span className="text-2xs text-muted-foreground">lidas uma vez no Rainbow, fora da lista</span>}>
+      <form className="flex flex-wrap items-center gap-2 text-sm" onSubmit={e => { e.preventDefault(); if (!valor) return; void consultar("pessoa", valor); setPessoa("") }}>
+        <input className="h-8 min-w-56 flex-1 rounded-md border bg-background px-2 text-sm" placeholder="Pessoa: nome ou CPF" autoComplete="off" value={pessoa} onChange={e => setPessoa(e.target.value)}
+          title="O CPF só é usado para achar a pessoa; não fica gravado nem aparece na tela" />
+        <button type="submit" disabled={!valor} className="h-8 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-50">Buscar pessoa</button>
+        {rodando.map(id => <EstadoExecucao key={id} tarefa={`rainbow-consulta:${id}`} curto />)}
+      </form>
+      {falhas.length > 0 && <p className="mt-1 text-xs text-[var(--selo-perigo-texto)]">A consulta falhou: {ex[`rainbow-consulta:${falhas[0]}`]?.alertas?.at(-1) ?? "veja o log em Configurar"}</p>}
+      {lista.length > 0 && (
+        <ul className="mt-3 space-y-3 text-sm">
+          {lista.map(c => (
+            <li key={c.id} className="rounded-md border px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{c.tipo === "pessoa" ? "Pessoa" : "Contrato"}: {c.busca}</span>
+                <span className="text-2xs text-muted-foreground">{quandoFeita(c.feitaEm)}</span>
+                <button type="button" title="Apagar esta consulta" className="ml-auto rounded p-1 text-muted-foreground hover:bg-[var(--selo-perigo-fundo)] hover:text-[var(--selo-perigo-texto)]" onClick={() => apagar(c.id)}><Trash2 className="size-3.5" /></button>
+              </div>
+              {c.alertas?.map((t, i) => <p key={i} className="text-xs text-[#8A6100]">{t}</p>)}
+              {c.pessoas?.map((p, i) => <PessoaConsultada key={i} p={p} />)}
+              {c.contratos?.map(rc => rc.encontrado ? (
+                <div key={rc.contrato} className="mt-1">
+                  <CartaoConsulta rc={rc} />
+                  <SegurancaContrato contrato={rc.contrato} rc={rc} coletadoEm={c.feitaEm} />
+                </div>
+              ) : <p key={rc.contrato} className="text-xs text-muted-foreground">Contrato {rc.contrato} não encontrado no Rainbow.</p>)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Secao>
+  )
+}
+
+function CartaoConsulta({ rc }: { rc: RainbowContrato }) {
+  const r = resumoContrato(rc)
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-xs">
+      <span className="text-muted-foreground">{r.pessoas} pessoa(s) · {r.empresas} empresa(s)</span>
+      <Selo nivel="vencido" n={r.vencido} rotulo="vencido(s)" />
+      <Selo nivel="falta" n={r.falta} rotulo="faltando" />
+      <Selo nivel="avencer" n={r.avencer} rotulo="a vencer" />
+    </p>
+  )
+}
+
+const COR_DOC: Record<DocPessoaRainbow["nivel"], string> = {
+  ok: "bg-[var(--selo-ok-fundo,#E6F4EA)] text-[var(--selo-ok-texto,#1E6B34)]",
+  vencido: "bg-[var(--selo-perigo-fundo)] text-[var(--selo-perigo-texto)]",
+  falta: "bg-[var(--selo-perigo-fundo)] text-[var(--selo-perigo-texto)]",
+  avencer: "bg-[#FFF3CD] text-[#8A6100]",
+}
+
+function PessoaConsultada({ p }: { p: PessoaRainbow }) {
+  const pend = p.documentos.filter(d => d.nivel !== "ok")
+  const [todos, setTodos] = useState(false)
+  const docs = todos ? p.documentos : pend
+  return (
+    <div className="mt-2">
+      <p className="flex flex-wrap items-baseline gap-2">
+        <span className="font-semibold">{p.nome}</span>
+        <span className="text-xs text-muted-foreground">{[p.funcao, p.empresa].filter(Boolean).join(" · ")}{p.desligado ? " · desligado" : ""}</span>
+        <span className="text-2xs text-muted-foreground">{p.documentos.length} documento(s), {pend.length} com pendência</span>
+        {p.documentos.length > pend.length && (
+          <button type="button" className="text-2xs text-primary hover:underline" onClick={() => setTodos(v => !v)}>{todos ? "só pendências" : "ver todos"}</button>
+        )}
+      </p>
+      {docs.length ? (
+        <ul className="mt-1 space-y-0.5 text-xs">
+          {docs.map((d, i) => (
+            <li key={i} className="flex flex-wrap items-baseline gap-1.5">
+              <span className={cn("rounded px-1.5 text-3xs font-semibold", COR_DOC[d.nivel])}>{d.nivel === "vencido" && !/vencido/i.test(d.situacao ?? "") ? "Vencido" : d.situacao ?? d.nivel}</span>
+              <span>{d.documento}</span>
+              {d.validade && <span className="text-muted-foreground">· validade {d.validade}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-xs text-muted-foreground">Sem pendência de documento.</p>}
+    </div>
   )
 }

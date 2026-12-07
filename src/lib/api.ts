@@ -1,6 +1,6 @@
 // Cliente da API local (server/server.mjs).
 
-import type { Base, Colecao, Conflito, DiaSap, Fonte, Demanda, StatusIntegracoes } from "./tipos"
+import type { Base, Colecao, Conflito, DiaSap, Fonte, Demanda, RainbowContrato, StatusIntegracoes } from "./tipos"
 import type { Usuario } from "./acesso"
 import { config, type ConfigPublica } from "@/lib/configPublica"
 
@@ -616,3 +616,13 @@ export const removerAnexoOrientacao = (id: string, nome: string) => chamar<void>
 /** Confere (validar) ou abre o Chrome do PC com o Acesso Visitantes preenchido e parado antes do envio. */
 export const visitaNoZeev = (id: string, validar: boolean) =>
   chamar<ResultadoZeevVisita>(`/api/visitas/${id}/zeev`, { method: "POST", body: JSON.stringify({ validar }), signal: AbortSignal.timeout(240000) })
+
+/** Consulta única no Rainbow (tela Terceiros): um contrato ou uma pessoa; o CPF nunca volta (07/12/2026). */
+export interface DocPessoaRainbow { grupo?: string; documento: string; situacao?: string; validade?: string; dias?: number; nivel: "ok" | "vencido" | "falta" | "avencer" }
+export interface PessoaRainbow { nome: string; empresa: string; funcao?: string; matricula?: string; desligado?: boolean; documentos: DocPessoaRainbow[] }
+export interface ConsultaRainbow { id: string; tipo: "contrato" | "pessoa"; busca: string; feitaEm: string; contratos?: RainbowContrato[]; pessoas?: PessoaRainbow[]; alertas?: string[] }
+export const consultasRainbow = () => chamar<{ lista: ConsultaRainbow[] }>("/api/rainbow-consultas")
+export const consultarRainbow = (tipo: "contrato" | "pessoa", valor: string) =>
+  chamar<{ id: string; tarefa: string } & Execucao>("/api/rainbow-consulta", { method: "POST", body: JSON.stringify({ tipo, valor }) })
+export const apagarConsultaRainbow = (id: string) =>
+  chamar<{ lista: ConsultaRainbow[] }>(`/api/rainbow-consultas/${encodeURIComponent(id)}`, { method: "DELETE" })

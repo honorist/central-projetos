@@ -1,6 +1,6 @@
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { arquivoMapa, chaveEmpresa, chavesComCodigos, chavesDosFornecedores, codigoRainbow, impressao, porChave, quemReler, ehPrincipal, empresasDoContrato, montarEmpresa, nivel, normalizarEmpresa, empresasPorPedido, listaCompleta } from "./rainbow-coletar.mjs"
+import { arquivoMapa, chaveEmpresa, chavesComCodigos, chavesDosFornecedores, codigoRainbow, impressao, porChave, quemReler, ehPrincipal, empresasDoContrato, montarEmpresa, nivel, normalizarEmpresa, empresasPorPedido, listaCompleta, argsDaColeta, diasAte, docDaPessoa, pessoaDaConsulta, ehCpf } from "./rainbow-coletar.mjs"
 
 describe("mapa de contratos do Rainbow (arquivo local, fora do OneDrive)", () => {
   it("RAINBOW_MAPA vence; senão a pasta local da Central (CENTRAL_LOCAL no servidor), senão a do Windows", () => {
@@ -163,5 +163,36 @@ describe("empresa do fornecedor sempre relida (23/11/2026: Fornecedor A 46999990
     const mapa = Object.fromEntries([...grupos].map(([c, l]) => [c, { fp: impressao(l), t: Date.now(), contratos: [] }]))
     const r = quemReler(grupos, mapa, { sempre: chavesDosFornecedores(grupos, ["FORNECEDOR A AUTOMAÇÃO LTDA"]) })
     expect(r.chaves).toEqual([k])
+  })
+})
+
+describe("um contrato só e consultas (07/12/2026)", () => {
+  it("argsDaColeta: --contrato só com dígitos, --fornecedor, --consulta e --dias", () => {
+    expect(argsDaColeta(["--contrato", "46.9999-0001", "--fornecedor", "ACME"])).toMatchObject({ contrato: "4699990001", fornecedor: "ACME", dias: 60 })
+    expect(argsDaColeta(["--consulta", "pedido.json", "--dias", "30"])).toMatchObject({ consulta: "pedido.json", dias: 30, contrato: undefined })
+    expect(argsDaColeta([])).toMatchObject({ contrato: undefined, consulta: undefined })
+  })
+  it("diasAte conta pela data dd/mm/aaaa; sem data, undefined", () => {
+    const hoje = new Date(2026, 11, 7)
+    expect(diasAte("10/12/2026", hoje)).toBe(3)
+    expect(diasAte("01/12/2026", hoje)).toBe(-6)
+    expect(diasAte(null, hoje)).toBeUndefined()
+  })
+  it("documento válido = ok; válido com data passada = vencido; falta = falta", () => {
+    const hoje = new Date(2026, 11, 7)
+    expect(docDaPessoa({ documento: "ASO", situacao: "Válido", validade: "01/06/2027" }, hoje).nivel).toBe("ok")
+    expect(docDaPessoa({ documento: "ASO", situacao: "Válido", validade: "01/12/2026" }, hoje).nivel).toBe("vencido")
+    expect(docDaPessoa({ documento: "NR35", situacao: "Falta" }, hoje).nivel).toBe("falta")
+    expect(docDaPessoa({ documento: "NR10", situacao: "A vencer", validade: "20/12/2026" }, hoje)).toMatchObject({ nivel: "avencer", dias: 13 })
+  })
+  it("pessoa da consulta sai sem CPF, mesmo se o Rainbow mandar", () => {
+    const p = pessoaDaConsulta("504 EMPRESA", { nome: "FULANO", funcao: "Eletricista", cpf: "12345678901", func_cpf: "123.456.789-01", id_func_terc: "x" }, [{ documento: "ASO", situacao: "Válido" }])
+    expect(JSON.stringify(p)).not.toMatch(/\d{3}\.?\d{3}\.?\d{3}-?\d{2}/)
+    expect(p).toMatchObject({ nome: "FULANO", empresa: "504 EMPRESA", funcao: "Eletricista" })
+  })
+  it("ehCpf: 11 dígitos sem letras", () => {
+    expect(ehCpf("123.456.789-01")).toBe(true)
+    expect(ehCpf("Maria 12345678901")).toBe(false)
+    expect(ehCpf("Maria")).toBe(false)
   })
 })

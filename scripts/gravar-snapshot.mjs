@@ -63,6 +63,15 @@ function lista(v) {
 
 const chaveDoc = d => `${d.item}|${d.rev ?? ""}|${d.etapa ?? ""}`
 
+/** Rainbow: contratos novos no lugar dos de mesmo número; os outros ficam como estavam, na ordem (07/12/2026). */
+export function mesclarContratos(anteriores, novos) {
+  const n = c => String(c.contrato ?? "").replace(/\D/g, "").replace(/^0+/, "")
+  const porNumero = new Map((novos ?? []).map(c => [n(c), c]))
+  const fica = (anteriores ?? []).map(c => porNumero.get(n(c)) ?? c)
+  const ja = new Set(fica.map(n))
+  return [...fica, ...(novos ?? []).filter(c => !ja.has(n(c)))]
+}
+
 export function normalizar(fonte, bruto, anterior, hoje) {
   const base = { data: hoje, coletadoEm: new Date().toISOString(), ok: true, erro: null }
 
@@ -223,6 +232,21 @@ export function normalizar(fonte, bruto, anterior, hoje) {
 
   if (fonte === "rainbow") {
     // contratos acompanhados com as empresas, prestadores e documentos pendentes (já sem CPF)
+    // parcial (um contrato só, 07/12/2026): troca só esse; os outros, os alertas deles e a hora da coleta
+    // completa ficam como estavam
+    if (bruto.parcial) {
+      const novos = bruto.contratos ?? []
+      const numeros = novos.map(c => String(c.contrato).replace(/^0+/, ""))
+      const doContrato = t => numeros.some(n => String(t).includes(n))
+      const alertas = [...(anterior?.alertas ?? []).filter(t => !doContrato(t)), ...(bruto.alertas ?? [])]
+      const agora = new Date().toISOString()
+      return {
+        ...base, ...(anterior?.coletadoEm ? { coletadoEm: anterior.coletadoEm } : {}), dias: anterior?.dias ?? bruto.dias,
+        contratos: mesclarContratos(anterior?.contratos, novos),
+        atualizadoEm: { ...(anterior?.atualizadoEm ?? {}), ...Object.fromEntries(numeros.map(n => [n, agora])) },
+        ...(alertas.length ? { alertas } : {}),
+      }
+    }
     return { ...base, dias: bruto.dias, contratos: bruto.contratos ?? [], ...(bruto.alertas?.length ? { alertas: bruto.alertas } : {}) }
   }
 

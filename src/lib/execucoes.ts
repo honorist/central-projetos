@@ -42,7 +42,7 @@ async function consultar() {
   timer = setTimeout(consultar, rapido ? 3000 : valores.some(ativa) ? 15000 : 30000)
 }
 
-function reconsultar() {
+export function reconsultar() {
   if (timer) clearTimeout(timer)
   consultar()
 }

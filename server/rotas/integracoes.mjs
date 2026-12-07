@@ -1,8 +1,11 @@
 // Rotas de integrações externas: coleta, Outlook, GreenDocs, demandas, Alocados, EngV10 e Rainbow.
 
+import crypto from "node:crypto"
 import path from "node:path"
+import { gravarAtomico } from "../armazem.mjs"
+import { ehCpfBusca, lerConsultas } from "../../scripts/rainbow-consulta-gravar.mjs"
 import { alterarCampos, alterarStatus, lerOs, opcoesPortal } from "../alocados-portal.mjs"
-import { estado as estadoAtualizacao, iniciar as iniciarAtualizacao, interromper as interromperAtualizacao } from "../atualizacao.mjs"
+import { arquivoPedidoConsulta, estado as estadoAtualizacao, iniciar as iniciarAtualizacao, interromper as interromperAtualizacao } from "../atualizacao.mjs"
 import { gravarContratosArquivo, lerContratosArquivo } from "../contratos-acompanhados.mjs"
 import { anexo, lerEmail, rascunhoCobranca } from "../email.mjs"
 import { gravarEquipeArquivo, lerEquipeArquivo } from "../equipe-status.mjs"
@@ -13,6 +16,25 @@ import { ia, usoIa } from "../ia-padrao.mjs"
 import { obterConfig } from "../config.mjs"
 import { mesmaEstrutura, pedidoMelhorar, semTravessao } from "../ia.mjs"
 import { enviarArquivo, lerCorpo, responder } from "./http.mjs"
+
+/**
+ * Valida a consulta única do Rainbow: contrato = 6 a 12 dígitos; pessoa = nome com 3+ letras ou CPF (11 dígitos).
+ * Devolve {tipo, valor} ou {erro}. Exportado para teste.
+ */
+export function pedidoDeConsulta(corpo) {
+  const tipo = corpo?.tipo, valor = String(corpo?.valor ?? "").trim()
+  if (tipo === "contrato") {
+    const n = valor.replace(/\D/g, "")
+    return n.length >= 6 && n.length <= 12 ? { tipo, valor: n } : { erro: "Informe o número do contrato (6 a 12 dígitos)." }
+  }
+  if (tipo === "pessoa") {
+    if (ehCpfBusca(valor)) return { tipo, valor: valor.replace(/\D/g, "") }
+    if (/\d/.test(valor)) return { erro: "CPF precisa ter 11 dígitos; para nome, não use números." }
+    const letras = (valor.normalize("NFD").match(/[a-z]/gi) ?? []).length
+    return letras >= 3 && valor.length <= 80 ? { tipo, valor } : { erro: "Informe o nome (3 letras ou mais) ou o CPF." }
+  }
+  return { erro: "Tipo de consulta inválido." }
+}
 
 export function criarRotasIntegracoes({ DADOS, auditar, cofre, entrarGreendocs, arquivoGreendocs, resumosFast, demandas }) {
   return async function rotasIntegracoes(req, res, url, { a, b, c }) {
@@ -187,6 +209,28 @@ export function criarRotasIntegracoes({ DADOS, auditar, cofre, entrarGreendocs, 
       if (req.method === "PUT") {
         try { responder(res, 200, { lista: await gravarContratosArquivo(arq, await lerCorpo(req)) }) }
         catch (e) { responder(res, 400, { erro: e.message }) }
+        return true
+      }
+    }
+
+    // consulta única no Rainbow (tela Terceiros, 07/12/2026): um contrato ou uma pessoa (nome ou CPF), sem entrar
+    // na lista. A busca vai num arquivo de pedido (o CPF não vai na linha de comando, no rótulo nem no log).
+    if (a === "rainbow-consulta" && req.method === "POST") {
+      const r = pedidoDeConsulta(await lerCorpo(req).catch(() => ({})))
+      if (r.erro) { responder(res, 400, { erro: r.erro }); return true }
+      const id = crypto.randomBytes(6).toString("hex")
+      await gravarAtomico(arquivoPedidoConsulta(id), { id, ...r })
+      try { responder(res, 202, { id, tarefa: `rainbow-consulta:${id}`, ...iniciarAtualizacao(`rainbow-consulta:${id}`) }) }
+      catch (e) { responder(res, e.status === 429 ? 429 : 409, { erro: e.message }) }
+      return true
+    }
+    if (a === "rainbow-consultas") {
+      const arq = path.join(DADOS, "rainbow-consultas.json")
+      if (req.method === "GET") { responder(res, 200, { lista: await lerConsultas(arq) }); return true }
+      if (req.method === "DELETE" && b) {
+        const lista = (await lerConsultas(arq)).filter(x => x.id !== b)
+        await gravarAtomico(arq, lista)
+        responder(res, 200, { lista })
         return true
       }
     }
