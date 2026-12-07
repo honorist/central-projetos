@@ -539,7 +539,7 @@ export async function me2nAlles(s, pedidos) {
  * nela (pedido fora da lista, outra moeda, lista fora do formato), a ME23N de antes, com o prazo.
  * Grava em statusPedidos. Devolve { lidos, pelaLista, sobraram }.
  */
-async function situacaoDosPedidos(sessoes, pedidos, { statusPedidos, itensDoContrato, prazo, hojeISO }) {
+async function situacaoDosPedidos(sessoes, pedidos, { statusPedidos, itensDoContrato, prazo, hojeISO, fornecedores = new Map(), soFornecedor = new Set() }) {
   const lidos = new Set(), pelaLista = new Set()
   const lotes = []
   for (let i = 0; i < pedidos.length; i += LOTE_ME2N) lotes.push(pedidos.slice(i, i + LOTE_ME2N))
@@ -548,11 +548,13 @@ async function situacaoDosPedidos(sessoes, pedidos, { statusPedidos, itensDoCont
     try { mapa = await me2nAlles(s, lote) } catch (e) { throw new Error(`${e.message}; ${lote.length} pedido(s) vão à ME23N`) }
     for (const p of lote) {
       const x = mapa.get(p)
+      if (x?.fornecedor) fornecedores.set(p, { fornecedor: x.fornecedor, fornecedorCodigo: x.fornecedorCodigo })
+      if (soFornecedor.has(p)) { lidos.add(p); continue }
       if (!x?.itens.length || x.outraMoeda || (x.moeda && x.moeda !== "BRL")) continue
       statusPedidos[p] = statusDaLista(x, hojeISO); lidos.add(p); pelaLista.add(p)
     }
   }), "situação dos pedidos (ME2N)")
-  const faltam = pedidos.filter(p => !lidos.has(p))
+  const faltam = pedidos.filter(p => !lidos.has(p) && !soFornecedor.has(p))
   if (pedidos.length) console.log(`SAP: ${pelaLista.size} de ${pedidos.length} pedido(s) pela ME2N (lista completa)${faltam.length ? `; ${faltam.length} vão à ME23N (${faltam.slice(0, 10).join(", ")}${faltam.length > 10 ? "…" : ""})` : ""}`)
   const sobraram = await rodarFila(sessoes, faltam.map(p => async s => { statusPedidos[p] = await lerStatusPedido(s, p, itensDoContrato.get(p)); lidos.add(p) }), "situação dos pedidos (ME23N)", prazo)
   return { lidos, pelaLista, sobraram }
@@ -1209,8 +1211,16 @@ async function main(saida, args) {
     for (const [p, its] of itensDoContrato) if (!pepDoPedidoTodos.has(p)) { statusPedidos[p] = statusDeContrato(statusPedidos[p], p, its, hojeISO); pelaMe2n++ }
     console.log(`SAP: ${aConferir.length} pedido(s) dos projetos a conferir (ME2N completa; ME23N de reserva); ${pelaMe2n} só de contrato com a situação pela ME2N`)
     // com prazo (menos na verificação completa) na reserva da ME23N: a coleta termina e grava; o que sobrou vai na próxima
-    const { sobraram } = await situacaoDosPedidos(sessoes, aConferir, { statusPedidos, itensDoContrato, hojeISO,
-      prazo: partes.completa ? INICIO_MS + PRAZO_TOTAL_MS : Date.now() + ME23N_MAX_MS })
+    // pedido sem o nome do fornecedor (as partidas de realizado não trazem): vai na mesma ME2N só para o nome
+    const semFornecedor = [...new Set([...pedidosPorNumero.values()].filter(p => !p.fornecedor || /^Fornecedor \d+$/.test(p.fornecedor)).map(p => p.pedido))].filter(p => !aConferir.includes(p))
+    const fornecedoresLidos = new Map()
+    const { sobraram } = await situacaoDosPedidos(sessoes, [...aConferir, ...semFornecedor], { statusPedidos, itensDoContrato, hojeISO,
+      prazo: partes.completa ? INICIO_MS + PRAZO_TOTAL_MS : Date.now() + ME23N_MAX_MS, fornecedores: fornecedoresLidos, soFornecedor: new Set(semFornecedor) })
+    for (const p of pedidosPorNumero.values()) {
+      const f = fornecedoresLidos.get(p.pedido)
+      if (f && (!p.fornecedor || /^Fornecedor \d+$/.test(p.fornecedor))) { p.fornecedor = f.fornecedor; p.fornecedorCodigo ??= f.fornecedorCodigo }
+    }
+    if (semFornecedor.length) console.log(`SAP: ${semFornecedor.length} pedido(s) sem o nome do fornecedor foram à ME2N; ${semFornecedor.filter(p => fornecedoresLidos.has(p)).length} com o nome achado`)
     if (sobraram) alerta(partes.completa ? `${sobraram} pedido(s) ficaram para a próxima verificação (passou de ${PRAZO_TOTAL_MS / 60000} min); clique de novo para continuar` : `${sobraram} pedido(s) ficaram para a próxima coleta (ME23N passou de ${ME23N_MAX_MS / 60000} min)`)
     etapa("situacao_pedidos")
     // 5) liberação dos pedidos das RCs (ME23N): memorizado e etapas pendentes; o já liberado não volta

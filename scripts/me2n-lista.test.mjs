@@ -125,3 +125,11 @@ describe("pedidosDaListaMe2n", () => {
     expect(() => pedidosDaListaMe2n(LISTA.replace("1,000  LE       23.125,76  BRL       1 LE", "formato novo"))).toThrow(/fora do formato/)
   })
 })
+
+describe("fornecedor do pedido na ME2N (07/12/2026)", () => {
+  it("código e nome do cabeçalho de cada pedido", () => {
+    const m = pedidosDaListaMe2n(LISTA)
+    expect(m.get("3600000001")).toMatchObject({ fornecedorCodigo: "90000", fornecedor: "FORNECEDOR TESTE LTDA" })
+    expect(m.get("3600000002")).toMatchObject({ fornecedorCodigo: "90001", fornecedor: "OUTRO FORNECEDOR LTDA" })
+  })
+})

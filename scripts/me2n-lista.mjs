@@ -28,6 +28,10 @@ export function pedidosDaListaMe2n(texto) {
     if ((m = /^\|(\d{10}) +\S+ +\S+ /.exec(l))) {
       ped = { pedido: m[1], moeda: undefined, itens: [] }
       if (pedidos.has(m[1])) ped = pedidos.get(m[1]); else pedidos.set(m[1], ped)
+      // "|3600000001 ZPSK 90000      FORNECEDOR TESTE LTDA                G31 16.07.2024": código e nome do
+      // fornecedor (07/12/2026: as partidas de realizado da S_ALR vêm sem fornecedor)
+      const f = /^\|\d{10} +\S+ +(\S+) +(.+?)\s{2,}\S+ +\d{2}\.\d{2}\.\d{4}/.exec(l)
+      if (f && /^\d+$/.test(f[1])) { ped.fornecedorCodigo ??= f[1]; ped.fornecedor ??= f[2].trim() }
       item = null; esperaDetalhe = false; emLog = false; itemMod = null
       continue
     }

@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.11.8",
+    "data": "2026-12-07",
+    "titulo": "Fornecedor em todos os pedidos do financeiro",
+    "itens": [
+      "A coluna Fornecedor das compras do projeto passa a vir preenchida também nos pedidos já entregues, com o nome que o SAP mostra no pedido.",
+      "Pedidos que hoje aparecem sem fornecedor ganham o nome na próxima coleta do SAP."
+    ]
+  },
+  {
     "versao": "0.11.7",
     "data": "2026-12-07",
     "titulo": "Pedido rateado entre projetos aparece em todos",
