@@ -495,7 +495,7 @@ describe("compra no Zeev: quem pode (03/12/2026)", () => {
 describe("orientações públicas (crachá e visita)", () => {
   const PNG = Buffer.from("89504e470d0a1a0a", "hex").toString("base64")
   const amanha = new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10)
-  const pedido = { empresa: "Empresa X", solicitante: { nome: "Ana Souza", email: "ana@x.com" }, dataInicio: amanha, horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: true, motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", estrangeiro: false, email: "ana@x.com" }] }
+  const pedido = { empresa: "Empresa X", solicitante: { nome: "Ana Souza", email: "ana@x.com" }, dataInicio: amanha, horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: true, motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", estrangeiro: false, documento: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 9].join(""), email: "ana@x.com" }] }
 
   it("antes de publicar: a página abre (bundle próprio) e o conteúdo dá 404; slug inválido dá 404", async () => {
     const pag = await fetch(`http://127.0.0.1:${porta}/orientacoes/cracha`)

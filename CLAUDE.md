@@ -10,3 +10,10 @@
 6. Nomes na tela: Pendência (o que precisa de ação; parado, atrasado e vencido são o motivo), GreenDocs,
    Rainbow, Análise de riscos (APP). Financeiro: Realizado, Compromissado, Saldo, Orçamento.
 7. Reformulação em andamento: docs/superpowers/specs/2026-12-04-reformulacao-central-design.md.
+8. Várias sessões ao mesmo tempo: ninguém edita na pasta principal (a do OneDrive, de onde roda o servidor do
+   PC; ela fica só com o main publicado). Cada sessão abre a sua frente e trabalha só na pasta que ela mostra:
+   `node scripts/frente.mjs nova <tema>`. A nota vai em NOTA-FRENTE.json (tipo "recurso" ou "correcao",
+   titulo, itens), não em versoes.json: a versão é dada no publicar. Antes de começar e de publicar,
+   `node scripts/frente.mjs lista` mostra o que cada frente mexe e avisa arquivo mexido por duas.
+   Para subir: `node scripts/frente.mjs publicar <tema>` (uma de cada vez: junta no main, dá a versão, roda
+   lint, build e testes, faz push, railway up e reinicia a Central do PC).

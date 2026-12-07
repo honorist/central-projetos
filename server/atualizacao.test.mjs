@@ -378,8 +378,9 @@ describe("orquestrador", () => {
   }, 20000)
 
   it("sem pré-requisito a fonte termina 'pulado' com o motivo, não 'ok' (29/11/2026)", async () => {
-    const forcar = process.env.CENTRAL_FORCAR_COLETORES
-    delete process.env.CENTRAL_FORCAR_COLETORES
+    // a senha também pode vir do ambiente (variáveis do Windows no PC do trabalho): tira durante o teste
+    const guardadas = Object.fromEntries(["CENTRAL_FORCAR_COLETORES", "ENGV10_EMAIL", "ENGV10_PASSWORD"].map(k => [k, process.env[k]]))
+    for (const k of Object.keys(guardadas)) delete process.env[k]
     try {
       TAREFAS.engv10.passos = curto(50)
       const antes = estado().engv10.ultimaDuracaoMs
@@ -387,7 +388,9 @@ describe("orquestrador", () => {
       expect(await aguardar(() => estado().engv10.estado === "pulado")).toBe(true)
       expect(estado().engv10.motivo).toMatch(/senha do EngV10/)
       expect(estado().engv10.ultimaDuracaoMs).toBe(antes)
-    } finally { process.env.CENTRAL_FORCAR_COLETORES = forcar }
+    } finally {
+      for (const [k, v] of Object.entries(guardadas)) if (v === undefined) delete process.env[k]; else process.env[k] = v
+    }
   }, 15000)
 
   it("fonte que falha grava o falha.json dela, sem tocar no ultimo.json (29/11/2026)", async () => {

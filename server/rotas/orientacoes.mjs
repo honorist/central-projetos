@@ -10,7 +10,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { ErroValidacao } from "../armazem.mjs"
 import { usuarioAtual } from "../acesso-contexto.mjs"
-import { ID_PADROES_ZEEV, PAGINAS, montarVisitaZeev, normalizarPedidoVisita, origemDoPedido, paginaPublica } from "../orientacoes.mjs"
+import { ID_PADROES_ZEEV, PAGINAS, centroDoPedido, montarVisitaZeev, normalizarPedidoVisita, origemDoPedido, paginaPublica } from "../orientacoes.mjs"
 import { lerCorpo, responder, TIPOS } from "./http.mjs"
 
 /** O que pode ser anexo de página pública: documento e imagem. HTML, SVG e afins nunca (rodariam no domínio da Central). */
@@ -116,7 +116,12 @@ export function criarRotasOrientacoes({ armazem, auditar, anexos, limite, atrasD
       if (validar) { responder(res, 200, await zeevVisita.validar(form)); return true }
       const r = await zeevVisita.preencher(form)
       auditar("visita-zeev-preparada", { id: b, ok: r.ok })
-      if (r.ok) await armazem.salvar("visitas", { id: b, estado: "preparado", zeev: { preparadoEm: new Date().toISOString() } })
+      if (r.ok) {
+        // o centro de custo usado fica no pedido (preparar de novo usa o mesmo) e vira o "último" para o próximo alternar
+        const centro = centroDoPedido(pedido, padroes)
+        await armazem.salvar("visitas", { id: b, estado: "preparado", zeev: { preparadoEm: new Date().toISOString() }, ...(centro ? { centroCusto: centro } : {}) })
+        if (centro && !pedido.centroCusto) await armazem.salvar("orientacoes", { id: ID_PADROES_ZEEV, ultimoCentroCusto: centro })
+      }
       responder(res, 200, r)
       return true
     }

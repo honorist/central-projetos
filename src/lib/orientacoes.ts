@@ -63,9 +63,9 @@ export interface PaginaOrientacao extends Base, ConteudoOrientacao {}
 /** O que a rota pública devolve (sem id e carimbos internos). */
 export interface PaginaPublica extends ConteudoOrientacao { atualizadoEm?: string }
 
-export interface PadroesZeev extends Base { nomeSolicitante?: string; matricula?: string; aprovador1?: string; aprovador2?: string; tipoEpi?: string }
+export interface PadroesZeev extends Base { nomeSolicitante?: string; matricula?: string; aprovador1?: string; aprovador2?: string; tipoEpi?: string; centroCusto?: string; ultimoCentroCusto?: string }
 
-export interface Visitante { nome: string; nascimento: string; estrangeiro: boolean; email: string }
+export interface Visitante { nome: string; nascimento: string; estrangeiro: boolean; /** CPF (só números) de brasileiro; passaporte ou RNE de estrangeiro */ documento: string; email: string }
 export type EstadoVisita = "novo" | "preparado" | "descartado"
 export interface PedidoVisita extends Base {
   empresa: string
@@ -75,11 +75,13 @@ export interface PedidoVisita extends Base {
   horarioEntrada: string
   horarioSaida: string
   refeicao: boolean
+  internet?: boolean
   motivo: string
   visitantes: Visitante[]
   estado: EstadoVisita
   obs?: string
   zeev?: { preparadoEm?: string }
+  centroCusto?: string
 }
 
 /** O que o formulário público manda (POST /api/publico/visita). "site" é a isca para robôs: fica vazio. */

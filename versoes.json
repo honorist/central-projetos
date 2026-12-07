@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.11.1",
+    "data": "2026-12-07",
+    "titulo": "Pedido de visita completo para o Zeev",
+    "itens": [
+      "O formulário de visita pede o CPF de cada visitante, ou o número do passaporte ou RNE quando é estrangeiro, como o Zeev exige.",
+      "Refeição já vem marcada e há a pergunta se vai precisar de internet.",
+      "Nos padrões do Zeev entra o centro de custo, usado quando a visita tem refeição; com mais de um, os pedidos alternam entre eles.",
+      "O cartão do pedido mostra o documento de cada visitante e se pediu internet."
+    ]
+  },
+  {
     "versao": "0.11.0",
     "data": "2026-12-07",
     "titulo": "Negrito, itálico e títulos nos textos do report",

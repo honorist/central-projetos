@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest"
-import { criarLimite, montarVisitaZeev, normalizarPedidoVisita, origemDoPedido, paginaPublica, validarOrientacao, validarPagina } from "./orientacoes.mjs"
+import { centroDoPedido, cpfValido, criarLimite, montarVisitaZeev, normalizarPedidoVisita, origemDoPedido, paginaPublica, validarOrientacao, validarPagina } from "./orientacoes.mjs"
 import { atenderAcaoZeevVisita, criarZeevVisita } from "./zeev-visita.mjs"
 
+// CPF de teste montado na hora (um CPF válido escrito no código cairia na varredura de dados pessoais)
+const comDigitos = b => { let d = b; for (const n of [9, 10]) { let soma = 0; for (let i = 0; i < n; i++) soma += Number(d[i]) * (n + 1 - i); const r = (soma * 10) % 11; d += r === 10 ? 0 : r } return d }
+const CPF = comDigitos("123456789")
+const CPF_FMT = `${CPF.slice(0, 3)}.${CPF.slice(3, 6)}.${CPF.slice(6, 9)}-${CPF.slice(9)}`
 const HOJE = "2026-12-07"
-const base = { empresa: " Empresa  X ", solicitante: { nome: "Ana", email: "ANA@X.COM" }, dataInicio: "2026-12-10", horarioEntrada: "08:00", horarioSaida: "17:00", motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", email: "ana@x.com" }] }
+const base = { empresa: " Empresa  X ", solicitante: { nome: "Ana", email: "ANA@X.COM" }, dataInicio: "2026-12-10", horarioEntrada: "08:00", horarioSaida: "17:00", motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", documento: CPF_FMT, email: "ana@x.com" }] }
 
 describe("pedido de visita", () => {
   it("normaliza: espaços, email minúsculo, fim = início, estado novo, sem campos extras", () => {
     const p = normalizarPedidoVisita({ ...base, extra: "x", refeicao: "sim" }, { hoje: HOJE })
-    expect(p).toEqual({ empresa: "Empresa X", solicitante: { nome: "Ana", email: "ana@x.com", telefone: "" }, dataInicio: "2026-12-10", dataFim: "2026-12-10", horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: false, motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", estrangeiro: false, email: "ana@x.com" }], estado: "novo" })
+    expect(p).toEqual({ empresa: "Empresa X", solicitante: { nome: "Ana", email: "ana@x.com", telefone: "" }, dataInicio: "2026-12-10", dataFim: "2026-12-10", horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: false, internet: false, motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", estrangeiro: false, documento: CPF, email: "ana@x.com" }], estado: "novo" })
   })
   it.each([
     [{ empresa: "" }, "empresa"],
@@ -22,19 +26,42 @@ describe("pedido de visita", () => {
     [{ visitantes: [] }, "pelo menos um"],
     [{ visitantes: [{ nome: "Ana", nascimento: "1990-05-01", email: "a@b.co" }] }, "nome completo"],
     [{ visitantes: [{ nome: "Ana Souza", nascimento: "2030-01-01", email: "a@b.co" }] }, "nascimento"],
+    [{ visitantes: [{ ...base.visitantes[0], documento: CPF.slice(0, 10) + ((Number(CPF[10]) + 1) % 10) }] }, "CPF"],
+    [{ visitantes: [{ ...base.visitantes[0], documento: "111.111.111-11" }] }, "CPF"],
+    [{ visitantes: [{ ...base.visitantes[0], estrangeiro: true, documento: "" }] }, "passaporte"],
     [{ visitantes: Array.from({ length: 21 }, () => base.visitantes[0]) }, "20"],
   ])("recusa %j", (troca, msg) => {
     expect(() => normalizarPedidoVisita({ ...base, ...troca }, { hoje: HOJE })).toThrow(new RegExp(msg, "i"))
   })
   it("monta o Acesso Visitantes do Zeev com os padrões e datas dd/mm/aaaa", () => {
-    const p = normalizarPedidoVisita({ ...base, refeicao: true, solicitante: { nome: "Ana", email: "ana@x.com", telefone: "51 9999" }, visitantes: [{ ...base.visitantes[0], estrangeiro: true }] }, { hoje: HOJE })
-    const f = montarVisitaZeev(p, { nomeSolicitante: "Fulano", matricula: "123", aprovador1: "Chefe", tipoEpi: "Completa" })
+    const p = normalizarPedidoVisita({ ...base, refeicao: true, internet: true, solicitante: { nome: "Ana", email: "ana@x.com", telefone: "51 9999" }, visitantes: [{ ...base.visitantes[0], estrangeiro: true, documento: "ab12345" }, base.visitantes[0]] }, { hoje: HOJE })
+    expect(() => montarVisitaZeev(p, { nomeSolicitante: "Fulano", matricula: "123", aprovador1: "Chefe", tipoEpi: "Completa" })).toThrow(/centro de custo/)
+    const f = montarVisitaZeev(p, { nomeSolicitante: "Fulano", matricula: "123", aprovador1: "Chefe", tipoEpi: "Completa", centroCusto: "2BR0000000" })
     expect(f.processo).toBe("visitantes")
-    expect(f.valores).toMatchObject({ nome_solicitante: "Fulano", matricula: "123", aprovador1: "Chefe", tipo_acesso: "Visitantes", data_inicio: "10/12/2026", data_fim: "10/12/2026", refeicao: "Sim", tipo_epi: "Completa" })
+    expect(f.valores).toMatchObject({ nome_solicitante: "Fulano", matricula: "123", aprovador1: "Chefe", tipo_acesso: "Visitantes", data_inicio: "10/12/2026", data_fim: "10/12/2026", refeicao: "Sim", centro_custo: "2BR0000000", internet: "Internet Visitante", tipo_epi: "Completa" })
     expect(f.valores.aprovador2).toBeUndefined()
     expect(f.valores.motivo).toContain("Empresa: Empresa X")
     expect(f.valores.motivo).toContain("51 9999")
-    expect(f.linhas).toEqual([{ nome: "Ana Souza", nascimento: "01/05/1990", estrangeiro: "Sim", email: "ana@x.com" }])
+    expect(f.linhas).toEqual([
+      { nome: "Ana Souza", nascimento: "01/05/1990", estrangeiro: "Sim", passaporte: "AB12345", email: "ana@x.com" },
+      { nome: "Ana Souza", nascimento: "01/05/1990", estrangeiro: "Não", cpf: CPF_FMT, email: "ana@x.com" },
+    ])
+    expect(montarVisitaZeev({ ...p, refeicao: false, internet: false }, { nomeSolicitante: "F", matricula: "1", aprovador1: "C", tipoEpi: "E" }).valores).toMatchObject({ refeicao: "Não", internet: "Não" })
+  })
+  it("centro de custo: só com refeição, alterna na lista e o pedido guarda o que usou", () => {
+    const padroes = { centroCusto: "2BR1; 2BR2" }
+    expect(centroDoPedido({ refeicao: false }, padroes)).toBeUndefined()
+    expect(centroDoPedido({ refeicao: true }, padroes)).toBe("2BR1")
+    expect(centroDoPedido({ refeicao: true }, { ...padroes, ultimoCentroCusto: "2BR1" })).toBe("2BR2")
+    expect(centroDoPedido({ refeicao: true }, { ...padroes, ultimoCentroCusto: "2BR2" })).toBe("2BR1")
+    expect(centroDoPedido({ refeicao: true, centroCusto: "2BR2" }, { ...padroes, ultimoCentroCusto: "2BR2" })).toBe("2BR2")
+    expect(centroDoPedido({ refeicao: true }, {})).toBe("")
+  })
+  it("CPF: confere os dígitos e devolve só os números", () => {
+    expect(cpfValido(CPF_FMT)).toBe(CPF)
+    expect(cpfValido(CPF.slice(0, 10) + ((Number(CPF[10]) + 1) % 10))).toBe("")
+    expect(cpfValido("000.000.000-00")).toBe("")
+    expect(cpfValido("123")).toBe("")
   })
   it("sem matrícula ou aprovador nos padrões: pede para preencher", () => {
     const p = normalizarPedidoVisita(base, { hoje: HOJE })

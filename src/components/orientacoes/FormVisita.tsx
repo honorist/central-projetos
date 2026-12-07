@@ -7,7 +7,9 @@ import { CheckCircle2, ClipboardList, Loader2, Plus, Send, Trash2 } from "lucide
 import type { NovoPedidoVisita, Visitante } from "@/lib/orientacoes"
 import { cn } from "@/lib/utils"
 
-const vazio = (): Visitante => ({ nome: "", nascimento: "", estrangeiro: false, email: "" })
+const vazio = (): Visitante => ({ nome: "", nascimento: "", estrangeiro: false, documento: "", email: "" })
+/** 000.000.000-00 enquanto digita (só a máscara; quem confere os dígitos é o servidor) */
+const mascaraCpf = (t: string) => t.replace(/\D/g, "").slice(0, 11).replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2")
 const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
 
 const rotulo = "mb-1 block text-sm font-bold"
@@ -17,7 +19,7 @@ export function FormVisita({ previa = false }: {
   /** na aba interna: mostra o formulário, mas não envia */
   previa?: boolean
 }) {
-  const [f, setF] = useState({ empresa: "", nome: "", email: "", telefone: "", dataInicio: "", dataFim: "", horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: false, motivo: "", site: "" })
+  const [f, setF] = useState({ empresa: "", nome: "", email: "", telefone: "", dataInicio: "", dataFim: "", horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: true, internet: false, motivo: "", site: "" })
   const [visitantes, setVisitantes] = useState<Visitante[]>([vazio()])
   const [estado, setEstado] = useState<"editando" | "enviando" | "enviado">("editando")
   const [erro, setErro] = useState("")
@@ -34,7 +36,7 @@ export function FormVisita({ previa = false }: {
     const corpo: NovoPedidoVisita = {
       empresa: f.empresa, solicitante: { nome: f.nome, email: f.email, telefone: f.telefone },
       dataInicio: f.dataInicio, dataFim: f.dataFim || f.dataInicio, horarioEntrada: f.horarioEntrada, horarioSaida: f.horarioSaida,
-      refeicao: f.refeicao, motivo: f.motivo, visitantes, site: f.site,
+      refeicao: f.refeicao, internet: f.internet, motivo: f.motivo, visitantes, site: f.site,
     }
     try {
       const res = await fetch("/api/publico/visita", { method: "POST", headers: { "Content-Type": "application/json", "X-Central": "1" }, body: JSON.stringify(corpo) })
@@ -61,7 +63,7 @@ export function FormVisita({ previa = false }: {
   return (
     <section id="formulario" aria-labelledby="titulo-form" className="rounded-xl border-2 border-[var(--marca-verde)] bg-card p-4 shadow-sm sm:p-5">
       <h2 id="titulo-form" className="flex items-center gap-2 text-xl font-black"><ClipboardList className="size-5 text-[var(--marca-verde-escuro)]" />Solicitar visita</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Preencha com antecedência. Cada visitante precisa de nome completo, data de nascimento e email.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Preencha com antecedência. Cada visitante precisa de nome completo, data de nascimento, CPF (ou passaporte, se for estrangeiro) e email.</p>
       <form onSubmit={enviar} className="mt-4 space-y-4" noValidate={false}>
         {/* isca para robôs: invisível para pessoas */}
         <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
@@ -83,6 +85,7 @@ export function FormVisita({ previa = false }: {
           <label><span className={rotulo}>Entrada</span><input required type="time" className={campo} value={f.horarioEntrada} onChange={muda("horarioEntrada")} /></label>
           <label><span className={rotulo}>Saída</span><input required type="time" className={campo} value={f.horarioSaida} onChange={muda("horarioSaida")} /></label>
           <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" className="size-5 accent-[var(--marca-verde)]" checked={f.refeicao} onChange={e => setF(x => ({ ...x, refeicao: e.target.checked }))} /><span className="text-[15px] font-semibold">Vai precisar de refeição</span></label>
+          <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" className="size-5 accent-[var(--marca-verde)]" checked={f.internet} onChange={e => setF(x => ({ ...x, internet: e.target.checked }))} /><span className="text-[15px] font-semibold">Vai precisar de internet</span></label>
           <label className="sm:col-span-2"><span className={rotulo}>Motivo da visita</span><textarea required rows={3} className={cn(campo, "h-auto py-2")} value={f.motivo} onChange={muda("motivo")} /></label>
         </fieldset>
 
@@ -98,7 +101,10 @@ export function FormVisita({ previa = false }: {
                 <label className="sm:col-span-2"><span className={rotulo}>Nome completo</span><input required className={campo} value={v.nome} onChange={e => mudaVisitante(i, { nome: e.target.value })} /></label>
                 <label><span className={rotulo}>Data de nascimento</span><input required type="date" max={hoje} className={campo} value={v.nascimento} onChange={e => mudaVisitante(i, { nascimento: e.target.value })} /></label>
                 <label><span className={rotulo}>Email</span><input required type="email" className={campo} value={v.email} onChange={e => mudaVisitante(i, { email: e.target.value })} /></label>
-                <label className="flex items-center gap-2"><input type="checkbox" className="size-5 accent-[var(--marca-verde)]" checked={v.estrangeiro} onChange={e => mudaVisitante(i, { estrangeiro: e.target.checked })} /><span className="text-[15px] font-semibold">Estrangeiro</span></label>
+                <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" className="size-5 accent-[var(--marca-verde)]" checked={v.estrangeiro} onChange={e => mudaVisitante(i, { estrangeiro: e.target.checked, documento: "" })} /><span className="text-[15px] font-semibold">Estrangeiro</span></label>
+                {v.estrangeiro
+                  ? <label><span className={rotulo}>Nº do passaporte ou RNE</span><input required className={campo} value={v.documento} onChange={e => mudaVisitante(i, { documento: e.target.value })} autoComplete="off" /></label>
+                  : <label><span className={rotulo}>CPF</span><input required inputMode="numeric" pattern="\d{3}\.\d{3}\.\d{3}-\d{2}" title="CPF com 11 números" placeholder="000.000.000-00" className={campo} value={mascaraCpf(v.documento)} onChange={e => mudaVisitante(i, { documento: e.target.value.replace(/\D/g, "").slice(0, 11) })} autoComplete="off" /></label>}
               </div>
             </div>
           ))}

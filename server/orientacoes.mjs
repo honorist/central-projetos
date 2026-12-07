@@ -87,10 +87,25 @@ export function validarPagina(d) {
 
 /** Padrões do pedido no Zeev: quem abre (nome, matrícula), aprovadores e tipo da EPI. */
 export function validarPadroesZeev(d) {
-  const fora = soChaves(d, ["nomeSolicitante", "matricula", "aprovador1", "aprovador2", "tipoEpi"], "padrões do Zeev")
+  const fora = soChaves(d, ["nomeSolicitante", "matricula", "aprovador1", "aprovador2", "tipoEpi", "centroCusto", "ultimoCentroCusto"], "padrões do Zeev")
   if (fora) return fora
-  for (const k of ["nomeSolicitante", "matricula", "aprovador1", "aprovador2", "tipoEpi"]) if (!opcional(d[k], 200)) return `${k}: texto curto`
+  for (const k of ["nomeSolicitante", "matricula", "aprovador1", "aprovador2", "tipoEpi", "centroCusto", "ultimoCentroCusto"]) if (!opcional(d[k], 400)) return `${k}: texto curto`
   return null
+}
+
+/** Os centros de custo dos padrões: um ou vários, separados por ponto e vírgula, vírgula ou linha. */
+export const listaCentrosCusto = texto => String(texto ?? "").split(/[;,\n]/).map(s => s.trim()).filter(Boolean)
+
+/**
+ * Centro de custo do pedido (só com refeição): o que o pedido já usou, senão o próximo da lista depois do último
+ * usado. Com dois na lista, os pedidos alternam entre eles. "" se a lista está vazia.
+ */
+export function centroDoPedido(pedido, padroes) {
+  if (!pedido?.refeicao) return undefined
+  if (pedido.centroCusto) return pedido.centroCusto
+  const lista = listaCentrosCusto(padroes?.centroCusto)
+  if (!lista.length) return ""
+  return lista[(lista.indexOf(padroes?.ultimoCentroCusto ?? "") + 1) % lista.length]
 }
 
 /** Validador da coleção "orientacoes": o id decide o formato (página ou padrões do Zeev). */
@@ -119,6 +134,20 @@ function dataValida(s) {
   const d = new Date(`${s}T12:00:00Z`)
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
 }
+
+/** CPF com os dois dígitos verificadores certos: devolve só os 11 números, ou "" se não vale. */
+export function cpfValido(texto) {
+  const d = String(texto ?? "").replace(/\D/g, "")
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return ""
+  const dv = n => {
+    let soma = 0
+    for (let i = 0; i < n; i++) soma += Number(d[i]) * (n + 1 - i)
+    const r = (soma * 10) % 11
+    return r === 10 ? 0 : r
+  }
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]) ? d : ""
+}
+export const cpfFormatado = d => `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
 
 /**
  * Confere e normaliza o que veio do formulário público. Lança ErroValidacao com a mensagem para o visitante.
@@ -153,15 +182,20 @@ export function normalizarPedidoVisita(corpo, { hoje }) {
     if (!dataValida(nascimento) || nascimento >= hoje || nascimento < "1900-01-01") throw new ErroValidacao(`${n}: data de nascimento inválida`)
     const email = limpo(v?.email, 200).toLowerCase()
     if (!RE_EMAIL.test(email)) throw new ErroValidacao(`${n}: email inválido`)
-    return { nome, nascimento, estrangeiro: v?.estrangeiro === true, email }
+    const estrangeiro = v?.estrangeiro === true
+    // o Acesso Visitantes do Zeev pede CPF de brasileiro e passaporte ou RNE de estrangeiro
+    const documento = estrangeiro ? limpo(v?.documento, 30).toUpperCase() : cpfValido(v?.documento)
+    if (!estrangeiro && !documento) throw new ErroValidacao(`${n}: CPF inválido`)
+    if (estrangeiro && !/^[A-Z0-9.\- ]{4,30}$/.test(documento)) throw new ErroValidacao(`${n}: informe o número do passaporte ou do RNE`)
+    return { nome, nascimento, estrangeiro, documento, email }
   })
-  return { empresa, solicitante, dataInicio, dataFim, horarioEntrada, horarioSaida, refeicao: c.refeicao === true, motivo, visitantes, estado: "novo" }
+  return { empresa, solicitante, dataInicio, dataFim, horarioEntrada, horarioSaida, refeicao: c.refeicao === true, internet: c.internet === true, motivo, visitantes, estado: "novo" }
 }
 
 /** Validador da coleção "visitas" (edição pela tela interna: estado, observação e correções). */
 export function validarVisita(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return "esperado um objeto"
-  const fora = soChaves(d, ["id", "criadoEm", "atualizadoEm", "empresa", "solicitante", "dataInicio", "dataFim", "horarioEntrada", "horarioSaida", "refeicao", "motivo", "visitantes", "estado", "obs", "zeev"], "pedido de visita")
+  const fora = soChaves(d, ["id", "criadoEm", "atualizadoEm", "empresa", "solicitante", "dataInicio", "dataFim", "horarioEntrada", "horarioSaida", "refeicao", "internet", "motivo", "visitantes", "estado", "obs", "zeev", "centroCusto"], "pedido de visita")
   if (fora) return fora
   if (d.estado !== undefined && !ESTADOS_VISITA.includes(d.estado)) return `estado deve ser um de ${ESTADOS_VISITA.join(", ")}`
   if (!opcional(d.obs, 2000)) return "obs: texto"
@@ -175,6 +209,8 @@ export function montarVisitaZeev(pedido, padroes) {
   const p = padroes ?? {}
   for (const [k, rotulo] of [["nomeSolicitante", "seu nome"], ["matricula", "sua matrícula"], ["aprovador1", "o aprovador"], ["tipoEpi", "o tipo da EPI"]])
     if (!String(p[k] ?? "").trim()) throw new ErroValidacao(`Preencha ${rotulo} nos padrões do Zeev (aba Orientações, Pedidos de visita)`)
+  const centro = centroDoPedido(pedido, p)
+  if (pedido.refeicao && !centro) throw new ErroValidacao("Com refeição o Zeev pede o centro de custo: preencha nos padrões do Zeev (aba Orientações, Pedidos de visita)")
   const contato = [pedido.solicitante?.nome, pedido.solicitante?.email, pedido.solicitante?.telefone].filter(Boolean).join(", ")
   const motivo = `${pedido.motivo}\n\nEmpresa: ${pedido.empresa}\nContato: ${contato}`
   const valores = {
@@ -188,10 +224,16 @@ export function montarVisitaZeev(pedido, padroes) {
     horario_entrada: pedido.horarioEntrada,
     horario_saida: pedido.horarioSaida,
     refeicao: pedido.refeicao ? "Sim" : "Não",
+    ...(pedido.refeicao ? { centro_custo: centro } : {}),
+    internet: pedido.internet ? "Internet Visitante" : "Não",
     tipo_epi: p.tipoEpi.trim(),
     motivo,
   }
-  const linhas = (pedido.visitantes ?? []).map(v => ({ nome: v.nome, nascimento: br(v.nascimento), estrangeiro: v.estrangeiro ? "Sim" : "Não", email: v.email }))
+  const linhas = (pedido.visitantes ?? []).map(v => ({
+    nome: v.nome, nascimento: br(v.nascimento), estrangeiro: v.estrangeiro ? "Sim" : "Não",
+    ...(v.estrangeiro ? { passaporte: v.documento ?? "" } : { cpf: v.documento ? cpfFormatado(v.documento) : "" }),
+    email: v.email,
+  }))
   return { processo: "visitantes", valores, linhas }
 }
 

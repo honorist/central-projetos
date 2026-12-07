@@ -15,6 +15,7 @@ import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import { cn } from "@/lib/utils"
 
+const cpfBr = (d?: string) => (d && d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : "não informado")
 const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
 
 function PadroesDoZeev() {
@@ -37,8 +38,9 @@ function PadroesDoZeev() {
         <label className="text-xs font-bold text-muted-foreground">Aprovador 1 (gerente ou coordenador)<Input value={p.aprovador1 ?? ""} onChange={e => set({ aprovador1: e.target.value })} placeholder="Nome como está no Zeev" /></label>
         <label className="text-xs font-bold text-muted-foreground">Aprovador 2 (opcional)<Input value={p.aprovador2 ?? ""} onChange={e => set({ aprovador2: e.target.value })} /></label>
         <label className="text-xs font-bold text-muted-foreground">Tipo da EPI<Input value={p.tipoEpi ?? ""} onChange={e => set({ tipoEpi: e.target.value })} placeholder="Opção como aparece no Zeev" /></label>
+        <label className="text-xs font-bold text-muted-foreground">Centros de custo (com refeição; vários separados por ; alternam a cada pedido)<Input value={p.centroCusto ?? ""} onChange={e => set({ centroCusto: e.target.value })} placeholder="Ex.: 2BR0000001; 2BR0000002" /></label>
       </div>
-      <p className="mt-2 text-[11px] text-muted-foreground">O tipo de acesso vai sempre como "Visitantes". Refeição, datas, horários, motivo e visitantes vêm do pedido. Use "Conferir no Zeev" para ver se os nomes batem com as opções do formulário.</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">O tipo de acesso vai sempre como "Visitantes". Refeição, internet, datas, horários, motivo e visitantes (com CPF ou passaporte) vêm do pedido. Use "Conferir no Zeev" para ver se os nomes batem com as opções do formulário.</p>
       <Button className="mt-3" size="sm" onClick={() => void salvar()} disabled={salvando}>{salvando && <Loader2 className="animate-spin" />}Salvar padrões</Button>
     </details>
   )
@@ -66,7 +68,7 @@ function CartaoPedido({ p, hoje }: { p: PedidoVisita; hoje: string }) {
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="text-lg font-extrabold">{p.empresa}</div>
-          <div className="text-sm text-muted-foreground">{quandoVisita(p)}{p.refeicao ? " · com refeição" : ""}</div>
+          <div className="text-sm text-muted-foreground">{quandoVisita(p)}{p.refeicao ? " · com refeição" : ""}{p.internet ? " · com internet" : ""}{p.centroCusto ? ` · centro de custo ${p.centroCusto}` : ""}</div>
         </div>
         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold",
           p.estado === "preparado" ? "bg-[var(--green-050)] text-[var(--marca-verde-escuro)] dark:bg-secondary"
@@ -80,7 +82,7 @@ function CartaoPedido({ p, hoje }: { p: PedidoVisita; hoje: string }) {
       <div className="mt-3 rounded-md border">
         <div className="flex items-center gap-1.5 border-b bg-secondary/50 px-2 py-1 text-xs font-bold"><UsersRound className="size-3.5" />{p.visitantes.length} visitante{p.visitantes.length === 1 ? "" : "s"}</div>
         <ul className="divide-y text-sm">
-          {p.visitantes.map((v, i) => <li key={i} className="flex flex-wrap gap-x-3 px-2 py-1"><span className="font-semibold">{v.nome}</span><span className="text-muted-foreground">{dataBr(v.nascimento)}</span><span className="text-muted-foreground">{v.email}</span>{v.estrangeiro && <span className="text-xs font-bold">estrangeiro</span>}</li>)}
+          {p.visitantes.map((v, i) => <li key={i} className="flex flex-wrap gap-x-3 px-2 py-1"><span className="font-semibold">{v.nome}</span><span className="text-muted-foreground">{dataBr(v.nascimento)}</span><span className="text-muted-foreground">{v.estrangeiro ? `Passaporte/RNE ${v.documento ?? ""}` : `CPF ${cpfBr(v.documento)}`}</span><span className="text-muted-foreground">{v.email}</span>{v.estrangeiro && <span className="text-xs font-bold">estrangeiro</span>}</li>)}
         </ul>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
