@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.11.10",
+    "data": "2026-12-07",
+    "titulo": "GreenDocs mais claro para a reunião com as empresas",
+    "itens": [
+      "Os cartões Criando e Verificando dizem que contam documentos de qualquer idade e mostram quantos deles estão parados há 7 dias ou mais, a mesma regra do Docs parados da Hoje.",
+      "Em Quem segura mais, cada empresa mostra quantos documentos estão parados há 7 dias ou mais de quantos estão em aberto, com os parados em destaque na barra."
+    ]
+  },
+  {
     "versao": "0.11.9",
     "data": "2026-12-07",
     "titulo": "Compras do projeto na ordem da compra",

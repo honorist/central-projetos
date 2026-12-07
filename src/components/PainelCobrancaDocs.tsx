@@ -7,7 +7,7 @@ import { useDeferredValue, useMemo, useState } from "react"
 import { Mail, Search, X } from "lucide-react"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
-import { documentosDoUsuario, hojeISO } from "@/lib/vinculos"
+import { DIAS_DOC_PARADO, docParado, documentosDoUsuario, hojeISO } from "@/lib/vinculos"
 import { chaveDoc } from "@/lib/cobrados"
 import { useHistoricoCobranca } from "@/lib/useHistoricoCobranca"
 import { HistoricoCobranca } from "./HistoricoCobranca"
@@ -61,13 +61,16 @@ export function PainelCobrancaDocs() {
   const maisAntigo = Math.max(0, ...linhas.map(l => l.d.diasParado ?? 0))
   const algumFiltro = Object.values(filtro).some(Boolean) || !!busca
   const docsDe = (quem: string) => linhas.filter(l => l.quens.includes(quem))
+  const parados = (papel: Papel) => linhas.filter(l => l.papel === papel && docParado(l.d)).length
+  const paradosDe = (quem: string) => doLado.filter(l => l.quens.includes(quem) && docParado(l.d)).length
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-4">
-          <Kpi rotulo="Criando" valor={linhas.filter(l => l.papel === "criando").length} detalhe="contratadas emitindo" />
-          <Kpi rotulo="Verificando" valor={linhas.filter(l => l.papel === "verificando").length} tom={linhas.some(l => l.papel === "verificando") ? "alerta" : "ok"} detalhe={`${comigo.length} comigo para avaliar`} />
+          {/* qualquer idade, e quantos desses estão parados (a regra do "Docs parados" da Hoje), para não confundir os dois números (07/12/2026) */}
+          <Kpi rotulo="Criando" valor={linhas.filter(l => l.papel === "criando").length} detalhe={`contratadas emitindo, qualquer idade · ${parados("criando")} parados ${DIAS_DOC_PARADO}+ dias`} />
+          <Kpi rotulo="Verificando" valor={linhas.filter(l => l.papel === "verificando").length} tom={linhas.some(l => l.papel === "verificando") ? "alerta" : "ok"} detalhe={`${comigo.length} comigo para avaliar · ${parados("verificando")} parados ${DIAS_DOC_PARADO}+ dias`} />
           <Kpi rotulo="Termos que criei" valor={termos.length} detalhe="em aprovação" />
           <Kpi rotulo="Mais antigo" valor={maisAntigo} tom={maisAntigo >= 30 ? "perigo" : "padrao"} detalhe="dias parado" />
         </div>
@@ -96,10 +99,12 @@ export function PainelCobrancaDocs() {
                     <span className="block truncate">{r.quem}</span>
                     {r.equipe.length > 0 && <span className="block truncate text-2xs font-normal text-muted-foreground">{r.equipe.slice(0, 3).join(", ")}{r.equipe.length > 3 && ` +${r.equipe.length - 3}`}</span>}
                   </button>
-                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-secondary">
-                    <div className={cn("h-full rounded-full", COR_FAIXA[r.maxDias >= 30 ? "30+" : r.maxDias >= 15 ? "15-30" : r.maxDias >= 7 ? "7-15" : "0-7"])} style={{ width: `${Math.max(3, (r.n / maxN) * 100)}%` }} />
+                  {/* reunião com as empresas (07/12/2026): em destaque o que está parado há 7+ dias (a regra da Hoje); o resto da barra é o em aberto */}
+                  <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-secondary" title={`${r.n} em aberto, ${paradosDe(r.quem)} parados há ${DIAS_DOC_PARADO} dias ou mais`}>
+                    <div className="absolute inset-y-0 left-0 rounded-full bg-muted-foreground/25" style={{ width: `${Math.max(3, (r.n / maxN) * 100)}%` }} />
+                    <div className={cn("absolute inset-y-0 left-0 rounded-full", COR_FAIXA[r.maxDias >= 30 ? "30+" : r.maxDias >= 15 ? "15-30" : r.maxDias >= 7 ? "7-15" : "0-7"])} style={{ width: `${(paradosDe(r.quem) / maxN) * 100}%` }} />
                   </div>
-                  <span className="w-28 text-right text-xs tabular-nums"><b>{r.n}</b> · <span className={corDias(r.maxDias)}>{r.maxDias} d</span></span>
+                  <span className="w-40 text-right text-xs tabular-nums"><b>{paradosDe(r.quem)}</b> parados de {r.n} · <span className={corDias(r.maxDias)}>{r.maxDias} d</span></span>
                   {r.quem !== "Comigo" && r.quem !== "Sem responsável" && (
                     <span className="flex flex-col items-end">
                       <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setCobrar({ quem: r.quem, papel: r.papel })} title={`Email de cobrança para ${r.quem}`}><Mail className="size-3.5" />Cobrar</Button>
