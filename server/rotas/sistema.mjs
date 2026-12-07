@@ -11,11 +11,19 @@ import { gravarParadas, lerParadas } from "../paradas.mjs"
 import { saude, serieDocsParados, serieSap } from "../series.mjs"
 import { lerCorpo, responder } from "./http.mjs"
 import { obterConfig } from "../config.mjs"
+import { abrirSap } from "../sap-abrir.mjs"
 
 let ultimoDiagnosticoVersoes = 0
 
-export function criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, aoMudarCredencial = () => {} }) {
+export function criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, nuvem = false, aoMudarCredencial = () => {} }) {
   return async function rotasSistema(req, res, url, { a, b, c }) {
+    // menu Link rápido do topo (07/12/2026): abre a janela do SAP Logon neste PC
+    if (a === "sap" && b === "abrir" && req.method === "POST") {
+      const r = await abrirSap({ nuvem })
+      responder(res, r.status, r.ok ? { ok: true } : { erro: r.erro })
+      return true
+    }
+
     if (a === "versoes" && req.method === "GET") {
       // é a rota mais chamada (a cada 10 s); quando demora, deixa no log quanto levou cada pasta
       const t0 = Date.now()

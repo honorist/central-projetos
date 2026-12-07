@@ -125,12 +125,12 @@ async function arquivoGreendocs(docId) {
 // botão "Trazer do GreenDocs" da aba Arquivos (desenhos e documentos liberados para a 05)
 const desenhosGdLocal = criarDesenhosGreendocs({ dados: DADOS, entrar: () => entrarGreendocs() })
 
-const CONFIG_PUBLICA = configPublica(obterConfig())
-
 // ponte PC e nuvem (30/11/2026). Na nuvem (fora do Windows; CENTRAL_PONTE_NUVEM=1 força, para teste): fila de
 // pedidos e recebimento dos snapshots; com a chave gerada, as fontes do PC viram pedido em vez de rodar aqui.
 // No PC (Windows): o laço que atende os pedidos, ligado só com a url e a chave da ponte no cofre.
 const NUVEM = process.env.CENTRAL_PONTE_NUVEM === "1" || process.platform !== "win32"
+// noPc: a tela só oferece o que depende do Windows deste PC (Abrir SAP no menu Link rápido) fora da nuvem
+const CONFIG_PUBLICA = { ...configPublica(obterConfig()), noPc: !NUVEM }
 // campainha (30/11/2026, decisão do usuário: o PC só coleta quando ele clica no site): a nuvem toca o tópico
 // secreto no ntfy (ponte.ntfy da configuração) e o PC, que assina o tópico, vem buscar o pedido
 const NTFY = obterConfig().ponte.ntfy
@@ -169,7 +169,7 @@ const ROTEADORES = [
     return true
   },
   // gravou ou apagou a url e a chave da ponte (PC): o laço lê o cofre de novo
-  criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, aoMudarCredencial: id => { if (pontePc && (id === "ponte" || id === null)) pontePc.recarregar().catch(() => {}) } }),
+  criarRotasSistema({ DADOS, PORTA, armazem, auditoria, auditar, cofre, pcs, sessoes, nuvem: NUVEM, aoMudarCredencial: id => { if (pontePc && (id === "ponte" || id === null)) pontePc.recarregar().catch(() => {}) } }),
   criarRotasZeevCompra({ zeevCompra, padroes: padroesCompra, armazem, auditar }),
   criarRotasMateriais({ materiais: criarMateriais({ dados: DADOS }), armazem, auditar, rascunho: rascunhoNovo }),
   criarRotasIntegracoes({ DADOS, auditar, cofre, entrarGreendocs, arquivoGreendocs, resumosFast, demandas }),

@@ -177,6 +177,20 @@ export function regexNomeSolto(nome) {
 }
 
 /**
+ * Links do menu "Link rápido" do topo (linksRapidos, opcional): lista de { rotulo, url }. Só entra o que tem
+ * rótulo e endereço http ou https; o resto é descartado em silêncio (um link errado não derruba o servidor).
+ */
+export function linksRapidosDe(cfg) {
+  if (!Array.isArray(cfg?.linksRapidos)) return []
+  return cfg.linksRapidos.flatMap(l => {
+    const rotulo = typeof l?.rotulo === "string" ? l.rotulo.trim() : ""
+    let url = null
+    try { url = typeof l?.url === "string" ? new URL(l.url.trim()) : null } catch { /* fica null */ }
+    return rotulo && url && (url.protocol === "https:" || url.protocol === "http:") ? [{ rotulo, url: url.href }] : []
+  }).slice(0, 20)
+}
+
+/**
  * O que a tela pode ver: nomes, endereços e as regras que dependem deles (padrão do nome da empresa,
  * divisões, quem assina, prioridade dos e-mails, empresas da Engenharia). Sem pastas, MCPs, firebase,
  * marca nem termos da varredura.
@@ -192,6 +206,7 @@ export function configPublica(cfg) {
     // o estudo com atalho direto para a Gestão FEL (gestaoFel.projeto); sem ele, nenhum atalho
     gestaoFel: cfg.gestaoFel?.projeto ? { numero: Number(cfg.gestaoFel.projeto.numero), titulo: String(cfg.gestaoFel.projeto.titulo ?? ""), rotulo: String(cfg.gestaoFel.projeto.rotulo ?? ""), slug: String(cfg.gestaoFel.projeto.slug ?? cfg.gestaoFel.projeto.numero) } : null,
     pessoas: { eu: pessoas.eu, prioridadeEmail: (pessoas.prioridadeEmail ?? []).slice(0, 2), empresasEngenharia: [...(pessoas.empresasEngenharia ?? [])] },
+    linksRapidos: linksRapidosDe(cfg),
   }
 }
 

@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.9.0",
+    "data": "2026-12-07",
+    "titulo": "Link rápido no topo",
+    "itens": [
+      "Novo botão Link rápido no topo, ao lado do sino: abre o SAP e os sites de uso diário a um clique.",
+      "Abrir SAP abre a janela do SAP Logon no PC; na Central pela internet ele não aparece.",
+      "Outlook, Power BI OPS e OPA, GreenDocs e o site do PMO abrem em aba nova.",
+      "No celular a mesma lista fica no fim do menu."
+    ]
+  },
+  {
     "versao": "0.8.2",
     "data": "2026-12-05",
     "titulo": "Aviso de memória das coletas mais preciso",

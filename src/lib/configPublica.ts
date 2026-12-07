@@ -13,6 +13,10 @@ export interface ConfigPublica {
   sistemas: Record<string, string>
   pessoas: { eu: string; prioridadeEmail: string[]; empresasEngenharia: string[] }
   gestaoFel: { numero: number; titulo: string; rotulo: string; slug: string } | null
+  /** sites do menu Link rápido do topo (linksRapidos da configuração) */
+  linksRapidos?: { rotulo: string; url: string }[]
+  /** a Central está rodando no PC com Windows (na nuvem não vem ou vem false): libera "Abrir SAP" */
+  noPc?: boolean
 }
 
 let atual: ConfigPublica | null = null
@@ -27,6 +31,12 @@ export function config(): ConfigPublica {
   if (!atual) throw new Error("Configuração da Central ainda não carregada (GET /api/config)")
   return atual
 }
+
+/** Sites do menu Link rápido, na ordem da configuração (sem o campo, lista vazia). */
+export const linksRapidos = (cfg: ConfigPublica = config()) => cfg.linksRapidos ?? []
+
+/** "Abrir SAP" só aparece na Central do PC: a nuvem não tem SAP GUI. */
+export const podeAbrirSap = (cfg: ConfigPublica = config()) => cfg.noPc === true
 
 const ROTULOS = {
   empresa: c => c.empresa.nome,

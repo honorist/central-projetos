@@ -12,6 +12,7 @@ import { BotaoAtualizarTudo } from "@/components/Atualizar"
 import { BuscaGlobal } from "@/components/BuscaGlobal"
 import { BarraAbas } from "@/components/BarraAbas"
 import { MenuCelular } from "@/components/MenuCelular"
+import { LinkRapido, LinksRapidosCelular } from "@/components/LinkRapido"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SinoNovidades } from "@/components/Novidades"
 import { AvisosTopo } from "@/components/AvisosColeta"
@@ -340,6 +341,7 @@ function Central({ usuario }: { usuario: Usuario }) {
           <MenuCelular abas={abasComNomes(usuario)} ativa={aba} subAbas={subAbas()} sub={subDoMenu}
             rodape={<>
               <BotaoAtualizarTudo comRotulo />
+              <LinksRapidosCelular />
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="flex items-center rounded-full border">
                   <Button variant="ghost" size="sm" className="h-8 rounded-full px-3 text-xs" onClick={() => mudarFonte(-5)} aria-label="Letra menor">A−</Button>
@@ -370,6 +372,8 @@ function Central({ usuario }: { usuario: Usuario }) {
               </span>
             )}
             <IndicadorGravacao />
+            {/* no celular a lista fica no rodapé do menu ☰ */}
+            <span className="hidden md:contents"><LinkRapido /></span>
             <SinoNovidades />
             <AvisosTopo />
             {/* no celular estes dois ficam no rodapé do menu ☰ */}

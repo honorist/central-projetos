@@ -2,7 +2,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { arquivoMarca, CAMINHO_EXEMPLO, configPublica, lerConfig } from "./config.mjs"
+import { arquivoMarca, CAMINHO_EXEMPLO, configPublica, lerConfig, linksRapidosDe } from "./config.mjs"
 
 let dir
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "central-config-")) })
@@ -115,7 +115,7 @@ describe("lerConfig", () => {
 describe("configPublica", () => {
   it("só o que a tela usa: sem mcps, firebase, varredura nem pastas", () => {
     const pub = configPublica(lerConfig(CAMINHO_EXEMPLO))
-    expect(Object.keys(pub).sort()).toEqual(["contratada", "demandas", "empresa", "fornecedores", "gestaoFel", "pessoas", "sistemas"])
+    expect(Object.keys(pub).sort()).toEqual(["contratada", "demandas", "empresa", "fornecedores", "gestaoFel", "linksRapidos", "pessoas", "sistemas"])
     expect(pub).not.toHaveProperty("mcps")
     expect(pub).not.toHaveProperty("firebase")
     expect(pub).not.toHaveProperty("varredura")
@@ -138,6 +138,28 @@ describe("configPublica", () => {
     const pub = configPublica(cfg)
     expect(pub.pessoas.prioridadeEmail).toEqual(["Bruno Quintanilha", "Carla Dias"])
     expect(pub.pessoas.empresasEngenharia).toEqual([])
+  })
+})
+
+describe("linksRapidosDe", () => {
+  it("lista válida: rótulo e endereço, na ordem da configuração", () => {
+    expect(linksRapidosDe({ linksRapidos: [{ rotulo: " E-mail ", url: "https://mail.exemplo.com/caixa" }, { rotulo: "Painel", url: "http://painel.exemplo.com" }] }))
+      .toEqual([{ rotulo: "E-mail", url: "https://mail.exemplo.com/caixa" }, { rotulo: "Painel", url: "http://painel.exemplo.com/" }])
+  })
+  it("sem o campo, ou campo que não é lista: nenhum link", () => {
+    expect(linksRapidosDe({})).toEqual([])
+    expect(linksRapidosDe({ linksRapidos: "https://x.exemplo.com" })).toEqual([])
+  })
+  it("descarta o que não é http ou https, o que não tem rótulo e o que não é endereço", () => {
+    expect(linksRapidosDe({ linksRapidos: [
+      { rotulo: "Script", url: "javascript:alert(1)" }, { rotulo: "Arquivo", url: "file:///tmp/x" }, { rotulo: "", url: "https://a.exemplo.com" },
+      { rotulo: "Sem endereço" }, { rotulo: "Torto", url: "não é endereço" }, null, { rotulo: "Bom", url: "https://b.exemplo.com/" },
+    ] })).toEqual([{ rotulo: "Bom", url: "https://b.exemplo.com/" }])
+  })
+  it("a configuração de exemplo traz links e a tela recebe", () => {
+    const pub = configPublica(lerConfig(CAMINHO_EXEMPLO))
+    expect(pub.linksRapidos.length).toBeGreaterThan(0)
+    expect(pub.linksRapidos[0]).toEqual({ rotulo: expect.any(String), url: expect.stringMatching(/^https:/) })
   })
 })
 
