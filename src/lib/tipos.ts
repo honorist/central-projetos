@@ -530,6 +530,10 @@ export interface ZeevItem {
   ultimaAtualizacao?: string
   primeiraVez?: string
   ultimaVez?: string
+  /** em andamento e sem ser vista nem conferida no Zeev há mais de 7 dias: aberta=false até a coleta achar (08/12/2026) */
+  situacaoDesconhecidaDesde?: string
+  /** a última situação conhecida antes de virar desconhecida (08/12/2026) */
+  situacaoAnterior?: string
   dados?: Record<string, string>
   /** RC CAPEX: "Descrição" das linhas de serviço do formulário (ou o começo da justificativa) */
   descritivo?: string

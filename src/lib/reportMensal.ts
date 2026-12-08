@@ -8,6 +8,7 @@ import { divisaoDe, equipeDoProjeto, membrosComFuncao } from "./pessoas"
 import { alocadosDoProjeto, docsDoProjeto, docsParados, financeiroDoProjeto, objetivoDoProjeto, valorUsdDaRc, zeevDoProjeto, type Financeiro } from "./vinculos"
 import { config, daEmpresa, ehDivisaoDaEmpresa } from "@/lib/configPublica"
 import { htmlMd } from "./markdownTexto"
+import { finalizada } from "./zeev"
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
 
@@ -48,7 +49,7 @@ export function sugestoesDoMes(p: Projeto, snaps: Snapshots, tarefas: Tarefa[], 
   const entregas = [
     ...minhas.filter(t => t.status === "Feito" && noMes(t.concluidaEm)).map(t => t.titulo),
     ...alocados.filter(a => noMes(a.concluidoEm) || (noMes(a.entrega) && (a.avanco ?? 0) >= 100)).map(a => `Entregue pela engenharia (${config().contratada.nome}): ${a.nome}`),
-    ...zeev.filter(z => z.aberta === false && noMes(z.ultimaAtualizacao)).map(z => `${z.processo ?? "Solicitação"} #${z.id} concluída no Zeev`),
+    ...zeev.filter(z => finalizada(z) && noMes(z.ultimaAtualizacao)).map(z => `${z.processo ?? "Solicitação"} #${z.id} concluída no Zeev`),
   ]
   const proximos = [
     ...minhas.filter(t => t.status !== "Feito" && (!t.prazo || t.prazo <= fimProximo)).map(t => (t.prazo ? `${t.titulo} (até ${dataBr(t.prazo)})` : t.titulo)),

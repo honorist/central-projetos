@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.13.4",
+    "data": "2026-12-08",
+    "titulo": "Solicitações do Zeev já fechadas saem do andamento",
+    "itens": [
+      "Solicitações antigas que já saíram das primeiras páginas do Zeev têm a situação conferida a cada coleta: as que já foram fechadas lá deixam de aparecer como em andamento.",
+      "Quando o Zeev não responde sobre uma solicitação por mais de 7 dias, ela sai das contas de em andamento e aparece como situação desconhecida, até a coleta conseguir conferir de novo."
+    ]
+  },
+  {
     "versao": "0.13.3",
     "data": "2026-12-08",
     "titulo": "Termo finalizado não aparece mais como pendência de quem já aprovou",

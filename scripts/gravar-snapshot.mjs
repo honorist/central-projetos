@@ -393,15 +393,28 @@ export function juntarHistoricoZeev(anterior, solicitacoes, hoje) {
       // o cartão de muitos processos não traz a data; a do relatório (1ª etapa) fica
       aberturaEm: s.aberturaEm || velho?.aberturaEm || "",
       primeiraVez: velho?.primeiraVez ?? hoje, ultimaVez: hoje,
+      // vista de novo: a situação é a de hoje (08/12/2026)
+      situacaoDesconhecidaDesde: undefined, situacaoAnterior: undefined,
     })
   }
+  // em andamento na memória e sem ser vista (nem conferida pelo número) há mais de 7 dias (08/12/2026):
+  // a situação é desconhecida e não conta mais como aberta (as telas filtram aberta !== false); a coleta
+  // continua conferindo e, achada, volta com a situação de hoje
+  const vistas = new Set(solicitacoes.map(s => String(s.id)))
+  const corteVista = new Date(Date.parse(hoje) - DIAS_SITUACAO_ZEEV * 86400000).toISOString().slice(0, 10)
+  for (const h of m.values()) {
+    const vista = h.ultimaVez ?? h.primeiraVez ?? hoje
+    if (!vistas.has(String(h.id)) && h.aberta !== false && vista < corteVista) Object.assign(h, { aberta: false, situacaoAnterior: h.situacao, situacao: "Situação desconhecida", situacaoDesconhecidaDesde: vista })
+  }
   // o que ficou fora da coleta (zeev.empresasFora, pedido de 23/10/2026) sai também da memória;
-  // processo encerrado e sem movimento há mais de 2 anos também (a memória só crescia)
+  // processo encerrado e sem movimento há mais de 2 anos também (a memória só crescia); a de situação
+  // desconhecida não é encerrada e fica (08/12/2026)
   const corte = new Date(Date.parse(hoje) - ANOS_MEMORIA_ZEEV * 365 * 86400000).toISOString().slice(0, 10)
-  const velhoDemais = h => h.aberta === false && (h.ultimaAtualizacao || h.ultimaVez || hoje) < corte
+  const velhoDemais = h => h.aberta === false && !h.situacaoDesconhecidaDesde && (h.ultimaAtualizacao || h.ultimaVez || hoje) < corte
   return [...m.values()].filter(h => !foraDaColeta(h) && !velhoDemais(h)).sort((a, b) => Number(b.id) - Number(a.id))
 }
 const ANOS_MEMORIA_ZEEV = 2
+const DIAS_SITUACAO_ZEEV = 7
 
 /**
  * A coleta via Claude às vezes grava os itens sem "bloco"; a tela só mostra A e B,

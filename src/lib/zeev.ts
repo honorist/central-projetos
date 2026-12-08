@@ -97,12 +97,28 @@ export function gruposComItens(lista: ZeevItem[]) {
   }).filter(g => g.total > 0)
 }
 
+/**
+ * Fechada no Zeev de verdade: aberta=false sem a marca de situação desconhecida (08/12/2026). A sem resposta do
+ * Zeev há mais de 7 dias também tem aberta=false (sai do andamento), mas não é "finalizada" nem "concluída".
+ */
+export const finalizada = (z: ZeevItem) => z.aberta === false && !z.situacaoDesconhecidaDesde
+
+/**
+ * Selo da situação (aba Zeev): em andamento, cancelada/reprovada (perigo), fechada (ok) ou, desde 08/12/2026,
+ * sem resposta do Zeev (aviso, com o dia em que foi vista pela última vez no título).
+ */
+export function seloSituacao(z: ZeevItem): { texto: string; tom: "andamento" | "perigo" | "ok" | "aviso"; titulo?: string } {
+  if (z.aberta !== false) return { texto: "Em andamento", tom: "andamento" }
+  if (z.situacaoDesconhecidaDesde) return { texto: z.situacao || "Situação desconhecida", tom: "aviso", titulo: `Não foi mais vista no Zeev desde ${z.situacaoDesconhecidaDesde.slice(5, 10).split("-").reverse().join("/")}; saiu do andamento até a coleta conseguir conferir` }
+  return { texto: z.situacao || "Finalizada", tom: /cancel|reprov|falta/i.test(z.situacao ?? "") ? "perigo" : "ok" }
+}
+
 export function filtrar(lista: ZeevItem[], { texto = "", processo = "", situacao = "todas" as FiltroSituacao, soCompras = false, grupo = undefined as GrupoZeev | undefined } = {}) {
   const t = texto.trim().toLowerCase()
   return lista
     .filter(z => !processo || z.processo === processo)
     .filter(z => !grupo || grupoDe(z) === grupo)
-    .filter(z => situacao === "todas" || (situacao === "andamento" ? z.aberta !== false : z.aberta === false))
+    .filter(z => situacao === "todas" || (situacao === "andamento" ? z.aberta !== false : finalizada(z)))
     .filter(z => !soCompras || ehCompra(z))
     .filter(z => !t || [z.id, z.processo, z.titulo, z.etapa, z.comQuem, z.rc, z.pep, z.descritivo, z.empresa, ...Object.values(z.dados ?? {}),
       ...(z.formulario ?? []).flatMap(b => b.campos.map(c => c.valor))].some(x => String(x ?? "").toLowerCase().includes(t)))
@@ -204,7 +220,7 @@ const numero = (s?: string) => {
   return Number.isFinite(n) ? n : undefined
 }
 
-export interface ContratoZeev { contrato: string; contratada: string; limite?: number; compromissado?: number; saldo?: number; atualizadoPor: string; os: { id: string; aberta: boolean; servico: string; valor?: number }[] }
+export interface ContratoZeev { contrato: string; contratada: string; limite?: number; compromissado?: number; saldo?: number; atualizadoPor: string; os: { id: string; aberta: boolean; desconhecida?: true; servico: string; valor?: number }[] }
 
 /**
  * Contratos das OS: o saldo mais recente (da OS de número maior que tem o campo) e as OS
@@ -227,7 +243,7 @@ export function contratosDasOs(historico: ZeevItem[]): ContratoZeev[] {
       c.saldo = saldo ?? c.saldo
       c.atualizadoPor = z.id
     }
-    c.os.push({ id: z.id, aberta: z.aberta !== false, servico: primeiraLinha(r.servico), valor: numero(campo(z, /^Valor total da proposta/i)) ?? numero(campo(z, /^Estimativa de Custo/i)) })
+    c.os.push({ id: z.id, aberta: z.aberta !== false, ...(z.situacaoDesconhecidaDesde ? { desconhecida: true as const } : {}), servico: primeiraLinha(r.servico), valor: numero(campo(z, /^Valor total da proposta/i)) ?? numero(campo(z, /^Estimativa de Custo/i)) })
     m.set(contrato, c)
   }
   // o que tem menos saldo (em proporção do limite) primeiro

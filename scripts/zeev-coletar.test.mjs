@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { camposDoFormulario, cartaoDaApi, solicitacao, urlDireta, dataHoraEtapa, etapasGuardadas, foraDaColeta, formularioGuardado, rcDe, resumoDoFormulario, temFormulario, primeiraDataEtapas, ultimaDataEtapas } from "./zeev-coletar.mjs"
+import { aplicarSituacao, camposDoFormulario, cartaoDaApi, paraConferir, solicitacao, urlDireta, dataHoraEtapa, etapasGuardadas, foraDaColeta, formularioGuardado, rcDe, resumoDoFormulario, temFormulario, primeiraDataEtapas, ultimaDataEtapas } from "./zeev-coletar.mjs"
 import { dataISO, juntarHistoricoZeev } from "./gravar-snapshot.mjs"
 
 // mesmo formato que lerRelatorioNaPagina devolve da página do relatório (dados fictícios)
@@ -195,6 +195,52 @@ describe("lista de solicitações pela API do Zeev (sem rolar o Request tracking
   })
   it("cartão da tela (sem link) continua com a url da lista", () => {
     expect(solicitacao({ numero: 1, processo: "X", dados: {}, situacao: "Ongoing" }).url).toBe("https://zeev.exemplo.com/report/my")
+  })
+})
+
+describe("solicitação aberta que saiu das páginas recentes (08/12/2026)", () => {
+  const hist = [
+    { id: "101", processo: "OS", situacao: "Ongoing", aberta: true, ultimaVez: "2026-12-03" },
+    { id: "102", processo: "OPA", situacao: "Ongoing", aberta: true, ultimaVez: "2026-11-18" },
+    { id: "103", processo: "OS", situacao: "Aprovado", aberta: false, ultimaVez: "2026-11-01" },
+    { id: "104", processo: "OS", situacao: "Ongoing", aberta: true, ultimaVez: "2026-12-08" },
+    { id: "105", processo: "OS", situacao: "Situação desconhecida", aberta: false, situacaoDesconhecidaDesde: "2026-11-10", ultimaVez: "2026-11-10" },
+  ]
+  it("confere as abertas que não vieram na lista, a mais antiga primeiro, depois as de situação desconhecida, até o teto", () => {
+    expect(paraConferir(hist, new Set(["104"]), 30, "2026-12-08").map(h => h.id)).toEqual(["102", "101", "105"])
+    expect(paraConferir(hist, new Set(["104"]), 2, "2026-12-08").map(h => h.id)).toEqual(["102", "101"])
+  })
+  it("desconhecida há mais de 30 dias não é mais procurada (não gasta o teto da rodada)", () => {
+    expect(paraConferir(hist, new Set(["104"]), 30, "2026-12-11").map(h => h.id)).toEqual(["102", "101"])
+  })
+  it("a busca pelo número atualiza situação, etapa e com quem; fechada sai do andamento", () => {
+    const s = { ...hist[0], etapa: "T02", comQuem: "A", situacaoDesconhecidaDesde: "2026-11-25" }
+    aplicarSituacao(s, cartaoDaApi({ c: 101, serviceorflowname: "OS v. 1", status: "Aprovado", flowresult: "Aprovado", link: "https://zeev.exemplo.com/2.0/audit?c=k" }))
+    expect(s).toMatchObject({ situacao: "Aprovado", aberta: false, etapa: "Aprovado", comQuem: "", url: "https://zeev.exemplo.com/2.0/audit?c=k" })
+    expect(s.situacaoDesconhecidaDesde).toBeUndefined()
+    const t = { ...hist[1], etapa: "T01" }
+    aplicarSituacao(t, cartaoDaApi({ c: 102, serviceorflowname: "OPA v. 1", status: "Ongoing", tasktitle: "T03", taskresponsible: "B" }))
+    expect(t).toMatchObject({ situacao: "Ongoing", aberta: true, etapa: "T03", comQuem: "B" })
+  })
+  it("sem conseguir conferir por 7 dias, a memória marca a situação como desconhecida e ela não conta como aberta", () => {
+    const h = juntarHistoricoZeev({ data: "2026-12-07", historico: hist }, [{ id: "104", situacao: "Ongoing", aberta: true }], "2026-12-08")
+    const de = id => h.find(x => x.id === id)
+    expect(de("102")).toMatchObject({ aberta: false, situacao: "Situação desconhecida", situacaoAnterior: "Ongoing", situacaoDesconhecidaDesde: "2026-11-18", ultimaVez: "2026-11-18" })
+    expect(de("101")).toMatchObject({ aberta: true, situacao: "Ongoing" })
+    expect(de("101").situacaoDesconhecidaDesde).toBeUndefined()
+    expect(de("103")).toMatchObject({ aberta: false, situacao: "Aprovado" })
+    expect(de("103").situacaoDesconhecidaDesde).toBeUndefined()
+    expect(de("105").situacaoDesconhecidaDesde).toBe("2026-11-10")
+  })
+  it("vista de novo, a marca sai", () => {
+    const [h] = juntarHistoricoZeev({ historico: [hist[4]] }, [{ id: "105", situacao: "Ongoing", aberta: true }], "2026-12-08")
+    expect(h).toMatchObject({ aberta: true, situacao: "Ongoing", ultimaVez: "2026-12-08" })
+    expect(h.situacaoDesconhecidaDesde).toBeUndefined()
+    expect(h.situacaoAnterior).toBeUndefined()
+  })
+  it("desconhecida não sai da memória pelo corte de 2 anos dos encerrados", () => {
+    const velha = { id: "106", processo: "OS", situacao: "Situação desconhecida", aberta: false, situacaoDesconhecidaDesde: "2024-01-10", ultimaVez: "2024-01-10", ultimaAtualizacao: "2024-01-05" }
+    expect(juntarHistoricoZeev({ historico: [velha] }, [], "2026-12-08").map(x => x.id)).toEqual(["106"])
   })
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cadeia, datasDaTarefa, etapaAtual, filtrar, grupoDe, numeroBR, partesEtapa, reais, resumoOs, resumoRc, situacaoRc } from "./zeev"
+import { cadeia, datasDaTarefa, etapaAtual, filtrar, finalizada, seloSituacao, grupoDe, numeroBR, partesEtapa, reais, resumoOs, resumoRc, situacaoRc } from "./zeev"
 // @ts-expect-error módulo .mjs sem tipos (script de gravação)
 import { juntarHistoricoZeev } from "../../scripts/gravar-snapshot.mjs"
 
@@ -53,6 +53,22 @@ describe("filtrar", () => {
     expect(filtrar(lista, { soCompras: true }).map(z => z.id)).toEqual(["20", "10"])
     expect(filtrar(lista, { texto: "109999006" }).map(z => z.id)).toEqual(["10"])
     expect(filtrar(lista, { grupo: "outros" }).map(z => z.id)).toEqual(["30"])
+  })
+  it("selo da situação: a desconhecida fica em aviso (não verde de finalizada) e diz desde quando", () => {
+    expect(seloSituacao({ id: "1", aberta: true })).toEqual({ texto: "Em andamento", tom: "andamento" })
+    expect(seloSituacao({ id: "1", aberta: false, situacao: "Cancelado" })).toEqual({ texto: "Cancelado", tom: "perigo" })
+    expect(seloSituacao({ id: "1", aberta: false, situacao: "Aprovado" })).toEqual({ texto: "Aprovado", tom: "ok" })
+    expect(seloSituacao({ id: "1", aberta: false, situacao: "Situação desconhecida", situacaoDesconhecidaDesde: "2026-11-30" }))
+      .toEqual({ texto: "Situação desconhecida", tom: "aviso", titulo: "Não foi mais vista no Zeev desde 30/11; saiu do andamento até a coleta conseguir conferir" })
+  })
+  it("situação desconhecida (sem resposta do Zeev, 08/12/2026) não está em andamento nem nas finalizadas", () => {
+    const comDesconhecida: ZeevItem[] = [...lista, { id: "40", processo: "X", aberta: false, situacao: "Situação desconhecida", situacaoDesconhecidaDesde: "2026-11-30" }]
+    expect(filtrar(comDesconhecida, { situacao: "finalizadas" }).map(z => z.id)).toEqual(["30", "20"])
+    expect(filtrar(comDesconhecida, { situacao: "andamento" }).map(z => z.id)).toEqual(["10"])
+    expect(filtrar(comDesconhecida).map(z => z.id)).toContain("40")
+    expect(finalizada(comDesconhecida[3])).toBe(false)
+    expect(finalizada(lista[1])).toBe(true)
+    expect(finalizada(lista[0])).toBe(false)
   })
 })
 

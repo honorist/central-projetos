@@ -3,7 +3,7 @@
 import { ArrowRight } from "lucide-react"
 import type { ZeevItem } from "@/lib/tipos"
 import type { Cadeia } from "@/lib/zeev"
-import { etapaAcimaDoNormal, etapaAtual, type tempoTipicoEtapas } from "@/lib/zeev"
+import { etapaAcimaDoNormal, etapaAtual, seloSituacao, type tempoTipicoEtapas } from "@/lib/zeev"
 import { data, formatValor } from "@/lib/format"
 import { diasEntre, hojeISO } from "@/lib/vinculos"
 import { cn } from "@/lib/utils"
@@ -13,10 +13,10 @@ import { LinkPedido, LinkRc } from "../Links"
 import { useCentral } from "@/store/useCentral"
 
 export function Situacao({ z }: { z: ZeevItem }) {
-  const cor = z.aberta !== false ? "bg-accent text-accent-foreground"
-    : /cancel|reprov|falta/i.test(z.situacao ?? "") ? "bg-[var(--selo-perigo-fundo)] text-[var(--selo-perigo-texto)]"
-      : "bg-[var(--green-100)] text-[var(--green-900)]"
-  return <span className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", cor)}>{z.aberta !== false ? "Em andamento" : z.situacao || "Finalizada"}</span>
+  const selo = seloSituacao(z)
+  const cor = { andamento: "bg-accent text-accent-foreground", perigo: "bg-[var(--selo-perigo-fundo)] text-[var(--selo-perigo-texto)]",
+    aviso: "bg-[var(--selo-aviso-fundo)] text-[var(--selo-aviso-texto-forte)]", ok: "bg-[var(--green-100)] text-[var(--green-900)]" }[selo.tom]
+  return <span title={selo.titulo} className={cn("inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", cor)}>{selo.texto}</span>
 }
 
 /**

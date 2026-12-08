@@ -18,6 +18,11 @@ describe("o que mudou desde ontem", () => {
       "#1 T03 → T04 (com A)", "#2 finalizada (Concluído): OS", "#3 aberta: Nova OS", "Tarefa nova com você: #9 T10 - Informar dados",
     ])
   })
+  it("Zeev: a que ficou sem resposta do Zeev não aparece como finalizada (08/12/2026)", () => {
+    const ontem = { ...base, data: "2026-12-07", solicitacoes: [], tarefas: [], historico: [{ id: "1", aberta: true, etapa: "T03" }] } as SnapshotZeev
+    const hoje = { ...base, data: "2026-12-08", solicitacoes: [], tarefas: [], historico: [{ id: "1", aberta: false, situacao: "Situação desconhecida", situacaoDesconhecidaDesde: "2026-11-30", processo: "OS" }] } as SnapshotZeev
+    expect(mudancasZeev(hoje, ontem).map(m => m.texto)).toEqual(["#1 sem resposta do Zeev desde 30/11/2026, saiu do andamento: OS"])
+  })
   it("SAP: RC liberada, virou pedido e PEP com valor novo", () => {
     const ontem = { ...base, data: "1", peps: [{ pep: "X", real: 0, compromisso: 0 }], rcs: [{ rc: "1", valor: 0, pendentes: ["GE", "GC"] }, { rc: "2", valor: 0 }] } as SnapshotSap
     const hoje = { ...base, data: "2", peps: [{ pep: "X", real: 5000, compromisso: 0 }], rcs: [{ rc: "1", valor: 0, pendentes: ["GC"] }, { rc: "2", valor: 0, pedido: "45" }] } as SnapshotSap
@@ -100,6 +105,10 @@ describe("Zeev: tempo das etapas, contratos, repetidos e ligação com o projeto
     ])
     expect(c[0]).toMatchObject({ contrato: "46", contratada: "RIO", limite: 1000, saldo: 300, atualizadoPor: "20" })
     expect(c[0].os).toHaveLength(2)
+  })
+  it("OS de situação desconhecida no contrato vem marcada, não como fechada (08/12/2026)", () => {
+    const c = contratosDasOs([os("10", [["Número de contrato", "46"]], { aberta: false, situacao: "Situação desconhecida", situacaoDesconhecidaDesde: "2026-11-30" })])
+    expect(c[0].os[0]).toMatchObject({ id: "10", aberta: false, desconhecida: true })
   })
   it("linhas repetidas na proposta", () => {
     expect([...linhasRepetidas([["cabo", "10"], ["eletroduto", "5"], ["Cabo", "10"]])].sort()).toEqual([0, 2])

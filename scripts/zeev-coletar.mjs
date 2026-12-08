@@ -431,6 +431,41 @@ export function cartaoDaApi(i) {
   }
 }
 
+/**
+ * Teto de solicitações da memória conferidas por rodada (08/12/2026): cada uma custa uma busca pelo
+ * número na API da lista (a mesma do peloHtml), então no máximo 30 por coleta, a mais antiga primeiro;
+ * as que sobram ficam para a rodada seguinte.
+ */
+export const MAX_CONFERIR = 30
+
+/**
+ * Da memória, as que precisam ter a situação conferida nesta rodada (08/12/2026): em andamento (ou de
+ * situação desconhecida) e que não vieram nas páginas lidas da lista, a vista há mais tempo primeiro.
+ * Sem isso a solicitação aberta antiga, que já saiu das páginas recentes, ficava "Ongoing" para sempre.
+ * Os processos que a aba Zeev esconde (OPA) entram também: a busca é barata e eles contam em outras telas.
+ * As de situação desconhecida vão depois das em andamento (a que nunca é achada não toma o teto das outras)
+ * e deixam de ser procuradas depois de DIAS_PROCURAR_DESCONHECIDA dias assim.
+ */
+export const DIAS_PROCURAR_DESCONHECIDA = 30
+export function paraConferir(historico, vistas, max = MAX_CONFERIR, hoje = new Date().toISOString().slice(0, 10)) {
+  const corte = new Date(Date.parse(hoje) - DIAS_PROCURAR_DESCONHECIDA * 86400000).toISOString().slice(0, 10)
+  const desconhecida = h => !!h.situacaoDesconhecidaDesde
+  return (historico ?? [])
+    .filter(h => (desconhecida(h) ? h.situacaoDesconhecidaDesde >= corte : h.aberta !== false) && !vistas.has(String(h.id)) && !foraDaColeta(h))
+    .sort((a, b) => Number(desconhecida(a)) - Number(desconhecida(b)) || (a.ultimaVez ?? "").localeCompare(b.ultimaVez ?? "") || Number(a.id) - Number(b.id))
+    .slice(0, max)
+}
+
+/** Situação de hoje (cartão achado pela busca do número) por cima da guardada na memória (08/12/2026). */
+export function aplicarSituacao(s, cartao) {
+  const n = solicitacao(cartao)
+  Object.assign(s, { situacao: n.situacao, aberta: n.aberta, etapa: n.etapa, comQuem: n.comQuem, prazo: n.prazo })
+  if (urlDireta(n)) s.url = n.url
+  delete s.situacaoDesconhecidaDesde
+  delete s.situacaoAnterior
+  return s
+}
+
 export function solicitacao(s) {
   const dados = s.dados ?? {}
   const texto = Object.values(dados).join(" ")
@@ -492,11 +527,25 @@ async function main(saida, args) {
   }
 
   /** Relatório pelo HTML (sem Chrome). null quando a página não veio como esperado (aí vai a reserva). */
+  /** A API da lista procura pelo número: o item dela (com a situação e o link do relatório) ou undefined. */
+  const procurarPeloNumero = async id => {
+    const r = (await http.apiGet("instances", { pagenumber: 1, ...FILTRO_LISTA, keyword: id }))?.success
+    return (r?.itens ?? []).find(i => String(i.c) === String(id))
+  }
+  // solicitações só da memória (fora das páginas lidas)
+  const memoria = new Set()
+  const tentadas = new Set() // busca pelo número já feita nesta rodada (achada ou não): não repete
+  const conferir = async s => {
+    tentadas.add(s.id)
+    const achada = await procurarPeloNumero(s.id)
+    if (achada) aplicarSituacao(s, cartaoDaApi(achada))
+    return achada
+  }
   const peloHtml = async s => {
-    // sem o link guardado (solicitação antiga da memória): a API da lista procura pelo número e devolve o link
-    if (!urlDireta(s)) {
-      const r = (await http.apiGet("instances", { pagenumber: 1, ...FILTRO_LISTA, keyword: s.id }))?.success
-      const achada = (r?.itens ?? []).find(i => String(i.c) === String(s.id))
+    // sem o link guardado (solicitação antiga da memória): a API da lista procura pelo número e devolve o link;
+    // da memória e ainda não conferida (08/12/2026): a mesma busca traz também a situação de hoje
+    if (!tentadas.has(s.id) && (!urlDireta(s) || memoria.has(s.id))) {
+      const achada = memoria.has(s.id) ? await conferir(s) : await procurarPeloNumero(s.id)
       if (achada?.link) s.url = achada.link
     }
     const url = urlDireta(s)
@@ -545,6 +594,16 @@ async function main(saida, args) {
     // candidatas: as lidas agora e as que só estão na memória (antigas, fora das páginas desta coleta)
     const lidasAgora = new Set(solicitacoes.map(s => s.id))
     const daMemoria = (ant?.historico ?? []).filter(h => !lidasAgora.has(h.id) && !foraDaColeta(h)).map(h => ({ ...h }))
+    for (const h of daMemoria) memoria.add(h.id)
+    // em andamento na memória e fora das páginas lidas (08/12/2026): a busca pelo número traz a situação de
+    // hoje (até MAX_CONFERIR por rodada, a vista há mais tempo primeiro); a que não der para conferir por
+    // 7 dias a memória marca como de situação desconhecida (juntarHistoricoZeev) e ela sai do andamento
+    const revistas = []
+    const aConferir = paraConferir(daMemoria, lidasAgora)
+    for (const s of aConferir) {
+      try { if (await conferir(s) && !foraDaColeta(s)) revistas.push(s) } catch (e) { console.log(`  #${s.id}: situação não conferida (${e.message})`) }
+    }
+    if (aConferir.length) console.log(`Zeev: ${revistas.length} de ${aConferir.length} solicitação(ões) da memória com a situação conferida (${revistas.filter(s => s.aberta === false).length} já fechada(s))`)
     const faltaForm = s => temFormulario(s.processo) && (jaLidas.get(s.id)?.formularioV ?? 0) < VERSAO_FORMULARIO
     // sem data: lê uma vez; já lida e sem mudar de situação (ex.: nunca andou, sem etapa) não volta a cada coleta
     const faltaData = s => { const h = jaLidas.get(s.id); if (h?.detalheLido && (h.situacao ?? "") === (s.situacao ?? "")) return false; return !h?.ultimaAtualizacao || !(s.aberturaEm || h?.aberturaEm) }
@@ -555,10 +614,12 @@ async function main(saida, args) {
       .filter(s => !ignorado(s.processo) && (faltaForm(s) || faltaData(s) || emAndamento(s)) && !falhouDeVez(jaLidas.get(s.id)))
       .sort((a, b) => prioridade(b) - prioridade(a) || Number(b.id) - Number(a.id)).slice(0, MAX_DETALHES)
     const daMemoriaLidas = []
+    // na saída: as da lista e as da memória lidas ou conferidas nesta rodada (cada uma uma vez)
+    const paraGravar = () => [...solicitacoes, ...[...new Set([...revistas, ...daMemoriaLidas])].filter(s => !foraDaColeta(s))]
     const saidaTarefas = tarefas.map(t => ({ id: String(t.numero), processo: t.processo, titulo: t.tarefa, desde: t.inicio, prazo: t.prazo, atrasada: t.atrasada, solicitante: t.solicitante, url: t.link }))
     // grava o que já leu de tempos em tempos: se a coleta cair no meio, nada se perde
     const gravarParcial = () => {
-      fs.writeFileSync(saida, JSON.stringify({ solicitacoes: [...solicitacoes, ...daMemoriaLidas], tarefas: saidaTarefas }, null, 1), "utf8")
+      fs.writeFileSync(saida, JSON.stringify({ solicitacoes: paraGravar(), tarefas: saidaTarefas }, null, 1), "utf8")
       execFileSync(process.execPath, [path.join(AQUI, "gravar-snapshot.mjs"), "zeev", saida], { stdio: "inherit" })
     }
     console.log(`PROGRESSO 2/3 formulários de compra e OS (${faltam.length})`)
@@ -601,7 +662,7 @@ async function main(saida, args) {
     if (pelaReserva) console.log(`ALERTA: Zeev: ${pelaReserva} relatório(s) lido(s) pelo Chrome (a página do relatório pode ter mudado; ver o leitor de HTML)`)
     etapa("formularios")
 
-    fs.writeFileSync(saida, JSON.stringify({ solicitacoes: [...solicitacoes, ...daMemoriaLidas], tarefas: saidaTarefas }, null, 1), "utf8")
+    fs.writeFileSync(saida, JSON.stringify({ solicitacoes: paraGravar(), tarefas: saidaTarefas }, null, 1), "utf8")
     console.log("PROGRESSO 3/3 pronto")
     console.log(`Zeev: ${saidaTarefas.length} tarefas, ${solicitacoes.length} solicitações lidas (${solicitacoes.filter(s => s.rc).length} com RC), ${feitos} relatórios (${feitos - pelaReserva} sem Chrome)${http.logins ? `, ${http.logins} login(s) pelo Chrome` : ""}`)
   } catch (e) {

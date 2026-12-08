@@ -20,7 +20,9 @@ export function mudancasZeev(hoje: Snapshots["zeev"], ontem: Snapshots["zeev"]):
   for (const z of hoje.historico ?? hoje.solicitacoes) {
     const v = antes.get(z.id)
     if (!v) { if (z.aberta !== false) out.push({ fonte: "zeev", tipo: "novo", texto: `#${z.id} aberta: ${z.titulo ?? z.processo}`, rota: "/zeev" }); continue }
-    if (v.aberta !== false && z.aberta === false) out.push({ fonte: "zeev", tipo: "saiu", texto: `#${z.id} finalizada (${z.situacao ?? "concluída"}): ${z.titulo ?? z.processo}`, rota: "/zeev" })
+    // sem resposta do Zeev há 7 dias não quer dizer finalizada (08/12/2026)
+    if (v.aberta !== false && z.aberta === false && z.situacaoDesconhecidaDesde) out.push({ fonte: "zeev", tipo: "saiu", texto: `#${z.id} sem resposta do Zeev desde ${z.situacaoDesconhecidaDesde.split("-").reverse().join("/")}, saiu do andamento: ${z.titulo ?? z.processo}`, rota: "/zeev" })
+    else if (v.aberta !== false && z.aberta === false) out.push({ fonte: "zeev", tipo: "saiu", texto: `#${z.id} finalizada (${z.situacao ?? "concluída"}): ${z.titulo ?? z.processo}`, rota: "/zeev" })
     else if (z.aberta !== false && (v.etapa ?? "") !== (z.etapa ?? "")) out.push({ fonte: "zeev", tipo: "andou", texto: `#${z.id} ${v.etapa ?? "?"} → ${z.etapa ?? "?"}${z.comQuem ? ` (com ${z.comQuem})` : ""}`, rota: "/zeev" })
   }
   const tarefasAntes = new Set(ontem.tarefas.map(t => `${t.id}|${t.titulo}`))
