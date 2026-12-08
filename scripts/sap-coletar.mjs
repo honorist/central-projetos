@@ -177,9 +177,25 @@ async function abrirRc(s, rc) {
   // abria nada e a liberação era lida na própria lista da ME5A (05/11/2026: RC 109999001 sem etapas)
   const linha = linhaDaRc(await s.alv({ max: 50, colunas: ["BANFN", "BNFPO"] }), rc)
   if (linha < 0) throw new Error(`RC ${rc} não apareceu na ME5A`)
-  const t = await s.agir({ alv_duplo_clique: { linha, coluna: "BANFN" } })
+  let t = await s.agir({ alv_duplo_clique: { linha, coluna: "BANFN" } })
+  // RC com itens sem autorização: o SAP avisa num popup ("Não foi possível selecionar todos os itens") e,
+  // com Enter, abre a RC só com os itens visíveis. O título da janela principal ainda pode ser o da RC
+  // anterior enquanto o popup está de pé. Lê o que dá e marca (08/12/2026)
+  let itensOcultos = false
+  const popup = indiceDoAvisoDeItens(t)
+  if (popup >= 0) {
+    t = await s.agir({ janela: popup, tecla: "enter" })
+    itensOcultos = true
+    alerta(`RC ${rc}: o SAP não mostrou todos os itens (sem acesso a parte deles); lidos só os visíveis`)
+  }
   if (!(t.janelas[0]?.titulo ?? "").includes(rc)) throw new Error(`RC ${rc} não abriu na ME53N (tela: ${t.janelas[0]?.titulo ?? "?"})`)
-  return t
+  return { t, itensOcultos }
+}
+
+/** Índice da janela do aviso "Não foi possível selecionar todos os itens" da ME53N (-1 se não há). Exportado para teste. */
+export function indiceDoAvisoDeItens(tela) {
+  const semAcento = v => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "")
+  return (tela?.janelas ?? []).findIndex((j, i) => i > 0 && (j.campos ?? []).some(c => /selecionar todos os itens/i.test(semAcento(c.valor))))
 }
 
 /**
@@ -283,7 +299,7 @@ export const limparTextoRc = t => String(t ?? "").replace(/\r\n?/g, "\n").split(
 
 /** Texto de cabeçalho da RC (o que é o serviço, PEP, consultor) e os pedidos dos itens, na ME53N. */
 async function textoDaRc(s, rc) {
-  const t = await abrirRc(s, rc)
+  const { t } = await abrirRc(s, rc)
   const aba = t.janelas[0].campos.find(c => c.tipo === "aba" && /tabpTABREQHDT1$/.test(c.id))
   const t2 = aba ? await s.agir({ selecionar: [aba.id.replace(/^.*?wnd\[\d+\]\//, "")] }) : t
   const campos = t2.janelas[0].campos
@@ -293,7 +309,8 @@ async function textoDaRc(s, rc) {
 
 /** ME53N de uma RC (pela ME5A com o filtro da RC e duplo clique): liberação, PEP do item e pedido. */
 export async function lerRc(s, rc) {
-  let t = await abrirRc(s, rc)
+  const aberta = await abrirRc(s, rc)
+  let t = aberta.t
   // a grade da liberação só existe com a aba "Estrat.liberação" aberta; o SAP lembra a última aba, e a
   // leitura do texto da RC deixa a "Textos" (05/11/2026: RC 109999001 saía sem nenhuma etapa)
   const abaLib = t.janelas[0].campos.find(c => c.tipo === "aba" && /tabpTABREQHDT2$/.test(c.id))
@@ -317,7 +334,7 @@ export async function lerRc(s, rc) {
       }
     }
   }
-  return { rc, liberadas, pendentes, aguardando, pep: pepItem, pedidos: await pedidosDaRc(s, campos) }
+  return { rc, liberadas, pendentes, aguardando, pep: pepItem, pedidos: await pedidosDaRc(s, campos), ...(aberta.itensOcultos ? { itensOcultos: true } : {}) }
 }
 
 // ---------------------------------------------------------------- contratos
@@ -831,6 +848,8 @@ export function montarRcs(linhasMe5a, lidas, anterior, rcUsd, hoje) {
       liberadas: lida?.liberadas ?? velho?.liberadas ?? [], pendentes: lida?.pendentes ?? (status === "B" ? [] : velho?.pendentes ?? []),
       aguardando: eliminada ? "marcada para eliminação" : lida ? lida.aguardando : status === "B" ? undefined : velho?.aguardando,
       pedido, criadaEm: its[0].criadaEm, eliminada,
+      // a ME53N não mostrou todos os itens (sem acesso a parte deles); some quando a RC é relida sem o aviso
+      ...(lida ? (lida.itensOcultos ? { itensOcultos: true } : {}) : velho?.itensOcultos ? { itensOcultos: true } : {}),
       // FRGKZ da ME5A e quando a ME53N foi conferida: decidem se a RC volta à ME53N na próxima coleta
       lib: libDe(its), conferidaEm: lida ? new Date().toISOString().slice(0, 10) : velho?.conferidaEm,
       // o US$ herdado só fica se bater com o R$ (uma RC antiga veio com US$ errado e passava do orçamento)
@@ -1041,7 +1060,7 @@ async function main(saida, args) {
         const l = lidas.get(r.rc)
         if (!l) return r
         // relida agora: a marca de mantida (lote sumido) sai (revisão 08/12/2026)
-        return { ...semMarcaDeMantido(r), liberadas: l.liberadas, pendentes: l.pendentes, aguardando: l.aguardando, ...(l.pedidos[0]?.pedido && !r.pedido ? { pedido: l.pedidos[0].pedido } : {}), conferidaEm: new Date().toISOString() }
+        return { ...semMarcaDeMantido(r), liberadas: l.liberadas, pendentes: l.pendentes, aguardando: l.aguardando, ...(l.itensOcultos ? { itensOcultos: true } : {}), ...(l.pedidos[0]?.pedido && !r.pedido ? { pedido: l.pedidos[0].pedido } : {}), conferidaEm: new Date().toISOString() }
       })
       const liberadas = rcs.filter(r => lidas.has(r.rc) && !r.pendentes?.length).length
       // e a liberação dos pedidos dessas RCs que ainda não está final (memorizado ou etapa pendente)

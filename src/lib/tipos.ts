@@ -406,6 +406,8 @@ export interface SapRc {
   aguardando?: string
   /** Preenchido na gravação ao comparar com o dia anterior. */
   liberadaDesdeOntem?: boolean
+  /** A ME53N não mostrou todos os itens da RC (sem acesso a parte deles): só os visíveis foram lidos. */
+  itensOcultos?: boolean
 }
 
 /** Pedido com valor no PEP (partidas individuais da S_ALR: real e compromisso). */

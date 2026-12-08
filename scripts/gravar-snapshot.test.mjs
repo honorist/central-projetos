@@ -274,3 +274,12 @@ describe("bloco C não coletado com documentos de projeto fechado na entrada (08
     expect(s.itens.map(i => [i.item, i.mantidoDesde])).toEqual([["000-201-00010", undefined], ["000-201-00011", "2026-12-08"]])
   })
 })
+
+describe("SAP: RC com itens ocultos pelo SAP (08/12/2026)", () => {
+  it("itensOcultos passa para a RC gravada; sem a marca, o campo não existe", async () => {
+    const { normalizar } = await import("./gravar-snapshot.mjs")
+    const s = normalizar("sap", { peps: [], rcs: [{ rc: "1000000001", itensOcultos: true }, { rc: "1000000002" }] }, null, "2026-12-08")
+    expect(s.rcs[0].itensOcultos).toBe(true)
+    expect(s.rcs[1]).not.toHaveProperty("itensOcultos")
+  })
+})

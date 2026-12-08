@@ -601,3 +601,51 @@ describe("RC mantida por ME5A falhada não ganha marca própria (08/12/2026)", (
     expect(m).toEqual({ "me5a:A": "2026-12-08" })
   })
 })
+
+import { lerRc } from "./sap-coletar.mjs"
+
+describe("ME53N com o aviso 'Não foi possível selecionar todos os itens' (08/12/2026)", () => {
+  const RC = "1000000001"
+  const grade = { janelas: [{ titulo: "Lista", campos: [{ tipo: "alv", id: "wnd[0]/usr/cntlG", colunas: [{ nome: "BANFN" }, { nome: "BNFPO" }], linhas: [[RC, "10"]] }] }] }
+  const alvMe5a = { colunas: [{ nome: "BANFN" }, { nome: "BNFPO" }], linhas: [[RC, "10"]] }
+  const telaRc = { janelas: [{ titulo: `Exibir  ${RC}`, campos: [{ tipo: "campo", id: "wnd[0]/usr/ctxtCOBL-PS_POSID", valor: "A.1" }] }] }
+  const aviso = { id: "wnd[1]/usr/txtMESSTXT1", tipo: "campo", valor: "Não foi possível selecionar todos os itens" }
+  // o popup chega com o título da janela principal ainda da RC anterior (quirk do "Outro documento")
+  const telaAviso = { janelas: [{ titulo: "Exibir  1000000000", campos: [] }, { titulo: "Informação", campos: [aviso] }] }
+  const fake = (aoDuploClique, aoEnter) => {
+    const chamadas = []
+    return {
+      chamadas,
+      abrir: async () => {},
+      agir: async a => {
+        chamadas.push(a)
+        if (a.alv_duplo_clique) return aoDuploClique
+        if (a.tecla === "enter" && a.janela === 1) return aoEnter
+        return grade
+      },
+      alv: async () => alvMe5a,
+    }
+  }
+
+  it("dispensa o aviso com Enter e lê o que está visível, marcando itensOcultos", async () => {
+    const s = fake(telaAviso, telaRc)
+    const r = await lerRc(s, RC)
+    expect(r.itensOcultos).toBe(true)
+    expect(r.pep).toBe("A.1")
+    expect(s.chamadas.some(a => a.tecla === "enter" && a.janela === 1)).toBe(true)
+  })
+  it("sem o aviso: igual a antes, sem a marca", async () => {
+    const r = await lerRc(fake(telaRc, undefined), RC)
+    expect(r.itensOcultos).toBeUndefined()
+    expect(r.pep).toBe("A.1")
+  })
+  it("outro popup continua sendo falha", async () => {
+    const outro = { janelas: [{ titulo: "SAP", campos: [] }, { titulo: "Erro", campos: [{ id: "wnd[1]/usr/txtMESSTXT1", tipo: "campo", valor: "Outra coisa" }] }] }
+    const s = fake(outro, telaRc)
+    await expect(lerRc(s, RC)).rejects.toThrow(/não abriu na ME53N/)
+    expect(s.chamadas.some(a => a.tecla === "enter" && a.janela === 1)).toBe(false)
+  })
+  it("depois do Enter a RC ainda não abriu: falha", async () => {
+    await expect(lerRc(fake(telaAviso, telaAviso), RC)).rejects.toThrow(/não abriu na ME53N/)
+  })
+})

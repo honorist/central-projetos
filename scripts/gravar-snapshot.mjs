@@ -111,6 +111,8 @@ export function normalizar(fonte, bruto, anterior, hoje) {
         liberadaDesdeOntem: !!antes && antes.length > 0 && pendentes.length === 0,
         // RC mantida da coleta anterior sem confirmação: desde quando (08/12/2026, sai depois de 7 dias)
         ...(r.mantidoDesde ? { mantidoDesde: r.mantidoDesde } : {}),
+        // a ME53N não mostrou todos os itens da RC (sem acesso a parte deles) (08/12/2026)
+        ...(r.itensOcultos ? { itensOcultos: true } : {}),
       }
     })
     const num = v => (v === undefined || v === null || v === "" ? undefined : numeroBR(v))

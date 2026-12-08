@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.13.5",
+    "data": "2026-12-08",
+    "titulo": "RC com itens sem acesso no SAP não some mais",
+    "itens": [
+      "RC com itens que você não enxerga no SAP aparece com os itens visíveis e um aviso, em vez de sumir"
+    ]
+  },
+  {
     "versao": "0.13.4",
     "data": "2026-12-08",
     "titulo": "Solicitações do Zeev já fechadas saem do andamento",
