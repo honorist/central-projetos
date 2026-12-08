@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.13.1",
+    "data": "2026-12-08",
+    "titulo": "Regras da tela e do servidor num lugar só",
+    "itens": [
+      "Documentos parados contados pela mesma regra em todo lugar: topo da Hoje, gráfico, projeto e GreenDocs.",
+      "Compras do Zeev contadas igual na tela e na coleta, incluindo processo com RC no nome.",
+      "Valor em reais e listas de fase e status com a mesma regra na tela e no servidor."
+    ]
+  },
+  {
     "versao": "0.13.0",
     "data": "2026-12-07",
     "titulo": "Abrir SAP logado pela nuvem e Parar que funciona na coleta do PC",

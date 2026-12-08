@@ -3,6 +3,7 @@
 
 import { pepPertence } from "./vinculos"
 import type { Projeto } from "./tipos"
+import { lerValorBR } from "../regras/valores.ts"
 
 export type TipoCompra = "servico" | "equipamento"
 /** Uma linha como a pessoa digita (texto). */
@@ -10,17 +11,8 @@ export interface ItemCompra { descricao: string; quantidade: string; valor: stri
 /** A linha como vai para a API. */
 export interface ItemApi { descricao: string; quantidade: number; valor: number; codigoMaterial?: string }
 
-/** "1.500,50", "1500.5", "R$ 2.000": o número; null se não for maior que zero. */
-export function lerValorBR(v: string | number): number | null {
-  if (typeof v === "number") return Number.isFinite(v) && v > 0 ? v : null
-  let t = String(v ?? "").replace(/R\$/gi, "").replace(/\s/g, "")
-  if (!t) return null
-  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".")
-  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "")
-  if (!/^-?\d+(\.\d+)?$/.test(t)) return null
-  const n = Number(t)
-  return n > 0 ? n : null
-}
+// A leitura de valor mora em src/regras/valores.ts (a mesma que o servidor usa).
+export { lerValorBR }
 
 /** O que impede o "Gerar", linha a linha (vazio quando pode). */
 export function problemasDosItens(tipo: TipoCompra, itens: ItemCompra[]): string[] {

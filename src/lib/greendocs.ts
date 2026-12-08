@@ -3,11 +3,8 @@
 
 import type { GdItem } from "./tipos"
 
-/**
- * Liberado, Aprovado ou migrado para o Meridian: o fluxo terminou, não é pendência (30/11, 04/12 e 07/12/2026).
- * "Aprovado" só a etapa exata ("[DOC] Aprovado"); "Aprovação Adicional ..." continua pendência.
- */
-export const etapaEncerrada = (etapa?: string) => /liberado|migrado para (o )?meridian|^(\[(DE|DOC)\]\s*)?aprovado$/i.test((etapa ?? "").trim())
+// A regra de etapa encerrada mora em src/regras/documentos.ts (tela e servidor usam a mesma, 07/12/2026).
+export { etapaEncerrada } from "../regras/documentos.ts"
 
 /** "0", "A", "B", "1"... -> quantas revisões já houve (0/A = primeira emissão). */
 export function numeroDaRevisao(rev?: string): number {

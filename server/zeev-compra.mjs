@@ -11,20 +11,12 @@ import { pathToFileURL } from "node:url"
 import { ErroConflito, ErroValidacao, gravarAtomico } from "./armazem.mjs"
 import { obterConfig } from "./config.mjs"
 import { semTravessao } from "./ia.mjs"
+import { lerValorBR } from "../src/regras/valores.ts"
 
 // --- partes puras -------------------------------------------------------------------------------------
 
-/** "1.500,50", "1500.5", "R$ 2.000" ou número: o valor; null se não for número maior que zero. */
-export function lerValorBR(v) {
-  if (typeof v === "number") return Number.isFinite(v) && v > 0 ? v : null
-  let t = String(v ?? "").replace(/R\$/gi, "").replace(/\s/g, "")
-  if (!t) return null
-  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".")
-  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "")
-  if (!/^-?\d+(\.\d+)?$/.test(t)) return null
-  const n = Number(t)
-  return n > 0 ? n : null
-}
+// A leitura de valor mora em src/regras/valores.ts (a mesma que a tela usa).
+export { lerValorBR }
 
 const fmtPreco = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const fmtQtd = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3, useGrouping: false })

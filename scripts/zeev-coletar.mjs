@@ -14,6 +14,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { execFileSync } from "node:child_process"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { processoDeCompra, processoIgnorado } from "../src/regras/zeev.ts"
 import { escaparRegex, obterConfig, semAcento } from "../server/config.mjs"
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
@@ -33,7 +34,7 @@ export const urlDireta = s => (new RegExp(`^${escaparRegex(zeev())}/2\\.0/audit\
 
 export const rcDe = texto => /\b(1\d{8})\b/.exec(String(texto ?? ""))?.[1] ?? ""
 export const pepDe = texto => /\b\d{3}\s*-\s*[A-Z]\s*\.\s*\d{2}\.\d\.\d{5}(?:\.\d+)*/i.exec(String(texto ?? ""))?.[0].replace(/\s+/g, "") ?? ""
-export const ehCompra = processo => /requisi[cç][aã]o de compra|\brc\b|capex/i.test(processo ?? "")
+export const ehCompra = processoDeCompra
 const dataBR = s => /(\d{2}\/\d{2}\/\d{4})/.exec(String(s ?? ""))?.[1] ?? ""
 
 /**
@@ -364,7 +365,7 @@ export const ultimaDataEtapas = etapas => datasEtapas(etapas).at(-1) ?? ""
 export const primeiraDataEtapas = etapas => { const p = datasEtapas(etapas)[0]; return p ? p.split("-").reverse().join("/") : "" }
 
 /** Processos que a aba Zeev não mostra (pedido do usuário): não vale abrir o relatório deles. */
-export const ignorado = processo => /e-?mails? para visitantes|acesso visitantes|\bopa\b|pr[aá]ticas ambientais/i.test(processo ?? "")
+export const ignorado = processoIgnorado
 
 /**
  * Fora da coleta (pedido do usuário, 23/10/2026): as OS das empresas de zeev.empresasFora da configuração,

@@ -250,10 +250,10 @@ describe("sugerirTarefas: Liberado não vira cobrança (30/11/2026)", () => {
 })
 
 describe("vinculos não importa documentosPainel (ciclo vinculos > documentosPainel > cobranca > pessoas > vinculos)", () => {
-  it("etapaEncerrada vem do greendocs", async () => {
+  it("etapaEncerrada vem de src/regras/documentos.ts, não do documentosPainel", async () => {
     const { default: src } = await import("./vinculos.ts?raw")
     expect(src).not.toMatch(/from "\.\/documentosPainel"/)
-    expect(src).toMatch(/etapaEncerrada } from "\.\/greendocs"/)
+    expect(src).toContain('etapaEncerrada } from "../regras/documentos.ts"')
   })
 })
 

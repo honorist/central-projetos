@@ -7,10 +7,10 @@ export interface Base {
   atualizadoEm: string
 }
 
-export const FASES = ["Ideia", "FEL 1", "FEL 2", "FEL 3", "Execução", "Comissionamento", "Encerrado"] as const
-export const STATUS_PROJETO = ["Planejado", "Em andamento", "Atenção", "Parado", "Concluído", "Cancelado"] as const
-export const PRIORIDADES = ["Alta", "Média", "Baixa"] as const
-export const STATUS_TAREFA = ["A fazer", "Fazendo", "Aguardando", "Feito"] as const
+import { AREAS_EQUIPE, FASES, PRIORIDADES, STATUS_PROJETO, STATUS_TAREFA } from "../regras/listas.ts"
+
+// Listas fixas: a fonte é src/regras/listas.ts (a mesma do servidor).
+export { AREAS_EQUIPE, FASES, PRIORIDADES, STATUS_PROJETO, STATUS_TAREFA }
 
 export type Fase = (typeof FASES)[number]
 export type StatusProjeto = (typeof STATUS_PROJETO)[number]
@@ -137,8 +137,7 @@ export interface LinkTarefa {
   rotulo: string
 }
 
-/** Áreas antigas do organograma do projeto (ficam só para ler dados gravados antes da divisão). */
-export const AREAS_EQUIPE = ["Engenharia", "Operação", "Manutenção", "Segurança"] as const
+/** Áreas antigas do organograma do projeto, só para ler dados gravados antes da divisão (lista em regras/listas.ts). */
 export type AreaEquipe = (typeof AREAS_EQUIPE)[number]
 
 /**

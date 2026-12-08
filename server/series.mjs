@@ -7,6 +7,7 @@ import { FONTES } from "./armazem.mjs"
 import { projetoAtivo } from "./projetos-ativos.mjs"
 import { casarProjetos } from "../scripts/greendocs-projetos.mjs"
 import { ehDaEmpresa, obterConfig } from "./config.mjs"
+import { DIAS_DOC_PARADO, docParado, etapaEncerrada } from "../src/regras/documentos.ts"
 
 /**
  * SAP dia a dia, só o que as séries usam (o snapshot inteiro é grande). Cada dia já lido fica
@@ -39,16 +40,9 @@ export async function serieSap(armazem, hoje = hojeLocal()) {
  * (a regra do topo da Hoje). Contagem por snapshot em memória (snapshot datado não muda).
  */
 const cacheGd = new Map() // "data|projetos ativos" -> parados
-export const DIAS_DOC_PARADO = 7 // o mesmo de src/lib/vinculos.ts (o teste confere)
-/** Etapa que encerra o documento: a mesma de src/lib/greendocs.ts (etapaEncerrada). */
-export const etapaEncerrada = etapa => /liberado|migrado para (o )?meridian|^(\[(DE|DOC)\]\s*)?aprovado$/i.test(String(etapa ?? "").trim())
-/**
- * Documento parado: a MESMA regra do número do topo da Hoje (src/lib/projetosHoje.ts, docsParados):
- * não concluído, etapa não encerrada e parado há DIAS_DOC_PARADO dias ou mais. series.test.mjs confere
- * que as duas dão o mesmo resultado (07/12/2026: o gráfico contava liberados e migrados para o
- * Meridian e mostrava mais que o topo).
- */
-export const docParado = i => !i.concluido && !etapaEncerrada(i.etapa) && (i.diasParado ?? 0) >= DIAS_DOC_PARADO
+// Regra de documento parado: a MESMA da tela (src/regras/documentos.ts), importada direto (07/12/2026:
+// o gráfico contava liberados e migrados para o Meridian e mostrava mais que o topo da Hoje).
+export { DIAS_DOC_PARADO, docParado, etapaEncerrada }
 const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
 export async function serieDocsParados(armazem, { semanas = 8, hoje = hojeLocal() } = {}) {
   const datas = await armazem.historico("greendocs")

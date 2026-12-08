@@ -4,12 +4,12 @@
 // Valor null é aceito em qualquer campo: é como o cliente diz "apague este campo".
 
 import { validarOrientacao, validarVisita } from "./orientacoes.mjs"
+import { AREAS_EQUIPE, FASES, PRIORIDADES, STATUS_PROJETO } from "../src/regras/listas.ts"
+
+// Listas fixas: a fonte é src/regras/listas.ts (a mesma do front); reexportadas para quem importa daqui.
+export { AREAS_EQUIPE, FASES, PRIORIDADES, STATUS_PROJETO }
 
 export const ETAPAS_NORMA = ["Estudo", "Planejamento", "Suprimentos", "Engenharia", "Implantação", "Comissionamento", "Encerramento"]
-export const FASES = ["Ideia", "FEL 1", "FEL 2", "FEL 3", "Execução", "Comissionamento", "Encerrado"]
-export const STATUS_PROJETO = ["Planejado", "Em andamento", "Atenção", "Parado", "Concluído", "Cancelado"]
-export const PRIORIDADES = ["Alta", "Média", "Baixa"]
-export const AREAS_EQUIPE = ["Engenharia", "Operação", "Manutenção", "Segurança"]
 export const TIPOS_MARCO = ["fase", "implantacao", "report", "cronograma", "outro"]
 export const TIPOS_TERMO_LIGADO = ["TAP", "TRP", "TRD", "TEP", "SM"]
 

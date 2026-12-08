@@ -3,6 +3,7 @@
 
 import type { SapPedido, SapRc, SnapshotSap, ZeevItem } from "./tipos"
 import { urlSistema } from "@/lib/configPublica"
+import { processoDeCompra, processoIgnorado } from "../regras/zeev.ts"
 
 export interface Cadeia {
   rc?: string
@@ -25,11 +26,11 @@ export const descritivoDaCompra = (z: ZeevItem, c?: Cadeia) =>
   (soCabecalho(z.descritivo) ? z.itens || c?.descricaoSap || z.descritivo : z.descritivo) || c?.descricaoSap || ""
 
 /** Processos que não interessam (pedido do usuário): emails para visitantes, acesso visitantes e OPA (observações de práticas ambientais). */
-export const ignorado = (z: ZeevItem) => /e-?mails? para visitantes|acesso visitantes|\bopa\b|pr[aá]ticas ambientais/i.test(z.processo ?? "")
+export const ignorado = (z: ZeevItem) => processoIgnorado(z.processo)
 
 export const ehOs = (z: ZeevItem) => /ordem de servi[cç]o|\bOS\b/i.test(z.processo ?? "")
 
-export const ehCompra = (z: ZeevItem) => /requisi[cç][aã]o de compra|capex/i.test(z.processo ?? "")
+export const ehCompra = (z: ZeevItem) => processoDeCompra(z.processo)
 
 /** Situação da RC para a linha da cadeia. */
 export function situacaoRc(itens: SapRc[]): string | undefined {

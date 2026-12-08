@@ -6,7 +6,7 @@ import type {
 } from "./tipos"
 import { memoUltima } from "./memo"
 import { projetoAtivo } from "./projetoAtivo"
-import { etapaEncerrada } from "./greendocs"
+import { DIAS_DOC_PARADO, docParado, etapaEncerrada } from "../regras/documentos.ts"
 
 /** "504-E.99.9.00001" -> "504E99900001" (mesmo formato do filtro da ME5A). */
 export function normalizarPep(pep: string | undefined): string {
@@ -312,15 +312,8 @@ export interface Sugestao {
   motivo: string
 }
 
-export const DIAS_DOC_PARADO = 7
-
-/**
- * Regra única dos documentos (07/12/2026: o gráfico da Hoje, a saúde, os alertas e os reports contavam cada um de
- * um jeito). Pendente = não concluído e etapa não encerrada (Liberado / Migrado para o Meridian). Parado = pendente
- * há DIAS_DOC_PARADO dias ou mais. O servidor (server/series.mjs, docParado) tem a mesma e um teste confere.
- */
-export const docPendente = (d: GdItem) => !d.concluido && !etapaEncerrada(d.etapa)
-export const docParado = (d: GdItem, dias = DIAS_DOC_PARADO) => docPendente(d) && (d.diasParado ?? 0) >= dias
+// Regra de documento parado/pendente: src/regras/documentos.ts (mesma na tela e no servidor, 07/12/2026).
+export { DIAS_DOC_PARADO, docPendente, docParado } from "../regras/documentos.ts"
 export const docsParados = (docs: GdItem[]) => docs.filter(d => docParado(d))
 
 export function sugerirTarefas(projetos: Projeto[], snaps: Snapshots, tarefas: Tarefa[]): Sugestao[] {
