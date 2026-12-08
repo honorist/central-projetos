@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.14.0",
+    "data": "2026-12-08",
+    "titulo": "Pedido de visita fica nas Pendências até ser liberado",
+    "itens": [
+      "Depois de Preparar no Zeev, o pedido de visita continua nas Pendências, aguardando liberação, até você marcar como liberado.",
+      "Novo botão Marcar liberado no pedido; a lista de pedidos mostra os que aguardam liberação e esconde os liberados.",
+      "Pedido preparado cuja visita já passou sai sozinho das Pendências."
+    ]
+  },
+  {
     "versao": "0.13.6",
     "data": "2026-12-08",
     "titulo": "Pedido de visita não se perde mais",

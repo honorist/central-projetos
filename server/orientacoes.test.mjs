@@ -30,6 +30,13 @@ describe("pedido de visita: sem solicitante, tipo da EPI e suspeito", () => {
     expect(validarVisita({ empresa: "x", suspeito: "sim" })).toMatch(/suspeito/)
     expect(validarVisita({ empresa: "x", tipoEpi: 3 })).toMatch(/tipoEpi/)
   })
+  it("validarVisita aceita o estado liberado e zeev com liberadoEm; recusa o resto", () => {
+    const v = normalizarPedidoVisita(base, { hoje: HOJE })
+    expect(validarVisita({ ...v, estado: "liberado", zeev: { preparadoEm: "2026-12-08T10:00:00.000Z", liberadoEm: "2026-12-08T12:00:00.000Z" } })).toBeNull()
+    expect(validarVisita({ ...v, estado: "enviado" })).toMatch(/estado/)
+    expect(validarVisita({ ...v, zeev: { liberadoEm: 5 } })).toMatch(/zeev/)
+    expect(validarVisita({ ...v, zeev: { outro: "x" } })).toMatch(/zeev/)
+  })
   it("tipo da EPI: obrigatório e dentro das opções quando há opções; sem opções é ignorado", () => {
     const ops = ["Básica", "Completa"]
     expect(() => normalizarPedidoVisita(base, { hoje: HOJE, opcoesEpi: ops })).toThrow(/tipo da EPI/i)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { Projeto, Snapshots, Tarefa } from "./tipos"
+import type { PedidoVisita } from "./orientacoes"
 import { acoesDoHoje, acoesTiradas, agruparPorPessoa, agruparPorSistema, montarCobrancaAcoes } from "./acoesHoje"
 
 const base = { criadoEm: "2026-10-01T00:00:00Z", atualizadoEm: "2026-10-01T00:00:00Z" }
@@ -101,5 +102,28 @@ describe("tarefa delegada, Zeev sem responsável e e-mails na Hoje (29/11/2026)"
     expect(acoesDoHoje({ ...args, descartes: tirada }).find(a => a.chave === "zeev:800001")).toBeUndefined()
     expect(acoesTiradas({ ...args, descartes: tirada }).map(a => a.chave)).toEqual(["zeev:800001"])
     expect(acoesTiradas({ ...args, descartes: [] })).toEqual([])
+  })
+})
+
+describe("pedidos de visita nas Pendências (08/12/2026)", () => {
+  const hoje = "2026-12-08"
+  const v = (id: string, estado: PedidoVisita["estado"], dataInicio: string, dataFim?: string) => ({ id, criadoEm: "2026-12-01T10:00:00Z", atualizadoEm: "", empresa: "Empresa X", dataInicio, dataFim: dataFim ?? dataInicio, horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: false, motivo: "m", visitantes: [{ nome: "Ana Souza" }], estado }) as unknown as PedidoVisita
+  const dos = (visitas: PedidoVisita[]) => acoesDoHoje({ projetos: [], snaps: {} as Snapshots, tarefas: [], hoje, visitas }).filter(a => a.tipo === "visita")
+
+  it("novo: com você, preparar no Zeev", () => {
+    expect(dos([v("a", "novo", "2026-12-10")])).toMatchObject([{ chave: "visita:a", comVoce: true, situacao: "10/12/2026, 08:00 às 17:00, preparar no Zeev" }])
+  })
+  it("preparado continua na lista, aguardando liberação, com o Zeev", () => {
+    expect(dos([v("b", "preparado", "2026-12-10")])).toMatchObject([{ chave: "visita:b", comVoce: false, com: "Zeev", area: true, situacao: "10/12/2026, 08:00 às 17:00, aguardando liberação no Zeev" }])
+  })
+  it("liberado e descartado saem", () => {
+    expect(dos([v("c", "liberado", "2026-12-10"), v("d", "descartado", "2026-12-10")])).toEqual([])
+  })
+  it("preparado de visita que já passou sai; em andamento (dataFim) fica", () => {
+    expect(dos([v("e", "preparado", "2026-12-05"), v("f", "preparado", "2026-12-05", "2026-12-09"), v("g", "preparado", "2026-12-08")]).map(a => a.chave).sort()).toEqual(["visita:f", "visita:g"])
+  })
+  it("tirar da lista (descarte) vale para os dois estados", () => {
+    const descartes = [{ tipo: "acao-hoje", chave: "visita:b" }] as never
+    expect(acoesDoHoje({ projetos: [], snaps: {} as Snapshots, tarefas: [], hoje, visitas: [v("b", "preparado", "2026-12-10")], descartes })).toEqual([])
   })
 })

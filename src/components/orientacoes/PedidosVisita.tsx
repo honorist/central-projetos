@@ -66,9 +66,11 @@ function CartaoPedido({ p, hoje }: { p: PedidoVisita; hoje: string }) {
     } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) } finally { setOcupado("") }
   }
   const mudarEstado = async (estado: PedidoVisita["estado"]) => { await salvar("visitas", { ...p, estado }) }
+  // liberado (08/12/2026): o gestor aprovou no Zeev; guarda quando, e o pedido sai das Pendências
+  const marcarLiberado = async () => { await salvar("visitas", { ...p, estado: "liberado", zeev: { ...p.zeev, liberadoEm: new Date().toISOString() } }) }
 
   return (
-    <article className={cn("rounded-xl border bg-card p-4", p.estado !== "novo" && "opacity-75")}>
+    <article className={cn("rounded-xl border bg-card p-4", (p.estado === "liberado" || p.estado === "descartado") && "opacity-75")}>
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="text-lg font-extrabold">{p.empresa}</div>
@@ -76,10 +78,10 @@ function CartaoPedido({ p, hoje }: { p: PedidoVisita; hoje: string }) {
         </div>
         {p.suspeito && <span className="rounded-full bg-[var(--selo-perigo-fundo)] px-2.5 py-0.5 text-xs font-bold text-[var(--selo-perigo-texto)]" title="O campo escondido do formulário veio preenchido: pode ser robô ou o preenchimento automático do navegador. Confira e descarte se não fizer sentido.">Possível robô</span>}
         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold",
-          p.estado === "preparado" ? "bg-[var(--green-050)] text-[var(--marca-verde-escuro)] dark:bg-secondary"
+          (p.estado === "preparado" || p.estado === "liberado") ? "bg-[var(--green-050)] text-[var(--marca-verde-escuro)] dark:bg-secondary"
             : p.estado === "descartado" ? "bg-secondary text-muted-foreground"
               : dias <= 2 ? "bg-[var(--selo-perigo-fundo)] text-[var(--selo-perigo-texto)]" : "bg-[var(--selo-aviso-fundo)] text-[var(--selo-aviso-texto)]")}>
-          {p.estado === "preparado" ? "Preparado no Zeev" : p.estado === "descartado" ? "Descartado" : dias < 0 ? "Data já passou" : dias === 0 ? "Visita hoje" : `Visita em ${dias} dia${dias === 1 ? "" : "s"}`}
+          {p.estado === "preparado" ? "Aguardando liberação" : p.estado === "liberado" ? "Liberado" : p.estado === "descartado" ? "Descartado" : dias < 0 ? "Data já passou" : dias === 0 ? "Visita hoje" : `Visita em ${dias} dia${dias === 1 ? "" : "s"}`}
         </span>
       </div>
       <p className="mt-2 whitespace-pre-wrap text-sm">{p.motivo}</p>
@@ -96,7 +98,10 @@ function CartaoPedido({ p, hoje }: { p: PedidoVisita; hoje: string }) {
           <Button size="sm" onClick={() => void zeev(false)} disabled={!!ocupado} title="Abre o Chrome do PC com o Acesso Visitantes preenchido e para antes do envio">{ocupado === "preparar" ? <Loader2 className="animate-spin" /> : <Workflow />}Preparar no Zeev</Button>
           <Button size="sm" variant="ghost" onClick={async () => { if (await confirmar({ titulo: "Descartar este pedido?", texto: "Ele sai de O que pede ação; dá para voltar depois.", acao: "Descartar" })) await mudarEstado("descartado") }}><Trash2 />Descartar</Button>
         </>}
-        {p.estado === "preparado" && <Button size="sm" variant="ghost" onClick={() => void mudarEstado("novo")}><RotateCcw />Preparar de novo</Button>}
+        {p.estado === "preparado" && <>
+          <Button size="sm" onClick={() => void marcarLiberado()} title="Use quando o gestor liberar o pedido no Zeev: ele sai das Pendências"><CheckCircle2 />Marcar liberado</Button>
+          <Button size="sm" variant="ghost" onClick={() => void mudarEstado("novo")}><RotateCcw />Preparar de novo</Button>
+        </>}
         {p.estado === "descartado" && <Button size="sm" variant="ghost" onClick={() => void mudarEstado("novo")}><RotateCcw />Voltar para a lista</Button>}
       </div>
       {resultado && (
@@ -119,14 +124,14 @@ export function PedidosVisita() {
   const { visitas } = useCentral(useShallow(s => ({ visitas: s.visitas })))
   const [verTodos, setVerTodos] = useState(false)
   const hoje = hojeLocal()
-  const ordenados = [...visitas].sort((a, b) => (a.estado === "novo" ? 0 : 1) - (b.estado === "novo" ? 0 : 1) || a.dataInicio.localeCompare(b.dataInicio))
-  const lista = verTodos ? ordenados : ordenados.filter(p => p.estado === "novo")
+  const ordenados = [...visitas].sort((a, b) => (a.estado === "novo" || a.estado === "preparado" ? 0 : 1) - (b.estado === "novo" || b.estado === "preparado" ? 0 : 1) || a.dataInicio.localeCompare(b.dataInicio))
+  const lista = verTodos ? ordenados : ordenados.filter(p => p.estado === "novo" || p.estado === "preparado")
   return (
     <div className="space-y-4">
       <PadroesDoZeev />
       <div className="flex items-center gap-2">
         <h2 className="text-lg font-extrabold">Pedidos de visita</h2>
-        <label className="ml-auto flex items-center gap-1.5 text-sm"><input type="checkbox" checked={verTodos} onChange={e => setVerTodos(e.target.checked)} />Mostrar preparados e descartados</label>
+        <label className="ml-auto flex items-center gap-1.5 text-sm"><input type="checkbox" checked={verTodos} onChange={e => setVerTodos(e.target.checked)} />Mostrar liberados e descartados</label>
       </div>
       {!lista.length ? <Vazio>Nenhum pedido aberto. Os pedidos do formulário da página de visita aparecem aqui e em O que pede ação, na tela Hoje.</Vazio>
         : <div className="grid gap-3 lg:grid-cols-2">{lista.map(p => <CartaoPedido key={p.id} p={p} hoje={hoje} />)}</div>}

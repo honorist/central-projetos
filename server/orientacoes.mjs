@@ -14,7 +14,7 @@ export const ID_PADROES_ZEEV = "ori_zeev"
 export const ID_ORIENTACOES = Object.freeze([...Object.values(PAGINAS), ID_PADROES_ZEEV])
 
 export const CORES = Object.freeze(["verde", "azul", "amarelo", "vermelho", "roxo", "cinza"])
-export const ESTADOS_VISITA = Object.freeze(["novo", "preparado", "descartado"])
+export const ESTADOS_VISITA = Object.freeze(["novo", "preparado", "liberado", "descartado"])
 
 const RE_DATA = /^\d{4}-\d{2}-\d{2}$/
 const RE_HORA = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -204,6 +204,11 @@ export function validarVisita(d) {
   if (fora) return fora
   if (d.estado !== undefined && !ESTADOS_VISITA.includes(d.estado)) return `estado deve ser um de ${ESTADOS_VISITA.join(", ")}`
   if (!opcional(d.obs, 2000)) return "obs: texto"
+  // preparado = aberto no Zeev, aguardando envio e liberação; liberado = o gestor liberou (08/12/2026)
+  if (d.zeev !== undefined && d.zeev !== null) {
+    const z = d.zeev
+    if (typeof z !== "object" || Array.isArray(z) || soChaves(z, ["preparadoEm", "liberadoEm"], "zeev") || !opcional(z.preparadoEm, 40) || !opcional(z.liberadoEm, 40)) return "zeev: preparadoEm e liberadoEm são datas em texto"
+  }
   if (d.suspeito !== undefined && typeof d.suspeito !== "boolean") return "suspeito: verdadeiro ou falso"
   if (!opcional(d.tipoEpi, 200)) return "tipoEpi: texto curto"
   return null

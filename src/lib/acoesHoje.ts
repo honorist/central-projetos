@@ -116,11 +116,12 @@ export function acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes = [], vi
     out.push(acaoDaTarefa(t, nomeProjeto, hoje))
   }
 
-  // pedidos de visita do formulário público (07/12/2026): com você até preparar no Zeev; "dias" = desde o pedido
-  for (const v of pedidosAbertos(visitas)) {
+  // pedidos de visita do formulário público (07/12/2026): com você até preparar no Zeev; preparado segue aqui aguardando liberação (08/12/2026); "dias" = desde o pedido
+  for (const v of pedidosAbertos(visitas, hoje)) {
+    const aguardando = v.estado === "preparado"
     out.push({
       chave: `visita:${v.id}`, tipo: "visita", codigo: "Visita", titulo: `${v.empresa}: ${v.visitantes.length} visitante${v.visitantes.length === 1 ? "" : "s"}`,
-      situacao: `${quandoVisita(v)}, preparar no Zeev`, comVoce: true, area: false, dias: diasEntre(v.criadoEm.slice(0, 10), hoje), prazo: v.dataInicio, rota: "/orientacoes/pedidos",
+      situacao: `${quandoVisita(v)}, ${aguardando ? "aguardando liberação no Zeev" : "preparar no Zeev"}`, com: aguardando ? "Zeev" : undefined, comVoce: !aguardando, area: aguardando, dias: diasEntre(v.criadoEm.slice(0, 10), hoje), prazo: v.dataInicio, rota: "/orientacoes/pedidos",
     })
   }
 

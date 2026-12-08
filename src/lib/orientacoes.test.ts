@@ -32,8 +32,12 @@ describe("texto das orientações", () => {
 
 describe("pedidos de visita", () => {
   const p = (id: string, dataInicio: string, estado: PedidoVisita["estado"] = "novo") => ({ id, criadoEm: "2026-12-01T10:00:00Z", atualizadoEm: "", empresa: "E", solicitante: { nome: "A", email: "a@b.c" }, dataInicio, dataFim: dataInicio, horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: false, motivo: "m", visitantes: [], estado }) as PedidoVisita
-  it("abertos: só os novos, da visita mais próxima", () => {
-    expect(pedidosAbertos([p("b", "2026-12-20"), p("a", "2026-12-10"), p("c", "2026-12-01", "preparado")]).map(x => x.id)).toEqual(["a", "b"])
+  it("abertos: novos e preparados (aguardando liberação), da visita mais próxima", () => {
+    expect(pedidosAbertos([p("b", "2026-12-20"), p("a", "2026-12-10"), p("c", "2026-12-01", "preparado"), p("d", "2026-12-05", "liberado"), p("e", "2026-12-06", "descartado")]).map(x => x.id)).toEqual(["c", "a", "b"])
+  })
+  it("abertos com a data de hoje: preparado de visita que já passou sai; novo continua", () => {
+    const todos = [p("a", "2026-12-07", "preparado"), p("b", "2026-12-08", "preparado"), p("c", "2026-12-01"), { ...p("d", "2026-12-05", "preparado"), dataFim: "2026-12-09" }]
+    expect(pedidosAbertos(todos, "2026-12-08").map(x => x.id)).toEqual(["c", "d", "b"])
   })
   it("quando e dias até a visita", () => {
     expect(quandoVisita(p("a", "2026-12-10"))).toBe("10/12/2026, 08:00 às 17:00")

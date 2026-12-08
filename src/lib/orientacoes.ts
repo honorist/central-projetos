@@ -66,7 +66,7 @@ export interface PaginaPublica extends ConteudoOrientacao { atualizadoEm?: strin
 export interface PadroesZeev extends Base { nomeSolicitante?: string; matricula?: string; aprovador1?: string; aprovador2?: string; tipoEpi?: string; centroCusto?: string; ultimoCentroCusto?: string; /** opções do tipo da EPI que o formulário público oferece */ opcoesEpi?: string[] }
 
 export interface Visitante { nome: string; nascimento: string; estrangeiro: boolean; /** CPF (só números) de brasileiro; passaporte ou RNE de estrangeiro */ documento: string; email: string }
-export type EstadoVisita = "novo" | "preparado" | "descartado"
+export type EstadoVisita = "novo" | "preparado" | "liberado" | "descartado"
 export interface PedidoVisita extends Base {
   empresa: string
   /** só nos pedidos antigos (até 07/12/2026): hoje o contato são os emails dos visitantes */
@@ -85,7 +85,7 @@ export interface PedidoVisita extends Base {
   visitantes: Visitante[]
   estado: EstadoVisita
   obs?: string
-  zeev?: { preparadoEm?: string }
+  zeev?: { preparadoEm?: string; liberadoEm?: string }
   centroCusto?: string
 }
 
@@ -177,9 +177,11 @@ export function contatoDoPedido(p: Pick<PedidoVisita, "solicitante" | "visitante
 /** Texto de uma opção por linha em lista: sem linhas vazias nem repetidas, até 20. */
 export const opcoesDeTexto = (t: string) => [...new Set(t.split("\n").map(l => l.trim()).filter(Boolean))].slice(0, 20)
 
-/** Pedidos que pedem ação: os novos, da visita mais próxima para a mais distante. */
-export const pedidosAbertos = (pedidos: PedidoVisita[]) =>
-  pedidos.filter(p => p.estado === "novo").sort((a, b) => a.dataInicio.localeCompare(b.dataInicio) || a.criadoEm.localeCompare(b.criadoEm))
+/** Pedidos que pedem ação: os novos e os preparados (aguardando liberação no Zeev), da visita mais próxima.
+ *  Com "hoje" (08/12/2026), o preparado cuja visita já acabou sai; o novo fica para o usuário decidir. */
+export const pedidosAbertos = (pedidos: PedidoVisita[], hoje?: string) =>
+  pedidos.filter(p => p.estado === "novo" || (p.estado === "preparado" && (!hoje || (p.dataFim || p.dataInicio) >= hoje)))
+    .sort((a, b) => a.dataInicio.localeCompare(b.dataInicio) || a.criadoEm.localeCompare(b.criadoEm))
 
 /** Dias até a visita (negativo se já passou). */
 export function diasAte(iso: string, hoje: string) {
