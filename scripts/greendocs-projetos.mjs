@@ -13,8 +13,9 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { separarProjetos } from "../server/projetos-ativos.mjs"
-import { alertaSumidos, conferirSumidos, listarSumidos, resumoSumidos } from "./sumidos.mjs"
+import { DIAS_MANTIDO, alertaSumidos, conferirSumidos, hojeLocal, listarSumidos, prazoDosMantidos, resumoSumidos, semMarcaDeMantido } from "./sumidos.mjs"
 import { escaparRegex, obterConfig, primeiroNome, semAcento } from "../server/config.mjs"
+import { etapaEncerrada, termoAprovado } from "../src/regras/documentos.ts"
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
 const RAIZ = path.resolve(AQUI, "..")
@@ -224,7 +225,7 @@ const lerCriadores = () => { if (!criadores) { try { criadores = JSON.parse(fs.r
 const lerCacheHist = () => { if (!cacheHist) { try { cacheHist = JSON.parse(fs.readFileSync(ARQ_CACHE_HIST, "utf8")) } catch { cacheHist = {} } } return cacheHist }
 /** Só o que lerHistorico e o Status Engenharia usam de cada instância (o bruto é grande). */
 const enxugar = h => ({ CompleteHistory: { Instances: (h?.CompleteHistory?.Instances ?? []).map(i => ({
-  Activity: i.Activity, Start: i.Start, End: i.End ?? null, Action: i.Action ?? "",
+  Revision: i.Revision ?? null, Activity: i.Activity, Start: i.Start, End: i.End ?? null, Action: i.Action ?? "",
   Responsibles: (i.Responsibles ?? []).map(p => ({ Name: p.Name })), Details: (i.Details ?? []).map(d => ({ User: d.User })),
 })) } })
 const multipla = h => { const ab = (h?.CompleteHistory?.Instances ?? []).filter(i => !i.End); return ab.length > 1 || ab.some(i => /M[uú]ltipla/i.test(i.Activity ?? "")) }
@@ -236,6 +237,8 @@ const multipla = h => { const ab = (h?.CompleteHistory?.Instances ?? []).filter(
  */
 export function cacheServe(c, inst, resp, agora = Date.now()) {
   if (!c || inst == null || c.inst !== inst || multipla(c.h)) return false
+  // guardado antes de 08/12/2026 não tem a revisão de cada etapa (lerHistorico precisa dela): relê uma vez
+  if ((c.h?.CompleteHistory?.Instances ?? []).some(i => !("Revision" in i))) return false
   if (resp !== undefined && c.resp !== undefined && c.resp !== resp) return false
   return agora - (c.t ?? 0) < 30 * 86400000
 }
@@ -340,6 +343,12 @@ async function emParalelo(lista, n, fn) {
 }
 
 const FECHADO = /Liberado|Migrado|Aprovado|Cancelad|Informa/i
+/**
+ * Fechado na listagem (bloco C e termos): a etapa final da regra compartilhada (src/regras/documentos.ts) mais o que
+ * a coleta já tratava como fechado. Antes Obsoleto, Finalizado e Concluído passavam como em andamento (08/12/2026).
+ * Exportado para teste.
+ */
+export const fechadoNaListagem = etapa => etapaEncerrada(etapa) || FECHADO.test(etapa ?? "")
 
 // termos do ciclo do projeto (ids de tipo de item no GreenDocs, os mesmos do MCP)
 export const TIPOS_TERMO = { TAP: 113, TRP: 115, TRD: 116, TEP: 114 }
@@ -356,9 +365,20 @@ const meuNome = () => new RegExp(process.env.CENTRAL_MEU_NOME ?? escaparRegex(se
 export function lerHistorico(h) {
   const inst = h?.CompleteHistory?.Instances ?? []
   const nomes = i => (i.Responsibles ?? []).map(p => p.Name).filter(Boolean).join(", ")
-  // notificação e etapa final não são pendência de ninguém
-  const real = i => !/^Start$|Notifica|Finaliz|Conclu/i.test(i.Activity ?? "") && !/Notificador/i.test(nomes(i))
-  const abertas = inst.filter(i => !i.End && real(i)).map(i => ({ etapa: i.Activity, desde: i.Start, resp: nomes(i) }))
+  // notificação e etapa final não são pendência de ninguém. Etapa final pela regra compartilhada (08/12/2026:
+  // "[DE] Liberado" ou "[DOC] Aprovado" aberto virava a etapa atual e o documento voltava "atual" para sempre)
+  const real = i => !/^Start$|Notifica|Finaliz|Conclu/i.test(i.Activity ?? "") && !etapaEncerrada(i.Activity) && !/Notificador/i.test(nomes(i))
+  // revisão atual = a da etapa que começou por último. Etapa que ficou aberta numa revisão velha (reprovada e
+  // refeita) não é pendência de ninguém (08/12/2026: TEP finalizado aparecia parado com a especialista, que já
+  // tinha aprovado a revisão nova). Sem revisão no histórico, vale como antes.
+  // Só etapas de trabalho escolhem a revisão (aberta ou fechada): notificação ou etapa final de outra revisão que
+  // começou depois escondia a etapa aberta de verdade (revisão 08/12/2026). Sem nenhuma, valem todas.
+  const temRev = i => i.Revision != null && i.Revision !== "" && i.Start
+  const deTrabalho = inst.filter(i => temRev(i) && real(i))
+  const comRev = deTrabalho.length ? deTrabalho : inst.filter(temRev)
+  const revAtual = comRev.length ? String(comRev.reduce((a, b) => (String(b.Start) > String(a.Start) ? b : a)).Revision) : null
+  const daRevAtual = i => revAtual == null || i.Revision == null || i.Revision === "" || String(i.Revision) === revAtual
+  const abertas = inst.filter(i => !i.End && real(i) && daRevAtual(i)).map(i => ({ etapa: i.Activity, desde: i.Start, resp: nomes(i) }))
   const etapaCriacao = inst.find(i => /^Cria[cç][aã]o/i.test(i.Activity ?? ""))
   const criacao = etapaCriacao ?? inst.filter(i => i.Activity !== "Start").at(-1)
   // criadorCerto: veio da etapa "Criação" (só esse pode ser guardado para sempre)
@@ -442,8 +462,10 @@ async function termosQueCriei(anteriores = [], alertas = []) {
     abertos.forEach((linhas, k) => {
       const h = hs[k]
       if (!h) {
-        const antes = anteriores.filter(i => i.bloco === "B" && i.docId === linhas[0].ID_Documento)
-        if (antes.length) { out.push(...antes); alertas.push(`GreenDocs: histórico do ${tipo} ${limpar(linhas[0].Nome)} não veio; mantido o da coleta anterior`) }
+        // mantido o da coleta anterior, com prazo (08/12/2026): mantido há 7 dias sai em vez de seguir pendente
+        const antes = doAnteriorMantido(anteriores, i => i.bloco === "B" && i.docId === linhas[0].ID_Documento)
+        if (antes.itens.length) { out.push(...antes.itens); alertas.push(`GreenDocs: histórico do ${tipo} ${limpar(linhas[0].Nome)} não veio; mantido o da coleta anterior`) }
+        if (antes.aviso) alertas.push(`GreenDocs: histórico do ${tipo} ${limpar(linhas[0].Nome)} não veio; ${antes.aviso}`)
         return
       }
       if (!EU.test(h.criador) || !h.abertas.length) return
@@ -462,11 +484,21 @@ async function termosQueCriei(anteriores = [], alertas = []) {
 /** "504-M.99.9.00005" -> "M.99.9.00005": com a letra a busca não confunde E com M do mesmo número. */
 export const pepParaBusca = pep => String(pep ?? "").replace(/^\s*\d+\s*-\s*/, "").replace(/\s+/g, "")
 
-/** Situação de um termo pelas etapas abertas que a busca devolve (uma linha por instância). */
+/**
+ * Situação de um termo pelas etapas abertas que a busca devolve (uma linha por instância).
+ * Linha de etapa final ("TAP Finalizado", "[DOC] Migrado para Meridian", Cancelado) não é etapa real: antes o termo
+ * ficava em andamento com o responsável dela (08/12/2026). Cancelado/Obsoleto não é aprovado, mas não fica com ninguém.
+ */
 export function situacaoTermo(linhas) {
   const etapas = linhas.map(l => limpar(l.NomeAtividade)).filter(Boolean)
-  const reais = linhas.filter(l => !/Notifica/i.test(l.NomeAtividade ?? "") && !/Notificador/i.test(l.Responsavel ?? ""))
-  if (!reais.length && etapas.every(e => /Notifica|Conclu|Aprovado|Finaliz/i.test(e))) return { concluido: true, etapa: etapas[0] ?? "concluído", comQuem: "" }
+  const final = e => etapaEncerrada(e) || /Finaliz|Conclu/i.test(e ?? "")
+  const reais = linhas.filter(l => !/Notifica/i.test(l.NomeAtividade ?? "") && !/Notificador/i.test(l.Responsavel ?? "") && !final(limpar(l.NomeAtividade)))
+  if (!reais.length) {
+    const fim = etapas.find(e => !/Notifica/i.test(e))
+    if (!fim) return { concluido: true, etapa: etapas[0] ?? "concluído", comQuem: "" }
+    if (final(fim) || /Aprovado/i.test(fim)) return { concluido: termoAprovado({ etapa: fim }), etapa: fim, comQuem: "" }
+    return { concluido: false, etapa: fim, comQuem: "" }
+  }
   const comQuem = [...new Set(reais.flatMap(l => String(l.Responsavel ?? "").split(/,\s*/)).filter(Boolean))].join(", ")
   return { concluido: false, etapa: limpar(reais[0]?.NomeAtividade ?? etapas[0]), comQuem }
 }
@@ -499,12 +531,26 @@ export function proximoDoFluxo(etapa, campos = []) {
   return {}
 }
 
+/**
+ * Termo em andamento: etapa, com quem e desde quando vêm do histórico (só a revisão atual conta, lerHistorico),
+ * não da linha da listagem, que pode ser de uma instância velha (08/12/2026: o termo aparecia com quem já tinha
+ * aprovado). Histórico lido sem etapa aberta: a etapa fica, sem ninguém. Sem histórico (null): como a listagem disse.
+ * Exportado para teste.
+ */
+export function termoPeloHistorico(t, lido) {
+  if (!lido) return t
+  const abertas = lido.abertas ?? []
+  if (!abertas.length) { t.comQuem = ""; return t }
+  t.etapa = limpar(abertas[0].etapa) || t.etapa
+  t.comQuem = [...new Set(abertas.flatMap(a => String(a.resp ?? "").split(/,\s*/)).map(limpar).filter(Boolean))].join(", ")
+  if (abertas[0].desde) t.desde = String(abertas[0].desde).slice(0, 10)
+  return t
+}
+
 /** Completa um termo em andamento: desde quando está na etapa atual, com quem e quem vem depois. */
 async function completarTermo(t, linhas) {
   try {
-    const aberta = (await historico(linhas.find(l => !/Notifica/i.test(l.NomeAtividade ?? "")) ?? linhas[0])).abertas[0]
-    if (aberta?.desde) t.desde = String(aberta.desde).slice(0, 10)
-    if (!t.comQuem && aberta?.resp) t.comQuem = aberta.resp
+    termoPeloHistorico(t, await historico(linhas.find(l => !/Notifica/i.test(l.NomeAtividade ?? "")) ?? linhas[0]))
   } catch { /* sem a data, o termo entra do mesmo jeito */ }
   try {
     const det = await api("GET", "document/GetDocumentDetails", { documentId: t.docId })
@@ -513,16 +559,43 @@ async function completarTermo(t, linhas) {
   } catch { /* sem o próximo */ }
 }
 
-/** Termos do projeto: pelo PEP pai e pelos filhos que não estão debaixo dele (cada um é uma busca), mais os ligados à mão. */
-async function termosDoProjeto(p) {
+/**
+ * Itens da coleta anterior mantidos quando a leitura falha (08/12/2026): cada um com mantidoDesde; os mantidos
+ * há DIAS_MANTIDO dias ou mais saem e o aviso diz quantos. Exportado para teste.
+ */
+export function doAnteriorMantido(anteriores, filtro, hoje = hojeLocal()) {
+  const { ficam, vencidos } = prazoDosMantidos((anteriores ?? []).filter(filtro), hoje)
+  return { itens: ficam, aviso: vencidos.length ? `${vencidos.length} item(ns) mantido(s) há ${DIAS_MANTIDO} dias ou mais saíram da lista` : "" }
+}
+
+/**
+ * Termo ligado à mão que a coleta não leu (erro ou não achado): fica o da coleta anterior com mantidoDesde; mantido
+ * há DIAS_MANTIDO dias, sai (vencido). Antes a tela mostrava para sempre a etapa e a pessoa guardadas na hora de
+ * ligar (08/12/2026). Exportado para teste.
+ */
+export function ligadoNaoLido(l, pep, anterioresTermos, hoje = hojeLocal()) {
+  const antes = (anterioresTermos ?? []).find(t => t.docId === l.docId)
+  if (!antes) return { termo: null, vencido: false }
+  const { ficam } = prazoDosMantidos([antes], hoje)
+  return ficam.length ? { termo: { ...ficam[0], pep, tipo: l.tipo }, vencido: false } : { termo: null, vencido: true }
+}
+
+/**
+ * Termos do projeto: pelo PEP pai e pelos filhos que não estão debaixo dele (cada um é uma busca), mais os ligados à mão.
+ * anteriores: termos da coleta anterior (o ligado que não foi lido fica o de lá, com prazo).
+ */
+async function termosDoProjeto(p, { anteriores = [], alertas = [] } = {}) {
   const out = []
   for (const pep of pepsRaiz(p)) out.push(...await termosDoPep(pep))
+  const pepDoProjeto = pepsRaiz(p)[0] ?? p.pep ?? ""
   for (const l of p.termosLigados ?? []) {
     if (out.some(t => t.docId === l.docId)) continue
-    try {
-      const achado = (await documentosPorNumero(l.item)).find(d => d.docId === l.docId)
-      if (achado) out.push({ ...achado, pep: pepsRaiz(p)[0] ?? p.pep ?? "", tipo: l.tipo })
-    } catch { /* fica a situação guardada no projeto */ }
+    let achado
+    try { achado = (await documentosPorNumero(l.item)).find(d => d.docId === l.docId) } catch { /* não lido: fica o da coleta anterior */ }
+    if (achado) { out.push({ ...achado, pep: pepDoProjeto, tipo: l.tipo }); continue }
+    const r = ligadoNaoLido(l, pepDoProjeto, anteriores)
+    if (r.termo) { out.push(r.termo); alertas.push(`GreenDocs: ${l.tipo} ${l.item} ligado ao projeto não foi lido; mantido o da coleta anterior`) }
+    if (r.vencido) alertas.push(`GreenDocs: ${l.tipo} ${l.item} ligado ao projeto sem leitura há ${DIAS_MANTIDO} dias ou mais; saiu da lista`)
   }
   return out
 }
@@ -535,7 +608,7 @@ export async function documentosPorNumero(texto) {
   const out = []
   for (const [docId, linhas] of [...porDoc].slice(0, 10)) {
     const d = { docId, item: limpar(linhas[0].Nome).replace(/.pdf$/i, ""), rev: linhas[0].NumeroRevisao, ...situacaoTermo(linhas) }
-    if (!d.concluido && !FECHADO.test(d.etapa ?? "") && !/Finaliz/i.test(d.etapa ?? "")) await completarTermo(d, linhas)
+    if (!d.concluido && !fechadoNaListagem(d.etapa)) await completarTermo(d, linhas)
     out.push(d)
   }
   return out
@@ -559,8 +632,11 @@ export function camposDoFormulario(fields) {
   return out
 }
 
-/** A SM precisa ser relida? Sem campos ainda, ou revisão/etapa diferentes da coleta anterior. Exportado para teste. */
-export const precisaRelerSm = (velho, novo) => !velho?.campos || velho.rev !== novo.rev || velho.etapa !== novo.etapa
+/**
+ * A SM precisa ser relida? Sem campos ainda, revisão/etapa diferentes da coleta anterior, ou campos mantidos de uma
+ * leitura que falhou (08/12/2026: com rev/etapa já iguais, os campos velhos ficavam para sempre). Exportado para teste.
+ */
+export const precisaRelerSm = (velho, novo) => !velho?.campos || !!velho.camposMantidosDesde || velho.rev !== novo.rev || velho.etapa !== novo.etapa
 
 /** Lê os campos de uma SM: a instância da etapa de preenchimento (histórico) e os campos dela. */
 export async function lerCamposSm(docId) {
@@ -571,8 +647,11 @@ export async function lerCamposSm(docId) {
   return camposDoFormulario(fields)
 }
 
-/** Campos das SMs (só as que mudaram desde a coleta anterior); falha mantém os campos anteriores e avisa. */
-async function completarSms(termos, anteriores, alertas) {
+/**
+ * Campos das SMs (só as que mudaram desde a coleta anterior); falha mantém os campos anteriores e avisa. Mantidos
+ * levam camposMantidosDesde; há DIAS_MANTIDO dias ou mais, saem (08/12/2026).
+ */
+async function completarSms(termos, anteriores, alertas, hoje = hojeLocal()) {
   const antes = new Map((anteriores ?? []).filter(t => t.tipo === "SM").map(t => [t.docId, t]))
   const sms = termos.filter(t => t.tipo === "SM" && t.docId != null)
   await emParalelo(sms, PARALELO, async t => {
@@ -582,7 +661,11 @@ async function completarSms(termos, anteriores, alertas) {
       t.campos = await lerCamposSm(t.docId)
       t.camposLidosEm = new Date().toISOString()
     } catch (e) {
-      if (velho?.campos) { t.campos = velho.campos; t.camposLidosEm = velho.camposLidosEm }
+      if (velho?.campos) {
+        const { ficam } = prazoDosMantidos([{ mantidoDesde: velho.camposMantidosDesde }], hoje)
+        if (ficam.length) { t.campos = velho.campos; t.camposLidosEm = velho.camposLidosEm; t.camposMantidosDesde = ficam[0].mantidoDesde }
+        else alertas.push(`GreenDocs SM ${t.item}: campos sem leitura há ${DIAS_MANTIDO} dias ou mais saíram`)
+      }
       alertas.push(`GreenDocs SM ${t.item} sem os campos (${e.message})`)
     }
   })
@@ -600,7 +683,7 @@ async function termosDoPep(pep) {
     for (const [docId, linhas] of porDoc) {
       const t = { pep, tipo, item: limpar(linhas[0].Nome), rev: linhas[0].NumeroRevisao, docId, ...situacaoTermo(linhas) }
       // em andamento: desde quando, com quem e quem vem depois
-      if (!t.concluido && !FECHADO.test(t.etapa ?? "") && !/Finaliz/i.test(t.etapa ?? "")) await completarTermo(t, linhas)
+      if (!t.concluido && !fechadoNaListagem(t.etapa)) await completarTermo(t, linhas)
       out.push(t)
     }
   }
@@ -628,7 +711,7 @@ async function documentosDosProjetos(projetos) {
   await Promise.all(alvo.map(async cadeia => {
     const nomeGd = limpar(cadeia.at(-1).Text)
     const todosDoGd = await itensDoGrupo(visao, grupo, cadeia)
-    const pend = todosDoGd.filter(it => !FECHADO.test(it.NomeAtividade ?? ""))
+    const pend = todosDoGd.filter(it => !fechadoNaListagem(it.NomeAtividade))
     // etapa aberta, desde quando e com quem: histórico do item, lido na hora; dele também sai quem já mexeu
     const brutos = await emParalelo(pend, PARALELO, it => historicoBruto(it.ID_Documento, it.ID_BPMInstanciaAtual ?? undefined, limpar(it.Responsavel)).catch(() => null))
     pend.forEach((it, i) => {
@@ -645,7 +728,7 @@ async function documentosDosProjetos(projetos) {
         })
       }
     })
-    const fech = todosDoGd.filter(it => FECHADO.test(it.NomeAtividade ?? ""))
+    const fech = todosDoGd.filter(it => fechadoNaListagem(it.NomeAtividade))
     const cache = lerCacheHist()
     const lerEste = fech.filter(it => {
       if (cacheServe(cache[it.ID_Documento], it.ID_BPMInstanciaAtual ?? undefined, undefined)) return true
@@ -747,8 +830,9 @@ export function doAnteriorDosFechados(anterior, ativos, fechados) {
   const pepsFechados = fechados.flatMap(pepsRaiz).map(normPep)
   const pepsAtivos = ativos.flatMap(pepsRaiz).map(normPep)
   const deFechado = pep => { const n = normPep(pep); return pepsFechados.some(f => n.startsWith(f)) && !pepsAtivos.some(a => n.startsWith(a)) }
+  // ficam de vez: sem a marca de mantido (revisão 08/12/2026: a marca velha fazia sair na primeira falha do bloco C)
   return {
-    itens: (anterior.itens ?? []).filter(i => i.bloco === "C" && doFechado(i.projeto ?? "")),
+    itens: (anterior.itens ?? []).filter(i => i.bloco === "C" && doFechado(i.projeto ?? "")).map(semMarcaDeMantido),
     termos: (anterior.termos ?? []).filter(t => deFechado(t.pep)),
   }
 }
@@ -773,15 +857,17 @@ export async function coletarProjetos({ projetoId } = {}) {
     if (!p) throw new Error(`projeto ${projetoId} não encontrado ou arquivado`)
     if (!ultimo) throw new Error("ainda não há coleta do GreenDocs: rode a coleta completa primeiro")
     ignorarCache(true)
-    const [c, termos] = await Promise.all([documentosDosProjetos([p]), termosDoProjeto(p)])
+    const [c, termos] = await Promise.all([documentosDosProjetos([p]), termosDoProjeto(p, { anteriores: ultimo.termos, alertas })])
     const r = juntarDoProjeto(ultimo, { ...c, termos, peps: pepsRaiz(p) })
     const resumo = `verificação completa de ${p.nome}: ${c.itens.length} documento(s) em andamento em ${c.projetosGd.length} projeto(s) do GreenDocs (${c.projetosGd.join("; ") || "nenhum achado pelo PEP"}); termos: ${termos.map(t => `${t.tipo} ${t.item}`).join(", ") || "nenhum"}`
     return { ...r, alertas, resumo }
   }
   const parte = async (nome, bloco, fn) => {
     try { return await fn() } catch (e) {
-      alertas.push(`GreenDocs ${nome} não verificado (${e.message}); mantido o da coleta anterior`)
-      return anteriores.filter(i => i.bloco === bloco)
+      // mantido com prazo (08/12/2026): há 7 dias sem leitura, sai em vez de seguir pendente com alguém
+      const r = doAnteriorMantido(anteriores, i => i.bloco === bloco)
+      alertas.push(`GreenDocs ${nome} não verificado (${e.message}); mantido o da coleta anterior${r.aviso ? `; ${r.aviso}` : ""}`)
+      return r.itens
     }
   }
   // tempo de cada parte no log (para achar o que demora)
@@ -789,8 +875,8 @@ export async function coletarProjetos({ projetoId } = {}) {
   const cronometro = (nome, p) => p.then(r => { console.log(`  ${nome}: ${Math.round((Date.now() - t0) / 1000)} s`); return r })
   const rodada = () => Promise.all([
     cronometro("comigo", parte("comigo", "A", comigo)), cronometro("termos que criei", parte("termos que criei", "B", () => termosQueCriei(anteriores, alertas))),
-    cronometro("documentos dos projetos", documentosDosProjetos(ativos)),
-    cronometro("termos dos projetos", Promise.all(ativos.filter(p => pepsRaiz(p).length).map(termosDoProjeto)).then(t => t.flat())),
+    cronometro("documentos dos projetos", lerBlocoC(() => documentosDosProjetos(ativos), alertas)),
+    cronometro("termos dos projetos", Promise.all(ativos.filter(p => pepsRaiz(p).length).map(p => termosDoProjeto(p, { anteriores: ultimo?.termos, alertas }))).then(t => t.flat())),
   ])
   let [a, b, c, termos] = await rodada()
   console.log(`  conferência do cache: ${leituras.conferidos} relido(s) no GreenDocs, ${leituras.divergentes.length} diferente(s)`)
@@ -806,8 +892,9 @@ export async function coletarProjetos({ projetoId } = {}) {
     alertas.unshift(aviso)
   }
   const resumo = `${a.length} comigo, ${b.length} termos que criei em andamento, ${c.itens.length} documentos em andamento em ${c.projetosGd.length} projeto(s) achados pelo PEP (${c.projetosGd.join("; ") || "nenhum"}); termos dos projetos: ${termos.map(t => `${t.tipo} ${t.item}`).join(", ") || "nenhum"}`
-  // documento de projeto ativo que estava em andamento e não veio agora: conferido pelo histórico antes de sair (29/11/2026)
-  const sumidos = listarSumidos(anteriores, c.itens, i => String(i.docId), i => i.bloco === "C" && i.docId != null && casarProjetos([i.projeto ?? ""], ativos).length > 0)
+  // documento de projeto ativo que estava em andamento e não veio agora: conferido pelo histórico antes de sair (29/11/2026).
+  // Bloco C não lido: nada sumiu (os da anterior ficam pelo gravar-snapshot, com a marca)
+  const sumidos = c.naoColetado ? [] : listarSumidos(anteriores, c.itens, i => String(i.docId), i => i.bloco === "C" && i.docId != null && casarProjetos([i.projeto ?? ""], ativos).length > 0)
   if (sumidos.length) {
     const r = await conferirSumidos(sumidos, conferidorDeDocSumido(docId => api("GET", "ItemHistory/History", { documentID: docId })))
     c.itens.push(...r.atualizados, ...r.mantidos)
@@ -819,7 +906,23 @@ export async function coletarProjetos({ projetoId } = {}) {
   await completarSms(termos, ultimo?.termos, alertas)
   const dosFechados = doAnteriorDosFechados(ultimo, ativos, fechados)
   if (fechados.length) console.log(`  ${fechados.length} projeto(s) concluído(s)/cancelado(s) fora da coleta: ${dosFechados.itens.length} documento(s) e ${dosFechados.termos.length} termo(s) ficam da coleta anterior`)
-  return { itens: [...a, ...b, ...c.itens, ...dosFechados.itens], termos: [...termos, ...dosFechados.termos], alertas, resumo, catalogoGd: c.catalogoGd, participantesConcluidos: c.participantesConcluidos }
+  return {
+    itens: [...a, ...b, ...c.itens, ...dosFechados.itens], termos: [...termos, ...dosFechados.termos], alertas, resumo, catalogoGd: c.catalogoGd, participantesConcluidos: c.participantesConcluidos,
+    ...(c.naoColetado ? { blocoCNaoColetado: true } : {}),
+  }
+}
+
+/**
+ * Bloco C (documentos dos projetos) sem derrubar a coleta (08/12/2026): erro, queda de sessão ou tempo esgotado em
+ * qualquer projeto vira C vazio com naoColetado e alerta; comigo e termos seguem. O gravar-snapshot, vendo a marca
+ * blocoCNaoColetado, mantém os C da coleta anterior (com prazo de 7 dias). C lido e vazio (todos fecharam) vai sem
+ * marca e esvazia de verdade. Não há leitura parcial: um projeto que falha marca o bloco inteiro. Exportado para teste.
+ */
+export async function lerBlocoC(ler, alertas) {
+  try { return await ler() } catch (e) {
+    alertas.push(`GreenDocs documentos dos projetos não verificados (${e.message}); mantidos os da coleta anterior`)
+    return { itens: [], projetosGd: [], naoColetado: true }
+  }
 }
 
 /** O que a coleta grava para o gravar-snapshot: usado aqui e no greendocs-coletar.mjs (os dois passavam só itens e termos). */
@@ -828,6 +931,8 @@ export function camposDaColeta(r) {
     itens: r.itens, termos: r.termos,
     ...(r.catalogoGd ? { catalogoGd: r.catalogoGd } : {}),
     ...(r.participantesConcluidos ? { participantesConcluidos: r.participantesConcluidos } : {}),
+    // bloco C não lido: o gravar-snapshot mantém os da anterior (08/12/2026)
+    ...(r.blocoCNaoColetado ? { blocoCNaoColetado: true } : {}),
   }
 }
 

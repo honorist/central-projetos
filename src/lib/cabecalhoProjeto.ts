@@ -2,6 +2,7 @@
 // barras finas (prazo e dinheiro) e dos três termos em bolinhas.
 
 import { diasEntre } from "./vinculos"
+import { termoAprovado } from "../regras/documentos.ts"
 
 /** Prazo: quanto do tempo entre início e fim já passou (0 a 100) e quantos dias faltam. */
 export function barraPrazo(inicio: string | undefined, fim: string | undefined, hoje: string) {
@@ -32,13 +33,17 @@ export const ETAPAS = [
 
 interface Termo { tipo: string; item: string; rev?: string; concluido?: boolean; etapa?: string; comQuem?: string }
 
-/** Os três termos do ciclo: ok (todos concluídos), andamento ou não emitido, com o detalhe para o "passar o mouse". */
+/**
+ * Os três termos do ciclo: ok (todos aprovados), andamento ou não emitido, com o detalhe para o "passar o mouse".
+ * Aprovado pela mesma regra da tela Hoje (termoAprovado): "TAP Finalizado" sem a marca de concluído aparecia
+ * em andamento com a pessoa da etapa velha (08/12/2026).
+ */
 export function situacaoTermos(termos: Termo[]) {
   return ETAPAS.map(({ sigla, nome, tipos }) => {
     const doTipo = termos.filter(t => (tipos as readonly string[]).includes(t.tipo))
-    const situacao = !doTipo.length ? "nao" as const : doTipo.every(t => t.concluido) ? "ok" as const : "andamento" as const
+    const situacao = !doTipo.length ? "nao" as const : doTipo.every(termoAprovado) ? "ok" as const : "andamento" as const
     const detalhe = doTipo.length
-      ? doTipo.map(t => `${t.tipo} ${t.item}${t.rev ? ` rev ${t.rev}` : ""}: ${t.concluido ? "concluído" : `${t.etapa?.replace(/^Aprovação Adicional /, "aprovação ") ?? "em andamento"}${t.comQuem ? ` com ${t.comQuem}` : ""}`}`).join("\n")
+      ? doTipo.map(t => `${t.tipo} ${t.item}${t.rev ? ` rev ${t.rev}` : ""}: ${termoAprovado(t) ? "concluído" : `${t.etapa?.replace(/^Aprovação Adicional /, "aprovação ") ?? "em andamento"}${t.comQuem ? ` com ${t.comQuem}` : ""}`}`).join("\n")
       : "Não emitido no GreenDocs"
     return { sigla, nome, situacao, detalhe }
   })

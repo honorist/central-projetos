@@ -37,3 +37,15 @@ describe("faixa do projeto: os 3 termos em bolinhas", () => {
     expect(situacaoTermos(termos)[3].detalhe).toBe("Não emitido no GreenDocs")
   })
 })
+
+describe("faixa do projeto: termo finalizado na origem (08/12/2026)", () => {
+  it("TAP Finalizado e Migrado para Meridian contam como aprovados mesmo sem a marca de concluído", () => {
+    const termos = [
+      { tipo: "TAP", item: "000-U-XXX-0001", concluido: false, etapa: "TAP Finalizado", comQuem: "Pessoa Velha" },
+      { tipo: "TEP", item: "000-U-XXX-0002", concluido: false, etapa: "[DOC] Migrado para Meridian" },
+    ]
+    const s = situacaoTermos(termos)
+    expect(s.map(t => [t.sigla, t.situacao])).toEqual([["TAP", "ok"], ["TRP", "nao"], ["TRD", "nao"], ["TEP", "ok"]])
+    expect(s[0].detalhe).toBe("TAP 000-U-XXX-0001: concluído")
+  })
+})

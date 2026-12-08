@@ -406,7 +406,12 @@ describe("orquestrador", () => {
     expect(await aguardar(() => fs.existsSync(arq), 15000)).toBe(true)
     expect(JSON.parse(fs.readFileSync(arq, "utf8")).erro).toBe("portal fora do ar")
     expect(fs.existsSync(path.join(tmp, "dados", "integracoes", "rainbow", "ultimo.json"))).toBe(false)
-  }, 20000)
+    // espera o aviso da falha chegar ao rotina.json: gravado depois, caía no teste seguinte (teste instável, 08/12/2026)
+    const rotina = path.join(tmp, "dados", "integracoes", "rotina.json")
+    const avisos = () => { try { return JSON.parse(fs.readFileSync(rotina, "utf8")).porFonte?.rainbow ?? [] } catch { return [] } }
+    expect(await aguardar(() => avisos().length > 0, 15000)).toBe(true)
+    expect(await aguardar(() => estado().rainbow.estado !== "rodando", 15000)).toBe(true)
+  }, 40000)
 
   it("coleta avulsa que deu certo limpa os avisos velhos da fonte no rotina.json (30/11)", async () => {
     const arq = path.join(tmp, "dados", "integracoes", "rotina.json")

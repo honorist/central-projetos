@@ -65,6 +65,14 @@ describe("GreenDocs", () => {
     expect(m.pessoas).toEqual(["Ana", "Bia"])
     expect(m.celula("Ana", "Reprovado - corrigir")).toEqual({ n: 1, maxDias: 9 })
   })
+  it("mapa de parados: etapa final que a origem já fechou não conta, mesmo sem a marca de concluído (08/12/2026)", () => {
+    const m = mapaParados([...itens,
+      { item: "D", etapa: "[DE] Liberado", comQuem: "Caio", diasParado: 30 },
+      { item: "E", etapa: "[DOC] Aprovado", comQuem: "Caio", diasParado: 30 },
+      { item: "F", etapa: "[DE] Cancelado", comQuem: "Caio", diasParado: 30 },
+    ] as GdItem[])
+    expect(m.pessoas).toEqual(["Ana", "Bia"])
+  })
   it("pauta de segunda: só quem tem pendência na varredura, o mais antigo primeiro", () => {
     const pessoa = (nome: string, dias: number[]) => ({ nome, itensPendentes: dias.map((d, i) => ({ item: `${nome}-${i}`, etapa: "Análise", dias: d })) }) as unknown as StatusPessoa
     const p = pautaSegunda([pessoa("Bia", [1]), pessoa("Caio", []), pessoa("Ana", [3, 9])])

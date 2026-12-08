@@ -17,7 +17,7 @@ describe("itens que sumiram da coleta (29/11/2026: só saem confirmados no siste
     const r = await conferirSumidos(sumidos, async it => (it.rc === "1" ? { estado: "atual", item: { rc: "1", pedido: "45" } } : it.rc === "2" ? { estado: "inexistente" } : { estado: "erro", erro: "tela" }))
     expect(r.atualizados).toEqual([{ rc: "1", pedido: "45" }])
     expect(r.removidos).toEqual([{ rc: "2" }])
-    expect(r.mantidos).toEqual([{ rc: "3" }])
+    expect(r.mantidos.map(i => i.rc)).toEqual(["3"])
   })
   it("exceção vira erro; queda de sessão para de conferir e o resto fica como estava", async () => {
     const sumidos = [{ rc: "1" }, { rc: "2" }, { rc: "3" }, { rc: "4" }]
@@ -54,5 +54,38 @@ describe("itens que sumiram da coleta (29/11/2026: só saem confirmados no siste
   it("alerta só quando algum ficou sem conferir", () => {
     expect(alertaSumidos("SAP", { atualizados: [], removidos: [], mantidos: [] })).toBe("")
     expect(alertaSumidos("SAP", { atualizados: [], removidos: [], mantidos: [{}, {}] })).toBe("SAP: leitura incompleta, 2 item(ns) não conferido(s) e mantido(s) como estavam")
+  })
+})
+
+import { prazoDosMantidos, resumoSumidos } from "./sumidos.mjs"
+
+describe("lote mantido não fica para sempre (08/12/2026)", () => {
+  const cascata = async () => ({ estado: "inexistente" })
+  const lote = [1, 2, 3, 4, 5, 6].map(n => ({ rc: String(n), etapa: "velha" }))
+  it("o mantido ganha a data desde quando está mantido; na rodada seguinte é conferido de novo e a data fica", async () => {
+    const r1 = await conferirSumidos(lote, cascata, { hoje: "2026-12-01" })
+    expect(r1.mantidos.map(i => i.mantidoDesde)).toEqual(lote.map(() => "2026-12-01"))
+    let vistos = 0
+    const r2 = await conferirSumidos(r1.mantidos, async it => { vistos++; return cascata(it) }, { hoje: "2026-12-04" })
+    expect(vistos).toBe(5)
+    expect(r2.mantidos.map(i => i.mantidoDesde)).toEqual(lote.map(() => "2026-12-01"))
+    expect(r2.vencidos).toEqual([])
+  })
+  it("mantido há 7 dias ou mais sai da lista, com alerta", async () => {
+    const velhos = lote.map(i => ({ ...i, mantidoDesde: "2026-12-01" }))
+    const r = await conferirSumidos(velhos, cascata, { hoje: "2026-12-08" })
+    expect(r.mantidos).toEqual([])
+    expect(r.vencidos.map(i => i.rc)).toEqual(["1", "2", "3", "4", "5", "6"])
+    expect(alertaSumidos("RCs", r)).toBe("RCs: 6 item(ns) sem confirmação há 7 dias ou mais saíram da lista")
+    expect(resumoSumidos("RCs", r)).toMatch(/6 fora por prazo/)
+  })
+  it("conferido de novo e achado: volta sem a marca de mantido", async () => {
+    const r = await conferirSumidos([{ rc: "1", mantidoDesde: "2026-12-01" }], async it => ({ estado: "atual", item: { ...it, etapa: "nova" } }), { hoje: "2026-12-03" })
+    expect(r.atualizados).toEqual([{ rc: "1", etapa: "nova" }])
+  })
+  it("prazoDosMantidos: marca hoje quem não tinha data e separa os vencidos", () => {
+    const p = prazoDosMantidos([{ id: "a" }, { id: "b", mantidoDesde: "2026-12-02" }, { id: "c", mantidoDesde: "2026-12-01" }], "2026-12-08")
+    expect(p.ficam).toEqual([{ id: "a", mantidoDesde: "2026-12-08" }, { id: "b", mantidoDesde: "2026-12-02" }])
+    expect(p.vencidos.map(i => i.id)).toEqual(["c"])
   })
 })

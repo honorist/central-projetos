@@ -113,3 +113,24 @@ describe("ligações novas do mapa", () => {
   })
 })
 
+
+describe("termo que a origem já fechou não fica com ninguém no mapa (08/12/2026)", () => {
+  const p = { id: "p1", nome: "Caldeira", pep: "504-E.99.9.00002", criadoEm: "", atualizadoEm: "" }
+  const snapsT = {
+    sap: null, zeev: null, alocados: null, engv10: null, outlook: null,
+    greendocs: { data: "2026-12-08", itens: [], termos: [
+      { pep: "504-E.99.9.00002", tipo: "TAP", item: "000-U-XXX-0001", concluido: false, etapa: "TAP Finalizado", comQuem: "Pessoa Velha" },
+      { pep: "504-E.99.9.00002", tipo: "TEP", item: "000-U-XXX-0002", concluido: false, etapa: "Aprovação Adicional Gerentes", comQuem: "Gerente Atual" },
+    ] },
+  } as unknown as Snapshots
+  it("na árvore o termo finalizado aparece concluído, não 'com' alguém", () => {
+    const folhas = arvoreDoProjeto(p, [], snapsT, []).ramos.flatMap(r => r.folhas)
+    expect(folhas.find(f => f.rotulo === "TAP 000-U-XXX-0001")?.sub).toBe("concluído")
+    expect(folhas.find(f => f.rotulo === "TEP 000-U-XXX-0002")?.sub).toBe("com Gerente Atual")
+  })
+  it("no grafo só quem está com o termo em andamento vira pessoa", () => {
+    const g = grafoDosProjetos([p], [], snapsT, [])
+    expect(g.nos.some(n => n.id === "p:pessoa velha")).toBe(false)
+    expect(g.nos.some(n => n.id === "p:gerente atual")).toBe(true)
+  })
+})

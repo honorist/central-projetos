@@ -6,6 +6,7 @@ import type { AlocadoProjeto, Demanda, GdItem, Nota, Pessoa, Projeto, SapContrat
 import { EU, chaveNome, etiquetas } from "./rede"
 import { alocadosDoProjeto, docsDoProjeto, financeiroDoProjeto, pepPertence, rcAberta, zeevDoProjeto } from "./vinculos"
 import { demandasDoProjeto, type VinculosDemandas } from "./demandas"
+import { termoAprovado } from "../regras/documentos.ts"
 
 export type TipoRamo = "reunioes" | "pedidos" | "empresas" | "documentos" | "pessoas" | "temas" | "projeto"
 
@@ -79,7 +80,7 @@ export function arvoreDoProjeto(p: Projeto, notas: Nota[], snaps: Snapshots, con
 
   const documentos: Folha[] = []
   for (const t of (snaps.greendocs?.termos ?? []).filter(t => pepPertence(t.pep, p)))
-    documentos.push({ id: `termo:${t.item}`, rotulo: `${t.tipo} ${t.item}`, sub: t.concluido ? "concluído" : t.comQuem ? `com ${t.comQuem}` : t.etapa, ref: { tipo: "termo", t } })
+    documentos.push({ id: `termo:${t.item}`, rotulo: `${t.tipo} ${t.item}`, sub: termoAprovado(t) ? "concluído" : t.comQuem ? `com ${t.comQuem}` : t.etapa, ref: { tipo: "termo", t } })
   for (const d of docsDoProjeto(p, snaps.greendocs))
     documentos.push({
       id: `doc:${d.item}:${d.rev ?? ""}`, rotulo: `${d.item}${d.rev ? ` rev ${d.rev}` : ""}`,
@@ -275,7 +276,8 @@ export function grafoDosProjetos(projetos: Projeto[], notas: Nota[], snaps: Snap
         noDoDoc.set(f.ref.d.item, f.id)
         if (f.ref.d.docId != null) noDoDoc.set(String(f.ref.d.docId), f.id)
         comQuem.push({ id: f.id, texto: f.ref.d.comQuem })
-      } else if (f.ref.tipo === "termo" && !f.ref.t.concluido) comQuem.push({ id: f.id, texto: f.ref.t.comQuem })
+      // termo aprovado (mesma regra da tela Hoje, 08/12/2026) não está com ninguém
+      } else if (f.ref.tipo === "termo" && !termoAprovado(f.ref.t)) comQuem.push({ id: f.id, texto: f.ref.t.comQuem })
     }
     for (const al of alocadosDoProjeto(p, snaps.alocados)) {
       const id = pôr({ id: `al:${al.id}`, tipo: "alocado", rotulo: curto(al.nome, 48), sub: [al.projetista, al.status].filter(Boolean).join(" · ") || undefined, ref: { tipo: "alocado", a: al } })

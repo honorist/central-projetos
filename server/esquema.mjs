@@ -31,7 +31,7 @@ const PROJETO = {
   alocadosIds: "string[]", centrosCusto: "string[]",
   // solicitações do Zeev ligadas à mão (o PEP no Zeev ainda é outro)
   zeevVinculados: "string[]",
-  // termos do GreenDocs ligados à mão (os antigos, sem o PEP ou de outro tipo de item): [{ tipo, docId, item, rev?, etapa?, concluido?, comQuem?, desde? }]
+  // termos do GreenDocs ligados à mão (os antigos, sem o PEP ou de outro tipo de item): [{ tipo, docId, item, rev?, etapa?, concluido?, comQuem?, desde?, ligadoEm? }]
   termosLigados: "termos",
   // report mensal: cliente que recebe e o cronograma (.mpp) do projeto
   clienteId: "string", cronograma: "string", pasta: "string", passagemImplantacao: "data",
@@ -84,7 +84,7 @@ function checar(campo, valor, regra) {
       if (!Array.isArray(valor)) return `${campo}: esperado lista de termos`
       for (const t of valor) {
         if (!t || typeof t !== "object" || !TIPOS_TERMO_LIGADO.includes(t.tipo) || !Number.isInteger(t.docId) || typeof t.item !== "string" || !t.item) return `${campo}: cada termo precisa de tipo (${TIPOS_TERMO_LIGADO.join(", ")}), docId e item`
-        for (const k of Object.keys(t)) if (!["tipo", "docId", "item", "rev", "etapa", "concluido", "comQuem", "desde", "proximo", "proximaEtapa", "proximoFim"].includes(k)) return `${campo}: campo desconhecido ${k}`
+        for (const k of Object.keys(t)) if (!["tipo", "docId", "item", "rev", "etapa", "concluido", "comQuem", "desde", "proximo", "proximaEtapa", "proximoFim", "ligadoEm"].includes(k)) return `${campo}: campo desconhecido ${k}`
       }
       return null
     }

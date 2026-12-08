@@ -63,9 +63,9 @@ describe("normalizar", () => {
     expect(s.itens[1]).toMatchObject({ diasParado: 1, novoParado: false, atrasoDias: 3 })
   })
 
-  it("GreenDocs: coleta só com comigo/termos mantém os documentos dos projetos da anterior", () => {
+  it("GreenDocs: coleta com o bloco C não coletado (marca do coletor) mantém os documentos dos projetos da anterior", () => {
     const anterior = { itens: [{ item: "PRJ-1", bloco: "C", etapa: "Emissão", diasParado: 9 }, { item: "T-1", bloco: "B" }] }
-    const s = normalizar("greendocs", { itens: [{ item: "T-2", bloco: "B", desde: "2026-10-20" }] }, anterior, "2026-10-21")
+    const s = normalizar("greendocs", { itens: [{ item: "T-2", bloco: "B", desde: "2026-10-20" }], blocoCNaoColetado: true }, anterior, "2026-10-21")
     expect(s.itens.map(i => i.item)).toEqual(["T-2", "PRJ-1"])
     const s2 = normalizar("greendocs", { itens: [{ item: "PRJ-2", bloco: "C" }] }, anterior, "2026-10-21")
     expect(s2.itens.map(i => i.item)).toEqual(["PRJ-2"])
@@ -225,10 +225,52 @@ describe("SAP: desde quando cada valor fica da coleta anterior (08/12/2026)", ()
   })
 })
 
-describe("SAP: a marca de valor mantido é por PEP, nunca na RC (08/12/2026)", () => {
-  it("RC relida (ME53N ou ME5A) não leva marca nenhuma para o snapshot", async () => {
-    const { normalizar } = await import("./gravar-snapshot.mjs")
-    const s = normalizar("sap", { peps: [], rcs: [{ rc: "1000000001", valor: "1,00", mantidoDesde: "2026-11-01" }] }, null, "2026-12-08")
-    expect(s.rcs[0]).not.toHaveProperty("mantidoDesde")
+describe("GreenDocs: o que vem reaproveitado da coleta anterior (08/12/2026)", () => {
+  it("dias parado sempre recalculados de 'desde': o número velho do item reaproveitado não vale", () => {
+    const s = normalizar("greendocs", { itens: [
+      { item: "000-201-00001", bloco: "C", etapa: "[DE] Emissão", desde: "2026-12-01", diasParado: 326, novoParado: true, atrasoDias: 40 },
+    ] }, { itens: [] }, "2026-12-08")
+    expect(s.itens[0]).toMatchObject({ desde: "2026-12-01", diasParado: 7 })
+    expect(s.itens[0].atrasoDias).toBeUndefined()
+  })
+  it("sem 'desde' (coleta antiga), fica o número que veio", () => {
+    const s = normalizar("greendocs", { itens: [{ item: "000-201-00002", bloco: "C", diasParado: 4 }] }, null, "2026-12-08")
+    expect(s.itens[0].diasParado).toBe(4)
+  })
+  it("bloco C vazio de verdade (todos fecharam): os documentos da anterior não voltam", () => {
+    const anterior = { itens: [{ item: "000-201-00003", bloco: "C", etapa: "[DE] Emissão", comQuem: "Pessoa Um" }] }
+    const s = normalizar("greendocs", { itens: [{ item: "000-U-XXX-0001", bloco: "B" }] }, anterior, "2026-12-08")
+    expect(s.itens.map(i => i.item)).toEqual(["000-U-XXX-0001"])
+  })
+  it("bloco C não coletado (marca explícita do coletor): os da anterior ficam, com data de mantido e prazo de 7 dias", () => {
+    const anterior = { itens: [
+      { item: "000-201-00003", bloco: "C", etapa: "[DE] Emissão" },
+      { item: "000-201-00004", bloco: "C", etapa: "[DE] Emissão", mantidoDesde: "2026-12-01" },
+    ] }
+    const s = normalizar("greendocs", { itens: [], blocoCNaoColetado: true }, anterior, "2026-12-08")
+    expect(s.itens.map(i => [i.item, i.mantidoDesde])).toEqual([["000-201-00003", "2026-12-08"]])
+    expect(s.alertas?.join(" ")).toMatch(/1 documento\(s\) mantido\(s\) há 7 dias ou mais saíram/)
+  })
+  it("a marca de mantido passa para o snapshot (a próxima rodada sabe desde quando)", () => {
+    const s = normalizar("greendocs", { itens: [{ item: "000-201-00005", bloco: "C", desde: "2026-12-01", mantidoDesde: "2026-12-05" }] }, null, "2026-12-08")
+    expect(s.itens[0].mantidoDesde).toBe("2026-12-05")
+  })
+})
+
+describe("SAP: a marca de RC mantida passa para o snapshot (08/12/2026)", () => {
+  it("mantidoDesde fica na RC", () => {
+    const s = normalizar("sap", { peps: [], rcs: [{ rc: "10001", valor: 1, mantidoDesde: "2026-12-05" }, { rc: "10002", valor: 1 }] }, null, "2026-12-08")
+    expect(s.rcs.map(r => r.mantidoDesde)).toEqual(["2026-12-05", undefined])
+  })
+})
+
+describe("bloco C não coletado com documentos de projeto fechado na entrada (08/12/2026, revisão)", () => {
+  it("o que já veio na entrada não é trocado pelo da anterior nem ganha marca de mantido", () => {
+    const anterior = { itens: [
+      { item: "000-201-00010", bloco: "C", etapa: "[DE] Emissão", mantidoDesde: "2026-11-20" },
+      { item: "000-201-00011", bloco: "C", etapa: "[DE] Emissão" },
+    ] }
+    const s = normalizar("greendocs", { itens: [{ item: "000-201-00010", bloco: "C", etapa: "[DE] Emissão" }], blocoCNaoColetado: true }, anterior, "2026-12-08")
+    expect(s.itens.map(i => [i.item, i.mantidoDesde])).toEqual([["000-201-00010", undefined], ["000-201-00011", "2026-12-08"]])
   })
 })

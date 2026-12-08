@@ -176,10 +176,21 @@ export function docsDoProjeto(p: Projeto, gd: Snapshots["greendocs"]): GdItem[] 
 /** Termos do ciclo do projeto (TAP, TRP/TRD, TEP) achados pelo PEP pai ou pelos filhos. */
 export function termosDoProjeto(p: Projeto, gd: Snapshots["greendocs"]): TermoProjeto[] {
   const peloPep = (gd?.termos ?? []).filter(t => pepPertence(t.pep, p))
-  // ligados à mão: a situação da coleta (quando ela já leu) vale mais que a guardada na hora de ligar
+  // ligados à mão: a situação da coleta (quando ela já leu) vale inteira, sem sobrar nada da guardada na hora de
+  // ligar. Sem a coleta (não leu há 7 dias e saiu), a guardada fica sem ninguém: só vale com a pessoa se foi ligado
+  // depois da última coleta (08/12/2026: aparecia para sempre com quem já tinha aprovado).
   const daColeta = new Map((gd?.termos ?? []).map(t => [t.docId, t]))
+  const coletadoEm = gd?.coletadoEm ?? ""
   const ligados = (p.termosLigados ?? []).filter(l => !peloPep.some(t => t.docId === l.docId))
-    .map(l => ({ ...l, concluido: !!l.concluido, ...daColeta.get(l.docId), pep: p.pep ?? "", tipo: l.tipo }))
+    .map((l): TermoProjeto => {
+      const lido = daColeta.get(l.docId)
+      if (lido) return { ...lido, pep: p.pep ?? "", tipo: l.tipo }
+      const { ligadoEm, ...guardado } = l
+      const recente = !!ligadoEm && ligadoEm > coletadoEm
+      return recente
+        ? { ...guardado, concluido: !!l.concluido, pep: p.pep ?? "", tipo: l.tipo }
+        : { tipo: l.tipo, item: l.item, rev: l.rev, docId: l.docId, etapa: l.etapa, concluido: !!l.concluido, pep: p.pep ?? "" }
+    })
   return [...peloPep, ...ligados]
 }
 

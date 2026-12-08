@@ -270,3 +270,24 @@ describe("realizado sem pedido (Termopares, 04/12/2026: US$ 392 no PEP e nenhuma
     expect(realSemPedido({ real: 5000, moeda: "BRL", pedidos: [] })).toBe(0)
   })
 })
+
+describe("termo ligado à mão (08/12/2026)", () => {
+  const l = { tipo: "TEP" as const, docId: 9, item: "000-U-XXX-0009", etapa: "Aprovação Adicional Gerentes", concluido: false, comQuem: "Pessoa Velha", desde: "2026-06-01", ligadoEm: "2026-11-01T10:00:00.000Z" }
+  const gd = (termos: unknown[], coletadoEm = "2026-12-08T08:00:00.000Z") => ({ data: "2026-12-08", coletadoEm, ok: true, itens: [], termos }) as unknown as Parameters<typeof termosDoProjeto>[1]
+  it("a coleta leu: vale só a situação dela, nada da guardada na hora de ligar", () => {
+    const t = termosDoProjeto(projeto({ pep: "504-E.99.9.00002", termosLigados: [l] }), gd([{ pep: "504-E.99.9.00001", tipo: "TEP", item: l.item, docId: 9, concluido: true, etapa: "TEP Finalizado" }]))
+    expect(t).toHaveLength(1)
+    expect(t[0]).toMatchObject({ concluido: true, etapa: "TEP Finalizado", tipo: "TEP" })
+    expect(t[0].comQuem).toBeUndefined()
+    expect(t[0].desde).toBeUndefined()
+  })
+  it("a coleta não trouxe (saiu por prazo): a situação guardada fica, mas sem ninguém", () => {
+    const [t] = termosDoProjeto(projeto({ pep: "504-E.99.9.00002", termosLigados: [l] }), gd([]))
+    expect(t).toMatchObject({ item: l.item, etapa: l.etapa, concluido: false })
+    expect(t.comQuem).toBeUndefined()
+  })
+  it("ligado depois da última coleta: mostra o que se viu na hora de ligar", () => {
+    const [t] = termosDoProjeto(projeto({ pep: "504-E.99.9.00002", termosLigados: [{ ...l, ligadoEm: "2026-12-08T09:00:00.000Z" }] }), gd([]))
+    expect(t.comQuem).toBe("Pessoa Velha")
+  })
+})

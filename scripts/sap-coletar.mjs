@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url"
 import { abrirSessoes, encerrar, garantirLogado, gravarChamadas, numSap, recomecarMotor, sessaoTravada } from "./sap-motor.mjs"
 import { DIR_LOGS } from "../server/log.mjs"
 import { STATUS_FECHADO } from "../server/projetos-ativos.mjs"
-import { alertaSumidos, conferirSumidos, listarSumidos, resumoSumidos } from "./sumidos.mjs"
+import { alertaSumidos, conferirSumidos, listarSumidos, resumoSumidos, semMarcaDeMantido } from "./sumidos.mjs"
 import { alvosComEscolhidos, lerContratosArquivoSync } from "../server/contratos-acompanhados.mjs"
 import { entregueDoHistorico, precisaMe23n, recalcularContrato, situacaoPedido, statusDeContrato } from "./pedido-situacao.mjs"
 import { pedidosDaListaMe2n, statusDaLista } from "./me2n-lista.mjs"
@@ -1040,7 +1040,8 @@ async function main(saida, args) {
       const rcs = (anterior.rcs ?? []).map(r => {
         const l = lidas.get(r.rc)
         if (!l) return r
-        return { ...r, liberadas: l.liberadas, pendentes: l.pendentes, aguardando: l.aguardando, ...(l.pedidos[0]?.pedido && !r.pedido ? { pedido: l.pedidos[0].pedido } : {}), conferidaEm: new Date().toISOString() }
+        // relida agora: a marca de mantida (lote sumido) sai (revisão 08/12/2026)
+        return { ...semMarcaDeMantido(r), liberadas: l.liberadas, pendentes: l.pendentes, aguardando: l.aguardando, ...(l.pedidos[0]?.pedido && !r.pedido ? { pedido: l.pedidos[0].pedido } : {}), conferidaEm: new Date().toISOString() }
       })
       const liberadas = rcs.filter(r => lidas.has(r.rc) && !r.pendentes?.length).length
       // e a liberação dos pedidos dessas RCs que ainda não está final (memorizado ou etapa pendente)
@@ -1221,6 +1222,9 @@ async function main(saida, args) {
       const pepsFalhou = peps.filter(p => !me5aOk.has(p))
       const semMe5a = rcsMantidasSemMe5a(anterior, rcsSaida, pepsFalhou, [...me5aOk], mantidoDesde, hojeISO)
       rcsSaida.push(...semMe5a.ficam)
+      // a marca por RC é só do lote sumido conferido abaixo (que a traz do anterior); as demais vieram da ME5A ou
+      // ficam por outra regra com prazo próprio, e uma marca velha faria a RC sair na 1ª vez que sumisse (revisão 08/12/2026)
+      for (let i = 0; i < rcsSaida.length; i++) rcsSaida[i] = semMarcaDeMantido(rcsSaida[i])
       for (const f of semMe5a.porPep.filter(x => x.rcs)) {
         alerta(f.vencido
           ? `ME5A de ${f.pep} sem leitura desde ${diaMes(f.desde)} (mais de ${DIAS_MANTIDO} dias): ${f.rcs} RC(s) dele saíram da Central até a ME5A voltar (${semMe5a.sairam.filter(r => debaixoDe(r.pep, [f.pep])).map(r => r.rc).join(", ")})`

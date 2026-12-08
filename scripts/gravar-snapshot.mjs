@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url"
 import { criarArmazem, FONTES, gravarAtomico, gravarRotinaPorFonte } from "../server/armazem.mjs"
 import { ptax } from "../server/series.mjs"
 import { foraDaColeta } from "./zeev-coletar.mjs"
+import { DIAS_MANTIDO, prazoDosMantidos } from "./sumidos.mjs"
 import { escaparRegex, obterConfig, primeiroNome, semAcento } from "../server/config.mjs"
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
@@ -108,6 +109,8 @@ export function normalizar(fonte, bruto, anterior, hoje) {
         eliminada: !!r.eliminada,
         aguardando: r.aguardando || undefined,
         liberadaDesdeOntem: !!antes && antes.length > 0 && pendentes.length === 0,
+        // RC mantida da coleta anterior sem confirmação: desde quando (08/12/2026, sai depois de 7 dias)
+        ...(r.mantidoDesde ? { mantidoDesde: r.mantidoDesde } : {}),
       }
     })
     const num = v => (v === undefined || v === null || v === "" ? undefined : numeroBR(v))
@@ -140,16 +143,26 @@ export function normalizar(fonte, bruto, anterior, hoje) {
 
   if (fonte === "greendocs") {
     const antes = new Map((anterior?.itens ?? []).map(d => [chaveDoc(d), d]))
-    // a coleta via Claude só traz "comigo" e "termos" (A/B); os documentos dos projetos (C)
-    // vêm do greendocs-projetos.mjs. Entrada sem nenhum C mantém os C da coleta anterior.
-    // saída sem "itens" (coleta só do Status Engenharia): ficam todos os documentos da anterior
+    // saída sem "itens" (coleta só do Status Engenharia): ficam todos os documentos da anterior.
+    // Os documentos dos projetos (C) da anterior só voltam com a marca explícita do coletor "blocoCNaoColetado"
+    // (08/12/2026): antes qualquer entrada sem C reinjetava os C velhos para sempre, mesmo quando todos tinham
+    // fechado. Voltam com mantidoDesde e, mantidos há 7 dias, saem com alerta.
     const brutos = bruto.itens ?? anterior?.itens ?? []
-    const semC = !brutos.some(d => d.bloco === "C")
-    const entrada = semC ? [...brutos, ...(anterior?.itens ?? []).filter(d => d.bloco === "C")] : brutos
+    const alertasC = []
+    let entrada = brutos
+    if (bruto.itens && bruto.blocoCNaoColetado === true) {
+      // os C que já vieram na entrada (projetos fechados, que ficam de vez) não são trocados nem marcados (revisão 08/12/2026)
+      const naEntrada = new Set(brutos.map(chaveDoc))
+      const { ficam, vencidos } = prazoDosMantidos((anterior?.itens ?? []).filter(d => d.bloco === "C" && !naEntrada.has(chaveDoc(d))), hoje)
+      entrada = [...brutos, ...ficam]
+      if (vencidos.length) alertasC.push(`GreenDocs: ${vencidos.length} documento(s) mantido(s) há ${DIAS_MANTIDO} dias ou mais saíram da lista (documentos dos projetos não coletados)`)
+    }
     const itens = entrada.map(d => {
       const desde = dataISO(d.desde)
       const prazo = dataISO(d.prazo)
-      const diasParado = d.diasParado !== undefined ? Number(d.diasParado) : desde ? dias(desde, hoje) : undefined
+      // dias parado sempre de "desde" (08/12/2026): item reaproveitado da coleta anterior trazia o número velho
+      // (desde 01/12 com 326 dias). Sem "desde" (coleta antiga), fica o número que veio.
+      const diasParado = desde ? dias(desde, hoje) : d.diasParado !== undefined ? Number(d.diasParado) : undefined
       const item = {
         projeto: d.projeto, agrupamento: d.agrupamento, item: String(d.item).trim(), rev: d.rev !== undefined ? String(d.rev) : undefined,
         titulo: d.titulo, disciplina: d.disciplina, fornecedor: d.fornecedor, tipo: d.tipo, etapa: d.etapa, comQuem: d.comQuem,
@@ -157,6 +170,8 @@ export function normalizar(fonte, bruto, anterior, hoje) {
         bloco: d.bloco || blocoProvavel(d), empresa: d.empresa || undefined, criador: d.criador || undefined, concluido: !!d.concluido,
         // quem já mexeu no documento (organograma do projeto, 29/11/2026)
         ...(Array.isArray(d.participantes) && d.participantes.length ? { participantes: d.participantes } : {}),
+        // mantido da coleta anterior sem confirmação: desde quando (08/12/2026)
+        ...(d.mantidoDesde ? { mantidoDesde: d.mantidoDesde } : {}),
       }
       const velho = antes.get(chaveDoc(item))
       item.novoParado = (diasParado ?? 0) >= 7 && (!velho || (velho.diasParado ?? 0) < 7)
@@ -175,8 +190,9 @@ export function normalizar(fonte, bruto, anterior, hoje) {
       for (const p of lista) if (!m.has(p.nome)) m.set(p.nome, p)
       participantesConcluidos[gd] = [...m.values()]
     }
+    const alertas = [...(bruto.alertas ?? []), ...alertasC]
     return {
-      ...base, itens, termos, ...(statusEquipe ? { statusEquipe } : {}), ...(bruto.alertas?.length ? { alertas: bruto.alertas } : {}),
+      ...base, itens, termos, ...(statusEquipe ? { statusEquipe } : {}), ...(alertas.length ? { alertas } : {}),
       ...(catalogoGd ? { catalogoGd } : {}), ...(Object.keys(participantesConcluidos).length ? { participantesConcluidos } : {}),
     }
   }

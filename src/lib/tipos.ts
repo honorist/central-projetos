@@ -606,6 +606,8 @@ export interface GdItem {
   concluido?: boolean
   /** quem já mexeu no documento (histórico), com a empresa pela etapa (29/11/2026) */
   participantes?: { nome: string; empresa: string }[]
+  /** mantido da coleta anterior sem confirmação desde esta data (AAAA-MM-DD); sai depois de 7 dias (08/12/2026) */
+  mantidoDesde?: string
 }
 
 /** Termo do ciclo do projeto no GreenDocs, achado pelo PEP (abertura, recebimento, encerramento). */
@@ -627,9 +629,14 @@ export interface TermoProjeto {
   /** SM: tudo o que foi preenchido no formulário (lido na coleta só quando a SM muda; 29/11/2026) */
   campos?: Record<string, string>
   camposLidosEm?: string
+  /** SM: campos mantidos da coleta anterior (a releitura falhou) desde esta data; saem depois de 7 dias (08/12/2026) */
+  camposMantidosDesde?: string
+  /** mantido da coleta anterior sem confirmação desde esta data (AAAA-MM-DD); sai depois de 7 dias (08/12/2026) */
+  mantidoDesde?: string
 }
 
-export type TermoLigado = Omit<TermoProjeto, "pep" | "concluido"> & { concluido?: boolean }
+/** ligadoEm (ISO, 08/12/2026): a situação guardada só vale com a pessoa até a coleta seguinte ler o termo. */
+export type TermoLigado = Omit<TermoProjeto, "pep" | "concluido"> & { concluido?: boolean; ligadoEm?: string }
 
 export interface SnapshotGreendocs extends SnapshotBase {
   itens: GdItem[]

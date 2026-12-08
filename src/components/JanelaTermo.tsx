@@ -73,7 +73,7 @@ function LigarTermo({ projetoId, sigla, titulo }: { projetoId: string; sigla: Si
   }
   const ligar = async (d: Achado) => {
     if (!projeto) return
-    const novo: TermoLigado = { tipo: sigla, docId: d.docId, item: d.item, ...(d.rev ? { rev: d.rev } : {}), ...(d.etapa ? { etapa: d.etapa } : {}), concluido: d.concluido, ...(d.comQuem ? { comQuem: d.comQuem } : {}), ...(d.desde ? { desde: d.desde } : {}), ...(d.proximo ? { proximo: d.proximo } : {}), ...(d.proximaEtapa ? { proximaEtapa: d.proximaEtapa } : {}), ...(d.proximoFim ? { proximoFim: true } : {}) }
+    const novo: TermoLigado = { tipo: sigla, docId: d.docId, item: d.item, ...(d.rev ? { rev: d.rev } : {}), ...(d.etapa ? { etapa: d.etapa } : {}), concluido: d.concluido, ...(d.comQuem ? { comQuem: d.comQuem } : {}), ...(d.desde ? { desde: d.desde } : {}), ...(d.proximo ? { proximo: d.proximo } : {}), ...(d.proximaEtapa ? { proximaEtapa: d.proximaEtapa } : {}), ...(d.proximoFim ? { proximoFim: true } : {}), ligadoEm: new Date().toISOString() }
     const lista = [...(projeto.termosLigados ?? []).filter(x => x.docId !== d.docId), novo]
     if (await salvar("projetos", { ...projeto, termosLigados: lista })) {
       toast.success(`${d.item} ligado como ${sigla} de ${projeto.nome}`)

@@ -43,3 +43,9 @@ describe("campos do GreenDocs no organograma (29/11/2026)", () => {
     expect(validarProjeto({ nome: "P", equipe: [{ pessoaId: "p1", origem: "outra" }] })).toMatch(/origem/)
   })
 })
+
+describe("termo ligado à mão guarda quando foi ligado (08/12/2026)", () => {
+  it("aceita ligadoEm", () => {
+    expect(validarProjeto({ nome: "P", termosLigados: [{ tipo: "TEP", docId: 9, item: "000-U-XXX-0009", ligadoEm: "2026-12-08T09:00:00.000Z" }] })).toBeNull()
+  })
+})

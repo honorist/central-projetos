@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest"
 
 // Módulos do servidor/scripts que importam src/regras, com caminho relativo à raiz do repositório.
 // As próximas mudanças acrescentam aqui o seu caminho.
-const MODULOS_SERVIDOR_COM_REGRAS = ["server/series.mjs", "scripts/zeev-coletar.mjs", "server/zeev-compra.mjs", "server/esquema.mjs"]
+const MODULOS_SERVIDOR_COM_REGRAS = ["server/series.mjs", "scripts/zeev-coletar.mjs", "server/zeev-compra.mjs", "server/esquema.mjs", "scripts/greendocs-projetos.mjs"]
 
 const RAIZ = path.resolve(import.meta.dirname, "..")
 
@@ -24,5 +24,5 @@ describe("subida no Node dos módulos que importam src/regras", () => {
       expect(r.status, `${rel}: ${r.stderr}`).toBe(0)
       expect(r.stderr, rel).not.toMatch(/ERR_/)
     }
-  })
+  }, 120000) // um processo do Node por módulo: com a suíte inteira rodando, passa dos 5 s padrão (08/12/2026)
 })

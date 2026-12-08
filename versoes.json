@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.13.3",
+    "data": "2026-12-08",
+    "titulo": "Termo finalizado não aparece mais como pendência de quem já aprovou",
+    "itens": [
+      "Termos e documentos do GreenDocs não mostram mais como pendente uma etapa que ficou esquecida aberta numa revisão antiga: vale só a revisão atual.",
+      "Documento ou termo já liberado, aprovado, finalizado, cancelado, obsoleto, para informação ou migrado para o Meridian não aparece mais parado com ninguém, nem no mapa de calor.",
+      "Termo finalizado aparece aprovado também no cabeçalho do projeto e no mapa mental, como na tela Hoje.",
+      "Item que a coleta não conseguiu confirmar fica no máximo 7 dias como estava; depois sai da lista e o aviso diz isso (GreenDocs, RCs, Alocados e EngV10).",
+      "Dias parado de documento são sempre contados a partir da data da etapa, sem números velhos de coletas anteriores.",
+      "Termo ligado à mão que a coleta não leu deixa de aparecer com a pessoa guardada na hora de ligar."
+    ]
+  },
+  {
     "versao": "0.13.2",
     "data": "2026-12-08",
     "titulo": "SAP que cai no começo da coleta recomeça na hora",

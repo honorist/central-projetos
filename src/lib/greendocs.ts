@@ -2,6 +2,7 @@
 // e o mapa de documentos parados por pessoa e etapa.
 
 import type { GdItem } from "./tipos"
+import { docPendente } from "../regras/documentos.ts"
 
 // A regra de etapa encerrada mora em src/regras/documentos.ts (tela e servidor usam a mesma, 07/12/2026).
 export { etapaEncerrada } from "../regras/documentos.ts"
@@ -38,14 +39,14 @@ export function retrabalhoPorEmpresa(itens: GdItem[]): Retrabalho[] {
 
 export interface MapaParados { pessoas: string[]; etapas: string[]; celula: (pessoa: string, etapa: string) => { n: number; maxDias: number } | undefined }
 
-/** Pessoa x etapa: quantos documentos parados e o mais antigo, para o mapa de calor. */
+/** Pessoa x etapa: quantos documentos parados e o mais antigo, para o mapa de calor. Etapa final não conta (08/12/2026). */
 export function mapaParados(itens: GdItem[], minDias = 1): MapaParados {
   const m = new Map<string, { n: number; maxDias: number }>()
   const totalPessoa = new Map<string, number>()
   const etapas = new Set<string>()
   for (const i of itens) {
     const d = i.diasParado ?? 0
-    if (d < minDias || i.concluido || !i.comQuem) continue
+    if (d < minDias || !docPendente(i) || !i.comQuem) continue
     const etapa = (i.etapa ?? "?").replace(/^Aprovação Adicional /i, "Aprovação ")
     const k = `${i.comQuem}|${etapa}`
     const c = m.get(k) ?? { n: 0, maxDias: 0 }

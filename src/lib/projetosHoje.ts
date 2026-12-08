@@ -10,6 +10,7 @@ import { LIMITES_SAUDE, piorCor, saudeProjeto, type CorSaude, type SaudeProjeto 
 import { docsDoProjeto, docsParados, financeiroDoProjeto, tarefaAtrasada, termosDoProjeto, zeevDoProjeto } from "./vinculos"
 import { emUsd, somaUsd } from "./format"
 import { curvaDoProjeto, previsaoEstouro } from "./sap-serie"
+import { termoAprovado } from "../regras/documentos.ts"
 
 const PESO: Record<CorSaude, number> = { cinza: 0, verde: 1, amarelo: 2, vermelho: 3 }
 
@@ -56,8 +57,8 @@ export interface IndicadoresHoje {
   carteira: { orcamento: number; realizado: number; compromissado: number; foraDaSoma: number }
 }
 
-/** Termo aprovado: marcado concluído ou etapa Finalizado/Aprovado/Concluído (e Liberado/Migrado para o Meridian, fim de fluxo dos termos antigos). */
-export const termoAprovado = (t: Pick<TermoProjeto, "concluido" | "etapa">) => !!t.concluido || /Finaliz|Aprovad|Conclu|Liberad|Migrad/i.test(t.etapa ?? "")
+// Termo aprovado: a regra mora em src/regras/documentos.ts (cabeçalho e mapa mental usam a mesma, 08/12/2026).
+export { termoAprovado } from "../regras/documentos.ts"
 
 export { projetoAtivo }
 
