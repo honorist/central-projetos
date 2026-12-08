@@ -30,6 +30,12 @@ describe("orquestrador", () => {
     expect(e.etapas).toEqual({ carteira: 12345, me53n: 678 })
   })
 
+  it("coletor que recomeça (SAP, 08/12/2026): 'ALERTAS ZERADOS' descarta os alertas da tentativa anterior", () => {
+    const e = { alertas: [] }
+    lerLinhas("ALERTA: o SAP travou\nALERTAS ZERADOS\nALERTA: carteira de A não lida", e)
+    expect(e.alertas).toEqual(["carteira de A não lida"])
+  })
+
   it("fora do Windows: passos de pasta do OneDrive saem, SAP e Outlook ficam fora das rodadas e pulam com motivo", () => {
     const zeev = passosNaPlataforma(TAREFAS.zeev.passos(), "linux").map(p => path.basename(String(p.args[0])))
     expect(zeev).toEqual(["zeev-coletar.mjs", "gravar-snapshot.mjs"])

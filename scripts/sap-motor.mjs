@@ -197,6 +197,14 @@ export function encerrarMotores(sessao) {
 }
 process.on("exit", () => encerrarMotores())
 
+/** Antes de recomeçar a coleta depois que o SAP caiu (08/12/2026): fecha os motores e esquece as janelas presas da tentativa anterior. */
+export function recomecarMotor() {
+  encerrarMotores()
+  TRAVADAS.clear()
+  // as chamadas da 1ª tentativa já foram gravadas no fim dela (gravarChamadas): a 2ª grava só as suas
+  CHAMADAS.length = 0
+}
+
 function desligarVivo(motivo) {
   if (!MOTOR_VIVO.ligado) return
   MOTOR_VIVO.ligado = false

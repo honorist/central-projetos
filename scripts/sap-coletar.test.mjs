@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { DIAS_FALHA, DIAS_PARTIDAS, falhaVigente, podePularPartidas, realSemPedidos, rcsPorContratoDoAlv, contratosDoZeev, colunasDaGrade, linhaDaRc, pedidosParaVerificarTodos, rcsDaMe5a, sapCaiu, itensDaMe2n, limparTextoRc, linhaDoLayout, montarContratos, montarRcs, partesDaColeta, pedidosDasPartidas, pepsParaColetar, rcEmLiberacao, usdPlausivel, nomesDosFornecedores, codigosSemNome, contratosDoZeevOuAnteriores } from "./sap-coletar.mjs"
+import { DIAS_FALHA, DIAS_PARTIDAS, falhaVigente, podePularPartidas, realSemPedidos, rcsPorContratoDoAlv, contratosDoZeev, colunasDaGrade, linhaDaRc, pedidosParaVerificarTodos, rcsDaMe5a, sapCaiu, MSG_SAP_CAIU, itensDaMe2n, limparTextoRc, linhaDoLayout, montarContratos, montarRcs, partesDaColeta, pedidosDasPartidas, pepsParaColetar, rcEmLiberacao, recomecaDepoisDaQueda, usdPlausivel, nomesDosFornecedores, codigosSemNome, contratosDoZeevOuAnteriores } from "./sap-coletar.mjs"
 
 describe("partes da coleta do SAP (botões)", () => {
   it("sem --so lê tudo; cada parte só a dela", () => {
@@ -291,6 +291,12 @@ describe("SAP fechado no meio da coleta (05/11/2026: gravou 20 RCs e 23 pedidos 
     expect(sapCaiu(["contrato 4699999003 (TAU MONTAGENS): sem autorização na ME33K", "111 pedido(s) ficaram para a próxima coleta (ME23N passou de 12 min)"])).toBe(false)
     expect(sapCaiu([])).toBe(false)
   })
+  it("SAP caiu e nada foi gravado: recomeça uma vez na hora, não duas (08/12/2026)", () => {
+    const caiu = new Error(MSG_SAP_CAIU)
+    expect(recomecaDepoisDaQueda(caiu, false)).toBe(true)
+    expect(recomecaDepoisDaQueda(caiu, true)).toBe(false)
+    expect(recomecaDepoisDaQueda(new Error("Ainda não há coleta completa do SAP"), false)).toBe(false)
+  })
 })
 
 describe("assinatura do layout (colunas da grade principal, na ordem)", () => {
@@ -542,5 +548,56 @@ describe("mesmo pedido em vários PEPs (07/12/2026)", () => {
     const a = { pedido: "3500000001", pep: "504-E.99.9.00010" }, b = { pedido: "3500000001", pep: "504-M.99.9.00018" }
     expect(chavePedido(a)).not.toBe(chavePedido(b))
     expect(new Map([a, b].map(p => [chavePedido(p), p])).size).toBe(2)
+  })
+})
+
+import { DIAS_MANTIDO, alertaCarteiraMantida, manterAnterior, rcsMantidasSemMe5a } from "./sap-coletar.mjs"
+
+describe("valor mantido da coleta anterior tem prazo (08/12/2026)", () => {
+  it("guarda desde quando fica o anterior; passou de 7 dias, vence", () => {
+    const m = {}
+    expect(manterAnterior(m, "me5a:A", "2026-12-08")).toEqual({ desde: "2026-12-08", vencido: false })
+    expect(m).toEqual({ "me5a:A": "2026-12-08" })
+    expect(manterAnterior({ "me5a:A": "2026-12-01" }, "me5a:A", "2026-12-08").vencido).toBe(false)
+    expect(manterAnterior({ "me5a:A": "2026-11-30" }, "me5a:A", "2026-12-08")).toEqual({ desde: "2026-11-30", vencido: true })
+    expect(DIAS_MANTIDO).toBe(7)
+  })
+  it("ME5A falhou: as RCs do PEP ficam até 7 dias; depois saem; ME5A que voltou limpa a marca", () => {
+    const anterior = { rcs: [{ rc: "1", pep: "A.1" }, { rc: "2", pep: "B" }, { rc: "3", pep: "C" }, { rc: "4", pep: "D" }] }
+    const mantidoDesde = { "me5a:A": "2026-12-05", "me5a:C": "2026-11-20", "me5a:D": "2026-11-01" }
+    const r = rcsMantidasSemMe5a(anterior, [], ["A", "B", "C"], ["D"], mantidoDesde, "2026-12-08")
+    expect(r.ficam.map(x => x.rc)).toEqual(["1", "2"])
+    expect(r.sairam.map(x => x.rc)).toEqual(["3"])
+    expect(r.porPep).toEqual([
+      { pep: "A", desde: "2026-12-05", vencido: false, rcs: 1 },
+      { pep: "B", desde: "2026-12-08", vencido: false, rcs: 1 },
+      { pep: "C", desde: "2026-11-20", vencido: true, rcs: 1 },
+    ])
+    expect(mantidoDesde).toEqual({ "me5a:A": "2026-12-05", "me5a:B": "2026-12-08", "me5a:C": "2026-11-20" })
+  })
+  it("carteira não lida: o aviso diz desde quando; passou de 7 dias, diz que o valor não é de hoje", () => {
+    const m = { "carteira:B": "2026-11-20" }
+    expect(alertaCarteiraMantida("A", m, "2026-12-08")).toBe("carteira de A não lida; mantido o valor anterior (sem leitura desde 08/12)")
+    expect(m["carteira:A"]).toBe("2026-12-08")
+    expect(alertaCarteiraMantida("B", m, "2026-12-08")).toMatch(/^carteira de B sem leitura desde 20\/11 \(mais de 7 dias\): os valores dele na Central não são de hoje/)
+  })
+})
+
+import { podarMantidos } from "./sap-coletar.mjs"
+
+describe("marcas de valor mantido de PEP que saiu da rodada (08/12/2026)", () => {
+  it("só ficam as dos PEPs lidos nesta rodada", () => {
+    const m = { "me5a:A": "2026-12-01", "carteira:A": "2026-12-02", "me5a:X": "2026-10-01", "carteira:Y": "2026-10-01" }
+    podarMantidos(m, ["A", "B"])
+    expect(m).toEqual({ "me5a:A": "2026-12-01", "carteira:A": "2026-12-02" })
+  })
+})
+
+describe("RC mantida por ME5A falhada não ganha marca própria (08/12/2026)", () => {
+  it("a data fica só no mapa por PEP", () => {
+    const m = {}
+    const r = rcsMantidasSemMe5a({ rcs: [{ rc: "1", pep: "A" }] }, [], ["A"], [], m, "2026-12-08")
+    expect(r.ficam[0]).toEqual({ rc: "1", pep: "A" })
+    expect(m).toEqual({ "me5a:A": "2026-12-08" })
   })
 })

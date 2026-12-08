@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.13.2",
+    "data": "2026-12-08",
+    "titulo": "SAP que cai no começo da coleta recomeça na hora",
+    "itens": [
+      "Quando o SAP cai logo no começo da coleta e nada foi gravado, a Central entra de novo no SAP e recomeça na hora, uma vez, em vez de esperar 10 minutos.",
+      "Quando o SAP não deixa ler as RCs ou a carteira de um PEP, a Central guarda o último valor por até 7 dias e avisa desde quando; depois disso as RCs desse PEP saem da lista de pendentes e o aviso da carteira diz que os valores não são de hoje."
+    ]
+  },
+  {
     "versao": "0.13.1",
     "data": "2026-12-08",
     "titulo": "Regras da tela e do servidor num lugar só",

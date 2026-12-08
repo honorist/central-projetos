@@ -214,3 +214,21 @@ describe("Rainbow: um contrato só mesclado no snapshot (07/12/2026)", () => {
     expect(cheio.contratos).toEqual([{ contrato: "1" }])
   })
 })
+
+describe("SAP: desde quando cada valor fica da coleta anterior (08/12/2026)", () => {
+  it("vem da coleta quando ela traz; senão fica o da anterior", async () => {
+    const { normalizar } = await import("./gravar-snapshot.mjs")
+    const anterior = { rcs: [], mantidoDesde: { "me5a:A": "2026-12-01" } }
+    expect(normalizar("sap", { peps: [], rcs: [], mantidoDesde: {} }, anterior, "2026-12-08").mantidoDesde).toEqual({})
+    expect(normalizar("sap", { peps: [], rcs: [] }, anterior, "2026-12-08").mantidoDesde).toEqual(anterior.mantidoDesde)
+    expect(normalizar("sap", { peps: [], rcs: [] }, null, "2026-12-08")).not.toHaveProperty("mantidoDesde")
+  })
+})
+
+describe("SAP: a marca de valor mantido é por PEP, nunca na RC (08/12/2026)", () => {
+  it("RC relida (ME53N ou ME5A) não leva marca nenhuma para o snapshot", async () => {
+    const { normalizar } = await import("./gravar-snapshot.mjs")
+    const s = normalizar("sap", { peps: [], rcs: [{ rc: "1000000001", valor: "1,00", mantidoDesde: "2026-11-01" }] }, null, "2026-12-08")
+    expect(s.rcs[0]).not.toHaveProperty("mantidoDesde")
+  })
+})

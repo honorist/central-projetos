@@ -133,7 +133,9 @@ export function normalizar(fonte, bruto, anterior, hoje) {
     const partidasLidasEm = bruto.partidasLidasEm ?? anterior?.partidasLidasEm
     // liberação de cada pedido das RCs (ME23N: memorizado, etapas feitas e pendentes): memória entre coletas
     const liberacaoPedidos = bruto.liberacaoPedidos ?? anterior?.liberacaoPedidos
-    return { ...base, peps, rcs, pedidos, ...(contratos ? { contratos } : {}), ...(statusPedidos ? { statusPedidos } : {}), ...(liberacaoPedidos ? { liberacaoPedidos } : {}), ...(pepsLidosEm ? { pepsLidosEm } : {}), ...(falhasSap ? { falhasSap } : {}), ...(partidasLidasEm ? { partidasLidasEm } : {}) }
+    // desde quando a carteira ou a ME5A de cada PEP ficou a da coleta anterior (prazo de 7 dias, 08/12/2026)
+    const mantidoDesde = bruto.mantidoDesde ?? anterior?.mantidoDesde
+    return { ...base, peps, rcs, pedidos, ...(contratos ? { contratos } : {}), ...(statusPedidos ? { statusPedidos } : {}), ...(liberacaoPedidos ? { liberacaoPedidos } : {}), ...(pepsLidosEm ? { pepsLidosEm } : {}), ...(falhasSap ? { falhasSap } : {}), ...(partidasLidasEm ? { partidasLidasEm } : {}), ...(mantidoDesde ? { mantidoDesde } : {}) }
   }
 
   if (fonte === "greendocs") {

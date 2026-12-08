@@ -5,7 +5,7 @@
 // termina, e no fim da rodada os alertas de todos vão juntos para o rotina.json.
 // Tarefas avulsas (Status Engenharia) só rodam pelo botão delas e não entram no "tudo".
 // Os coletores avisam o andamento com linhas "PROGRESSO feito/total texto" e os
-// problemas com linhas "ALERTA: texto".
+// problemas com linhas "ALERTA: texto"; a linha "ALERTAS ZERADOS" (coletor que recomeçou do zero) descarta os de antes.
 // Servidor fora do Windows (Railway): CENTRAL_COLETA_SERIAL=1 põe todas na mesma fila (uma por
 // vez, menos memória); SAP, Outlook e os passos de pasta do OneDrive não rodam lá.
 
@@ -384,6 +384,8 @@ export function lerLinhas(texto, e) {
   for (const l of texto.split(/\r?\n/)) {
     const p = /^PROGRESSO\s+(\d+)\/(\d+)\s*(.*)$/.exec(l.trim())
     if (p) e.progresso = { feito: Number(p[1]), total: Number(p[2]), texto: p[3] }
+    // coletor que recomeçou do zero (SAP caiu no começo, 08/12/2026): os alertas da tentativa anterior não valem
+    if (/^ALERTAS ZERADOS$/.test(l.trim())) e.alertas.length = 0
     const a = /^ALERTA:\s*(.+)$/.exec(l.trim())
     if (a && !e.alertas.includes(a[1])) e.alertas.push(a[1])
     const t = /^ETAPA\s+(\S+)\s+(\d+)\b/.exec(l.trim())

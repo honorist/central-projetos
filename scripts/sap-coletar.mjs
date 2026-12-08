@@ -13,7 +13,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { abrirSessoes, encerrar, garantirLogado, gravarChamadas, numSap, sessaoTravada } from "./sap-motor.mjs"
+import { abrirSessoes, encerrar, garantirLogado, gravarChamadas, numSap, recomecarMotor, sessaoTravada } from "./sap-motor.mjs"
 import { DIR_LOGS } from "../server/log.mjs"
 import { STATUS_FECHADO } from "../server/projetos-ativos.mjs"
 import { alertaSumidos, conferirSumidos, listarSumidos, resumoSumidos } from "./sumidos.mjs"
@@ -32,7 +32,11 @@ const ME23N_MAX_MS = Number(process.env.SAP_ME23N_MAX_MIN ?? 12) * 60000
 // "Verificar todos" e a verificação completa do projeto não têm o prazo da ME23N, mas a Central encerra
 // a coleta aos 30 min e aí nada era gravado (05/11/2026: 47 de 150 pedidos lidos e perdidos). Elas param
 // aos 25 min desde o início, gravam o que leram e o resto vai no próximo clique (o já lido não volta).
+// O prazo conta do início do processo, não da tentativa (08/12/2026): o orquestrador mata o processo aos
+// 30 min, então a 2ª tentativa (SAP caiu no começo) não ganha prazo novo, senão seria morta sem gravar.
 const INICIO_MS = Date.now()
+// início da tentativa (1ª ou a que recomeçou): só para o registro das chamadas ao motor
+let inicioTentativa = INICIO_MS
 const PRAZO_TOTAL_MS = Number(process.env.SAP_PRAZO_TOTAL_MIN ?? 25) * 60000
 const COLS_CARTEIRA = ["orcamento", "real", "compromisso", "planres", "disposto", "disponivel"]
 const ALERTAS = []
@@ -387,7 +391,14 @@ const me2nPedido = (s, pedido) => me2n(s, { pedido })
  * 23 pedidos no lugar de 27 e 33). Aí a coleta não vale: sai com erro e fica a anterior. Exportado para teste.
  */
 export const sapCaiu = alertas => alertas.some(a => /n[aã]o existe mais|nenhuma sess[aã]o sap logada|o SAP travou|janela do SAP travada/i.test(a))
-const MSG_SAP_CAIU = "o SAP travou ou foi fechado no meio da coleta; nada foi gravado e fica a coleta anterior (a Central tenta de novo sozinha em 10 min)"
+export const MSG_SAP_CAIU = "o SAP travou ou foi fechado no meio da coleta; nada foi gravado e fica a coleta anterior (a Central tenta de novo sozinha em 10 min)"
+
+/**
+ * O SAP caiu no meio e nada foi gravado (08/12/2026: duas coletas seguidas perderam o SAP Logon logo depois
+ * do login, de manhã): a coleta fecha o que abriu, loga de novo e recomeça na hora, uma vez só, em vez de
+ * esperar a nova tentativa de 10 min. Exportado para teste.
+ */
+export const recomecaDepoisDaQueda = (erro, jaRecomecou) => !jaRecomecou && erro?.message === MSG_SAP_CAIU
 
 /**
  * Abrangência da lista que a ME2N abre por padrão (ZBEST em 06/11/2026): a grade (ALV) de me2n depende
@@ -864,6 +875,57 @@ export function rcsDePepsSemMe5a(anterior, rcsAgora, pepsFalhou) {
   return (anterior?.rcs ?? []).filter(r => !ja.has(r.rc) && debaixoDe(r.pep, pepsFalhou))
 }
 
+/**
+ * Valor que fica da coleta anterior porque a leitura falhou tem prazo (08/12/2026): mantidoDesde guarda,
+ * por chave ("me5a:<PEP>", "carteira:<PEP>"), o 1º dia em que ficou o anterior; a leitura que dá certo apaga.
+ * Passados 7 dias o valor não é mais mostrado como atual. Antes ficava para sempre.
+ */
+export const DIAS_MANTIDO = 7
+
+/** Marca (se ainda não marcado) desde quando o valor de `chave` fica o anterior e diz se já venceu. Exportado para teste. */
+export function manterAnterior(mantidoDesde, chave, hojeISO, dias = DIAS_MANTIDO) {
+  mantidoDesde[chave] ??= hojeISO
+  const desde = mantidoDesde[chave]
+  return { desde, vencido: desde < maisDias(hojeISO, -dias) }
+}
+
+/**
+ * RCs dos PEPs cuja ME5A falhou (08/12/2026): ficam as da coleta anterior até 7 dias desde a 1ª falha
+ * seguida; depois saem (RC que ninguém consegue ver no SAP não fica como pendente para sempre). Quando a
+ * ME5A volta, a RC vem de novo dela. pepsOk = PEPs com a ME5A lida agora (a marca deles sai). Exportado para teste.
+ */
+export function rcsMantidasSemMe5a(anterior, rcsAgora, pepsFalhou, pepsOk, mantidoDesde, hojeISO) {
+  for (const p of pepsOk) delete mantidoDesde[`me5a:${p}`]
+  const ficam = [], sairam = [], porPep = [], vistas = new Set()
+  for (const pep of pepsFalhou) {
+    const rcs = rcsDePepsSemMe5a(anterior, rcsAgora, [pep]).filter(r => !vistas.has(r.rc))
+    for (const r of rcs) vistas.add(r.rc)
+    const m = manterAnterior(mantidoDesde, `me5a:${pep}`, hojeISO)
+    ;(m.vencido ? sairam : ficam).push(...rcs)
+    porPep.push({ pep, ...m, rcs: rcs.length })
+  }
+  return { ficam, sairam, porPep }
+}
+
+/**
+ * Só ficam as marcas dos PEPs desta rodada (08/12/2026): PEP que saiu dos projetos ou ficou parado não deixa
+ * marca velha (voltando a falhar mais tarde, o prazo de 7 dias começa de novo). Exportado para teste.
+ */
+export function podarMantidos(mantidoDesde, pepsLidos) {
+  const lidos = new Set(pepsLidos)
+  for (const k of Object.keys(mantidoDesde)) if (!lidos.has(k.slice(k.indexOf(":") + 1))) delete mantidoDesde[k]
+  return mantidoDesde
+}
+
+/** Aviso da carteira não lida que fica a anterior (e marca desde quando, 08/12/2026). Exportado para teste. */
+export function alertaCarteiraMantida(pep, mantidoDesde, hojeISO) {
+  const m = manterAnterior(mantidoDesde, `carteira:${pep}`, hojeISO)
+  // sem carteira os números do projeto zerariam (parece orçamento todo livre): o valor fica, mas o aviso diz que é velho
+  return m.vencido
+    ? `carteira de ${pep} sem leitura desde ${diaMes(m.desde)} (mais de ${DIAS_MANTIDO} dias): os valores dele na Central não são de hoje, são da última leitura antes disso`
+    : `carteira de ${pep} não lida; mantido o valor anterior (sem leitura desde ${diaMes(m.desde)})`
+}
+
 /** RCs lidas agora mais as da coleta anterior dos PEPs mantidos (sem repetir RC). Exportado para teste. */
 export function juntarRcsMantidas(lidas, anterior, mantidos) {
   const ja = new Set(lidas.map(r => r.rc))
@@ -1016,6 +1078,9 @@ async function main(saida, args) {
     const itensPorFornecedor = new Map(), fornecedorFalhou = new Set(), fixados = new Map()
     // consultas que sempre falham (guardadas 5 dias) e os PEPs com as partidas relidas ou mantidas nesta rodada
     const falhas = { ...(anterior?.falhasSap ?? {}) }
+    // desde quando a carteira ou a ME5A de cada PEP fica a da coleta anterior (08/12/2026; ver DIAS_MANTIDO)
+    // (na verificação de um projeto só os PEPs dele estão na rodada: as marcas dos outros ficam)
+    const mantidoDesde = projetoAlvo ? { ...(anterior?.mantidoDesde ?? {}) } : podarMantidos({ ...(anterior?.mantidoDesde ?? {}) }, peps)
     const partidasLidas = new Set(), partidasMantidas = []
     // só o que a parte pedida precisa: budget = carteira dos PEPs; contratos = ME2N dos fornecedores + valor fixado na ME33K
     const tarefas1 = [...fornecedores.map(f => async s => {
@@ -1117,7 +1182,8 @@ async function main(saida, args) {
     }
     for (const pep of partes.budget ? peps : []) {
       const c = carteiras.get(pep)
-      if (!c) { alerta(`carteira de ${pep} não lida; mantido o valor anterior`); pepsSaida.push(...(anterior?.peps ?? []).filter(p => p.pep.startsWith(pep))); continue }
+      if (!c) { alerta(alertaCarteiraMantida(pep, mantidoDesde, hojeISO)); pepsSaida.push(...(anterior?.peps ?? []).filter(p => p.pep.startsWith(pep))); continue }
+      delete mantidoDesde[`carteira:${pep}`]
       // a S_ALR é em USD (confirmado pelo usuário em 26/10): só avisa se a tela mostrar outra moeda
       if (c.moeda && c.moeda !== "USD") alerta(`a S_ALR de ${pep} veio em ${c.moeda}, não em USD: confira os valores`)
       // planres, disposto e disponivel vão como o SAP mostra (a tela usa o disponível por elemento PEP)
@@ -1150,10 +1216,16 @@ async function main(saida, args) {
     const rcsSaida = partes.rcsDosPeps ? juntarRcsMantidas(montarRcs(linhasMe5a, lidas, anterior, rcUsd, hoje), anterior, mantidos) : (anterior?.rcs ?? [])
     // RC aberta de um PEP lido agora que não veio na ME5A dele: conferida sozinha antes de sair (29/11/2026)
     if (partes.rcsDosPeps) {
-      // PEP cuja ME5A falhou: as RCs dele ficam da coleta anterior, sem conferência (revisão 29/11/2026)
+      // PEP cuja ME5A falhou: as RCs dele ficam da coleta anterior, sem conferência (revisão 29/11/2026),
+      // até 7 dias desde a 1ª falha seguida; depois saem da tela até a ME5A voltar (08/12/2026)
       const pepsFalhou = peps.filter(p => !me5aOk.has(p))
-      const semMe5a = rcsDePepsSemMe5a(anterior, rcsSaida, pepsFalhou)
-      if (semMe5a.length) { rcsSaida.push(...semMe5a); alerta(`ME5A de ${pepsFalhou.join(", ")} não lida: ${semMe5a.length} RC(s) ficam como na coleta anterior`) }
+      const semMe5a = rcsMantidasSemMe5a(anterior, rcsSaida, pepsFalhou, [...me5aOk], mantidoDesde, hojeISO)
+      rcsSaida.push(...semMe5a.ficam)
+      for (const f of semMe5a.porPep.filter(x => x.rcs)) {
+        alerta(f.vencido
+          ? `ME5A de ${f.pep} sem leitura desde ${diaMes(f.desde)} (mais de ${DIAS_MANTIDO} dias): ${f.rcs} RC(s) dele saíram da Central até a ME5A voltar (${semMe5a.sairam.filter(r => debaixoDe(r.pep, [f.pep])).map(r => r.rc).join(", ")})`
+          : `ME5A de ${f.pep} não lida: ${f.rcs} RC(s) ficam como na coleta anterior (sem leitura desde ${diaMes(f.desde)})`)
+      }
       // só conferimos as RCs dos PEPs que a ME5A leu; com prazo (a coleta tem teto de 30 min)
       const sumidas = listarSumidos(anterior?.rcs, rcsSaida, r => r.rc, r => !r.pedido && !r.eliminada && debaixoDe(r.pep, [...me5aOk]))
       if (sumidas.length) {
@@ -1242,7 +1314,7 @@ async function main(saida, args) {
     const n = sit => Object.values(statusPedidos).filter(x => x.situacao === sit).length
 
     if (sapCaiu(ALERTAS)) throw new Error(MSG_SAP_CAIU)
-    fs.writeFileSync(saida, JSON.stringify({ peps: pepsSaida, rcs: rcsSaida, pedidos: [...pedidosPorNumero.values()], contratos: contratosComStatus, statusPedidos, liberacaoPedidos, pepsLidosEm, partidasLidasEm, falhasSap: falhas, alertas: ALERTAS }, null, 1), "utf8")
+    fs.writeFileSync(saida, JSON.stringify({ peps: pepsSaida, rcs: rcsSaida, pedidos: [...pedidosPorNumero.values()], contratos: contratosComStatus, statusPedidos, liberacaoPedidos, pepsLidosEm, partidasLidasEm, falhasSap: falhas, mantidoDesde, alertas: ALERTAS }, null, 1), "utf8")
     console.log(`SAP: ${peps.length} PEPs lidos${mantidos.length ? ` e ${mantidos.length} mantidos` : ""}, ${rcsSaida.length} RCs (${lidas.size} conferidas na ME53N), ${pedidosPorNumero.size} pedidos, ${contratos.length} contratos (${contratos.reduce((s, c) => s + c.pedidos, 0)} pedidos neles)`)
     console.log(`SAP: pedidos ${n("aberto")} abertos, ${n("concluido")} concluídos, ${n("encerrado")} encerrados com saldo`)
   } finally {
@@ -1250,12 +1322,25 @@ async function main(saida, args) {
     // pedido do usuário: no fim, o SAP fecha (só o que a coleta abriu; a sessão dele fica)
     console.log(`SAP: ${await encerrar(abertoAqui)}`)
     // onde o tempo foi, chamada a chamada (só medição)
-    gravarChamadas(DIR_LOGS, { inicio: INICIO_MS, rotulo: (args ?? []).join(" ") })
+    gravarChamadas(DIR_LOGS, { inicio: inicioTentativa, rotulo: (args ?? []).join(" ") })
   }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main(process.argv[2], process.argv.slice(3)).catch(e => {
+  const rodar = async (saida, args) => {
+    try { await main(saida, args) } catch (e) {
+      if (!recomecaDepoisDaQueda(e, false)) throw e
+      console.log("SAP: o SAP caiu no meio e nada foi gravado; o que a coleta abriu foi fechado e ela recomeça agora (uma vez)")
+      // os alertas da 1ª tentativa não valem: esta linha faz o orquestrador (lerLinhas) zerar os dele também
+      ALERTAS.length = 0
+      console.log("ALERTAS ZERADOS")
+      recomecarMotor()
+      await new Promise(r => setTimeout(r, 5000))
+      inicioTentativa = Date.now()
+      await main(saida, args)
+    }
+  }
+  rodar(process.argv[2], process.argv.slice(3)).catch(e => {
     console.log(`ALERTA: SAP não foi lido (${e.message})`)
     console.error(e.message)
     process.exit(1)
