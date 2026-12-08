@@ -61,15 +61,20 @@ export interface ConteudoOrientacao {
 export interface PaginaOrientacao extends Base, ConteudoOrientacao {}
 
 /** O que a rota pública devolve (sem id e carimbos internos). */
-export interface PaginaPublica extends ConteudoOrientacao { atualizadoEm?: string }
+export interface PaginaPublica extends ConteudoOrientacao { atualizadoEm?: string; /** 08/12/2026: opções do tipo da EPI (dos padrões do Zeev); sem opções o formulário não pergunta */ opcoesEpi?: string[] }
 
-export interface PadroesZeev extends Base { nomeSolicitante?: string; matricula?: string; aprovador1?: string; aprovador2?: string; tipoEpi?: string; centroCusto?: string; ultimoCentroCusto?: string }
+export interface PadroesZeev extends Base { nomeSolicitante?: string; matricula?: string; aprovador1?: string; aprovador2?: string; tipoEpi?: string; centroCusto?: string; ultimoCentroCusto?: string; /** opções do tipo da EPI que o formulário público oferece */ opcoesEpi?: string[] }
 
 export interface Visitante { nome: string; nascimento: string; estrangeiro: boolean; /** CPF (só números) de brasileiro; passaporte ou RNE de estrangeiro */ documento: string; email: string }
 export type EstadoVisita = "novo" | "preparado" | "descartado"
 export interface PedidoVisita extends Base {
   empresa: string
-  solicitante: { nome: string; email: string; telefone?: string }
+  /** só nos pedidos antigos (até 07/12/2026): hoje o contato são os emails dos visitantes */
+  solicitante?: { nome: string; email: string; telefone?: string }
+  /** escolhido no formulário quando há opções nos padrões */
+  tipoEpi?: string
+  /** a isca do formulário veio preenchida: pode ser robô ou autofill, quem confere decide */
+  suspeito?: boolean
   dataInicio: string
   dataFim: string
   horarioEntrada: string
@@ -85,7 +90,7 @@ export interface PedidoVisita extends Base {
 }
 
 /** O que o formulário público manda (POST /api/publico/visita). "site" é a isca para robôs: fica vazio. */
-export type NovoPedidoVisita = Omit<PedidoVisita, keyof Base | "estado" | "obs" | "zeev"> & { site?: string }
+export type NovoPedidoVisita = Omit<PedidoVisita, keyof Base | "estado" | "obs" | "zeev" | "solicitante" | "suspeito"> & { site?: string }
 
 /** Endereço da página pública e do anexo dela (sem login). */
 export const urlPublica = (slug: Slug, origem = "") => `${origem}/orientacoes/${slug}`
@@ -162,6 +167,15 @@ export function quandoVisita(p: Pick<PedidoVisita, "dataInicio" | "dataFim" | "h
   const dias = p.dataFim && p.dataFim !== p.dataInicio ? `${dataBr(p.dataInicio).slice(0, 5)} a ${dataBr(p.dataFim)}` : dataBr(p.dataInicio)
   return `${dias}, ${p.horarioEntrada} às ${p.horarioSaida}`
 }
+
+/** Contato do pedido: o de quem pediu (pedido antigo) ou os emails dos visitantes, sem repetir. */
+export function contatoDoPedido(p: Pick<PedidoVisita, "solicitante" | "visitantes">): { nome?: string; emails: string[]; telefone?: string } {
+  if (p.solicitante) return { nome: p.solicitante.nome, emails: [p.solicitante.email], telefone: p.solicitante.telefone }
+  return { emails: [...new Set((p.visitantes ?? []).map(v => v.email).filter(Boolean))] }
+}
+
+/** Texto de uma opção por linha em lista: sem linhas vazias nem repetidas, até 20. */
+export const opcoesDeTexto = (t: string) => [...new Set(t.split("\n").map(l => l.trim()).filter(Boolean))].slice(0, 20)
 
 /** Pedidos que pedem ação: os novos, da visita mais próxima para a mais distante. */
 export const pedidosAbertos = (pedidos: PedidoVisita[]) =>

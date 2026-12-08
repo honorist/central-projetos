@@ -87,11 +87,17 @@ export function validarPagina(d) {
 
 /** Padrões do pedido no Zeev: quem abre (nome, matrícula), aprovadores e tipo da EPI. */
 export function validarPadroesZeev(d) {
-  const fora = soChaves(d, ["nomeSolicitante", "matricula", "aprovador1", "aprovador2", "tipoEpi", "centroCusto", "ultimoCentroCusto"], "padrões do Zeev")
+  const fora = soChaves(d, ["nomeSolicitante", "matricula", "aprovador1", "aprovador2", "tipoEpi", "centroCusto", "ultimoCentroCusto", "opcoesEpi"], "padrões do Zeev")
   if (fora) return fora
   for (const k of ["nomeSolicitante", "matricula", "aprovador1", "aprovador2", "tipoEpi", "centroCusto", "ultimoCentroCusto"]) if (!opcional(d[k], 400)) return `${k}: texto curto`
+  // 08/12/2026: opções do tipo da EPI (o Zeev não deixa ler a lista): até 20, texto curto
+  if (d.opcoesEpi !== undefined && (!Array.isArray(d.opcoesEpi) || d.opcoesEpi.length > 20 || d.opcoesEpi.some(o => typeof o !== "string" || o.length > 200))) return "opcoesEpi: lista de até 20 textos curtos"
   return null
 }
+
+/** As opções do tipo da EPI que a página pública pode mostrar (só elas dos padrões): sem vazias nem repetidas. */
+export const opcoesEpiPublicas = padroes =>
+  [...new Set((Array.isArray(padroes?.opcoesEpi) ? padroes.opcoesEpi : []).filter(o => typeof o === "string").map(o => o.trim()).filter(Boolean))]
 
 /** Os centros de custo dos padrões: um ou vários, separados por ponto e vírgula, vírgula ou linha. */
 export const listaCentrosCusto = texto => String(texto ?? "").split(/[;,\n]/).map(s => s.trim()).filter(Boolean)
@@ -151,16 +157,15 @@ export const cpfFormatado = d => `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6,
 
 /**
  * Confere e normaliza o que veio do formulário público. Lança ErroValidacao com a mensagem para o visitante.
- * hoje: AAAA-MM-DD (a visita não pode ser no passado).
+ * hoje: AAAA-MM-DD (a visita não pode ser no passado). opcoesEpi: as dos padrões; com opções, o tipo da EPI é obrigatório.
+ * Desde 08/12/2026 não há dados de quem pede: o contato são os emails dos visitantes.
  */
-export function normalizarPedidoVisita(corpo, { hoje }) {
+export function normalizarPedidoVisita(corpo, { hoje, opcoesEpi = [] }) {
   const c = corpo && typeof corpo === "object" ? corpo : {}
   const empresa = limpo(c.empresa, 200)
   if (!empresa) throw new ErroValidacao("Informe a empresa ou instituição")
-  const s = c.solicitante && typeof c.solicitante === "object" ? c.solicitante : {}
-  const solicitante = { nome: limpo(s.nome, 200), email: limpo(s.email, 200).toLowerCase(), telefone: limpo(s.telefone, 40) }
-  if (!solicitante.nome) throw new ErroValidacao("Informe o seu nome")
-  if (!RE_EMAIL.test(solicitante.email)) throw new ErroValidacao("Informe um email válido para contato")
+  const tipoEpi = limpo(c.tipoEpi, 200)
+  if (opcoesEpi.length && !opcoesEpi.includes(tipoEpi)) throw new ErroValidacao("Escolha o tipo da EPI")
   const dataInicio = limpo(c.dataInicio, 10)
   const dataFim = limpo(c.dataFim, 10) || dataInicio
   if (!dataValida(dataInicio)) throw new ErroValidacao("Informe a data da visita")
@@ -189,16 +194,18 @@ export function normalizarPedidoVisita(corpo, { hoje }) {
     if (estrangeiro && !/^[A-Z0-9.\- ]{4,30}$/.test(documento)) throw new ErroValidacao(`${n}: informe o número do passaporte ou do RNE`)
     return { nome, nascimento, estrangeiro, documento, email }
   })
-  return { empresa, solicitante, dataInicio, dataFim, horarioEntrada, horarioSaida, refeicao: c.refeicao === true, internet: c.internet === true, motivo, visitantes, estado: "novo" }
+  return { empresa, ...(opcoesEpi.length ? { tipoEpi } : {}), dataInicio, dataFim, horarioEntrada, horarioSaida, refeicao: c.refeicao === true, internet: c.internet === true, motivo, visitantes, estado: "novo" }
 }
 
 /** Validador da coleção "visitas" (edição pela tela interna: estado, observação e correções). */
 export function validarVisita(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return "esperado um objeto"
-  const fora = soChaves(d, ["id", "criadoEm", "atualizadoEm", "empresa", "solicitante", "dataInicio", "dataFim", "horarioEntrada", "horarioSaida", "refeicao", "internet", "motivo", "visitantes", "estado", "obs", "zeev", "centroCusto"], "pedido de visita")
+  const fora = soChaves(d, ["id", "criadoEm", "atualizadoEm", "empresa", "solicitante", "suspeito", "tipoEpi", "dataInicio", "dataFim", "horarioEntrada", "horarioSaida", "refeicao", "internet", "motivo", "visitantes", "estado", "obs", "zeev", "centroCusto"], "pedido de visita")
   if (fora) return fora
   if (d.estado !== undefined && !ESTADOS_VISITA.includes(d.estado)) return `estado deve ser um de ${ESTADOS_VISITA.join(", ")}`
   if (!opcional(d.obs, 2000)) return "obs: texto"
+  if (d.suspeito !== undefined && typeof d.suspeito !== "boolean") return "suspeito: verdadeiro ou falso"
+  if (!opcional(d.tipoEpi, 200)) return "tipoEpi: texto curto"
   return null
 }
 
@@ -208,10 +215,13 @@ const br = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 export function montarVisitaZeev(pedido, padroes) {
   const p = padroes ?? {}
   for (const [k, rotulo] of [["nomeSolicitante", "seu nome"], ["matricula", "sua matrícula"], ["aprovador1", "o aprovador"], ["tipoEpi", "o tipo da EPI"]])
-    if (!String(p[k] ?? "").trim()) throw new ErroValidacao(`Preencha ${rotulo} nos padrões do Zeev (aba Orientações, Pedidos de visita)`)
+    if (!String(k === "tipoEpi" ? pedido.tipoEpi || p.tipoEpi : p[k] ?? "").trim()) throw new ErroValidacao(`Preencha ${rotulo} nos padrões do Zeev (aba Orientações, Pedidos de visita)`)
   const centro = centroDoPedido(pedido, p)
   if (pedido.refeicao && !centro) throw new ErroValidacao("Com refeição o Zeev pede o centro de custo: preencha nos padrões do Zeev (aba Orientações, Pedidos de visita)")
-  const contato = [pedido.solicitante?.nome, pedido.solicitante?.email, pedido.solicitante?.telefone].filter(Boolean).join(", ")
+  // pedido novo: emails dos visitantes; pedido antigo (com solicitante) mantém o contato dele
+  const contato = pedido.solicitante
+    ? [pedido.solicitante.nome, pedido.solicitante.email, pedido.solicitante.telefone].filter(Boolean).join(", ")
+    : [...new Set((pedido.visitantes ?? []).map(v => v.email).filter(Boolean))].join(", ")
   const motivo = `${pedido.motivo}\n\nEmpresa: ${pedido.empresa}\nContato: ${contato}`
   const valores = {
     nome_solicitante: p.nomeSolicitante.trim(),
@@ -226,7 +236,7 @@ export function montarVisitaZeev(pedido, padroes) {
     refeicao: pedido.refeicao ? "Sim" : "Não",
     ...(pedido.refeicao ? { centro_custo: centro } : {}),
     internet: pedido.internet ? "Internet Visitante" : "Não",
-    tipo_epi: p.tipoEpi.trim(),
+    tipo_epi: String(pedido.tipoEpi || p.tipoEpi).trim(),
     motivo,
   }
   const linhas = (pedido.visitantes ?? []).map(v => ({

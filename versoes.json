@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.13.6",
+    "data": "2026-12-08",
+    "titulo": "Pedido de visita não se perde mais",
+    "itens": [
+      "O pedido feito no formulário público é sempre gravado. Se houver suspeita de robô, ele aparece na lista com a marca \"Possível robô\" para você descartar",
+      "A mensagem depois do envio diz que o aviso vem pelo email informado, sem prometer envio automático",
+      "O formulário não pede mais telefone nem os dados de quem pede: o contato são os emails dos visitantes",
+      "O tipo da EPI passa a ser escolhido no formulário quando as opções estiverem preenchidas nos padrões do Zeev"
+    ]
+  },
+  {
     "versao": "0.13.5",
     "data": "2026-12-08",
     "titulo": "RC com itens sem acesso no SAP não some mais",

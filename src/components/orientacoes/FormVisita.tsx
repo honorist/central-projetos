@@ -15,11 +15,13 @@ const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.
 const rotulo = "mb-1 block text-sm font-bold"
 const campo = "h-11 w-full rounded-md border bg-background px-3 text-[15px] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
-export function FormVisita({ previa = false }: {
+export function FormVisita({ previa = false, opcoesEpi = [] }: {
   /** na aba interna: mostra o formulário, mas não envia */
   previa?: boolean
+  /** opções do tipo da EPI (dos padrões do Zeev); vazio = não pergunta */
+  opcoesEpi?: string[]
 }) {
-  const [f, setF] = useState({ empresa: "", nome: "", email: "", telefone: "", dataInicio: "", dataFim: "", horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: true, internet: false, motivo: "", site: "" })
+  const [f, setF] = useState({ empresa: "", tipoEpi: "", dataInicio: "", dataFim: "", horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: true, internet: false, motivo: "", isca: "" })
   const [visitantes, setVisitantes] = useState<Visitante[]>([vazio()])
   const [estado, setEstado] = useState<"editando" | "enviando" | "enviado">("editando")
   const [erro, setErro] = useState("")
@@ -34,9 +36,9 @@ export function FormVisita({ previa = false }: {
     setErro("")
     setEstado("enviando")
     const corpo: NovoPedidoVisita = {
-      empresa: f.empresa, solicitante: { nome: f.nome, email: f.email, telefone: f.telefone },
+      empresa: f.empresa, ...(opcoesEpi.length ? { tipoEpi: f.tipoEpi } : {}),
       dataInicio: f.dataInicio, dataFim: f.dataFim || f.dataInicio, horarioEntrada: f.horarioEntrada, horarioSaida: f.horarioSaida,
-      refeicao: f.refeicao, internet: f.internet, motivo: f.motivo, visitantes, site: f.site,
+      refeicao: f.refeicao, internet: f.internet, motivo: f.motivo, visitantes, site: f.isca,
     }
     try {
       const res = await fetch("/api/publico/visita", { method: "POST", headers: { "Content-Type": "application/json", "X-Central": "1" }, body: JSON.stringify(corpo) })
@@ -54,7 +56,7 @@ export function FormVisita({ previa = false }: {
       <section className="rounded-xl border-2 border-[var(--marca-verde)] bg-[var(--green-050)] p-5 text-center dark:bg-card">
         <CheckCircle2 className="mx-auto size-10 text-[var(--marca-verde)]" />
         <h2 className="mt-2 text-xl font-black">Pedido enviado</h2>
-        <p className="mt-1 text-[15px]">Recebemos o pedido. O acesso é aberto no sistema da empresa e passa pela aprovação do gestor; você recebe a confirmação pelo contato informado.</p>
+        <p className="mt-1 text-[15px]">Pedido recebido. A equipe vai abrir o acesso no sistema da empresa e avisar pelo email informado quando estiver aprovado.</p>
         <p className="mt-2 text-sm text-muted-foreground">Enquanto isso, confira abaixo os EPIs necessários para o dia da visita.</p>
       </section>
     )
@@ -65,17 +67,15 @@ export function FormVisita({ previa = false }: {
       <h2 id="titulo-form" className="flex items-center gap-2 text-xl font-black"><ClipboardList className="size-5 text-[var(--marca-verde-escuro)]" />Solicitar visita</h2>
       <p className="mt-1 text-sm text-muted-foreground">Preencha com antecedência. Cada visitante precisa de nome completo, data de nascimento, CPF (ou passaporte, se for estrangeiro) e email.</p>
       <form onSubmit={enviar} className="mt-4 space-y-4" noValidate={false}>
-        {/* isca para robôs: invisível para pessoas */}
+        {/* isca para robôs: invisível para pessoas. 08/12/2026: nome e rótulo sem sentido para o autofill do
+            navegador não preencher (pedido preenchido por ele ia marcado como suspeito). */}
         <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-          <label>Site <input tabIndex={-1} autoComplete="off" value={f.site} onChange={muda("site")} /></label>
+          <label>Código interno <input name="cp-x7q-isca" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore value={f.isca} onChange={muda("isca")} /></label>
         </div>
 
         <fieldset className="grid gap-3 sm:grid-cols-2">
-          <legend className="mb-2 text-sm font-black uppercase tracking-wide text-muted-foreground">Quem pede</legend>
+          <legend className="mb-2 text-sm font-black uppercase tracking-wide text-muted-foreground">Quem visita</legend>
           <label className="sm:col-span-2"><span className={rotulo}>Empresa ou instituição</span><input required className={campo} value={f.empresa} onChange={muda("empresa")} autoComplete="organization" /></label>
-          <label><span className={rotulo}>Seu nome</span><input required className={campo} value={f.nome} onChange={muda("nome")} autoComplete="name" /></label>
-          <label><span className={rotulo}>Seu email</span><input required type="email" className={campo} value={f.email} onChange={muda("email")} autoComplete="email" /></label>
-          <label><span className={rotulo}>Telefone (opcional)</span><input type="tel" className={campo} value={f.telefone} onChange={muda("telefone")} autoComplete="tel" /></label>
         </fieldset>
 
         <fieldset className="grid gap-3 sm:grid-cols-2">
@@ -86,6 +86,14 @@ export function FormVisita({ previa = false }: {
           <label><span className={rotulo}>Saída</span><input required type="time" className={campo} value={f.horarioSaida} onChange={muda("horarioSaida")} /></label>
           <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" className="size-5 accent-[var(--marca-verde)]" checked={f.refeicao} onChange={e => setF(x => ({ ...x, refeicao: e.target.checked }))} /><span className="text-[15px] font-semibold">Vai precisar de refeição</span></label>
           <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" className="size-5 accent-[var(--marca-verde)]" checked={f.internet} onChange={e => setF(x => ({ ...x, internet: e.target.checked }))} /><span className="text-[15px] font-semibold">Vai precisar de internet</span></label>
+          {opcoesEpi.length > 0 && (
+            <label className="sm:col-span-2"><span className={rotulo}>Tipo da EPI</span>
+              <select required className={campo} value={f.tipoEpi} onChange={muda("tipoEpi")}>
+                <option value="">Escolha uma opção</option>
+                {opcoesEpi.map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </label>
+          )}
           <label className="sm:col-span-2"><span className={rotulo}>Motivo da visita</span><textarea required rows={3} className={cn(campo, "h-auto py-2")} value={f.motivo} onChange={muda("motivo")} /></label>
         </fieldset>
 

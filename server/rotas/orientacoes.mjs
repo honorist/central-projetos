@@ -10,7 +10,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { ErroValidacao } from "../armazem.mjs"
 import { usuarioAtual } from "../acesso-contexto.mjs"
-import { ID_PADROES_ZEEV, PAGINAS, centroDoPedido, montarVisitaZeev, normalizarPedidoVisita, origemDoPedido, paginaPublica } from "../orientacoes.mjs"
+import { ID_PADROES_ZEEV, PAGINAS, centroDoPedido, montarVisitaZeev, normalizarPedidoVisita, opcoesEpiPublicas, origemDoPedido, paginaPublica } from "../orientacoes.mjs"
 import { lerCorpo, responder, TIPOS } from "./http.mjs"
 
 /** O que pode ser anexo de página pública: documento e imagem. HTML, SVG e afins nunca (rodariam no domínio da Central). */
@@ -49,7 +49,9 @@ export function criarRotasOrientacoes({ armazem, auditar, anexos, limite, atrasD
         if (!d) {
           const reg = await armazem.obter("orientacoes", id)
           if (!reg) { responder(res, 404, { erro: "Página ainda não publicada" }); return true }
-          responder(res, 200, paginaPublica(reg))
+          // 08/12/2026: da visita sai também a lista do tipo da EPI (só ela dos padrões do Zeev)
+          const extra = id === PAGINAS.visita ? { opcoesEpi: opcoesEpiPublicas(await armazem.obter("orientacoes", ID_PADROES_ZEEV)) } : {}
+          responder(res, 200, { ...paginaPublica(reg), ...extra })
           return true
         }
         const nome = url.pathname.split("/").map(decodeURIComponent)[6]
@@ -62,12 +64,14 @@ export function criarRotasOrientacoes({ armazem, auditar, anexos, limite, atrasD
         const pagina = await armazem.obter("orientacoes", PAGINAS.visita)
         if (!pagina?.formularioVisita) { responder(res, 404, { erro: "O formulário de visita não está aberto" }); return true }
         const corpo = await lerCorpo(req, { limite: LIMITE_PEDIDO })
-        // campo isca: gente não vê nem preenche; robô preenche. Responde como se tivesse gravado.
-        if (String(corpo?.site ?? "").trim()) { responder(res, 201, { ok: true }); return true }
-        const pedido = normalizarPedidoVisita(corpo, { hoje: hoje() })
+        // campo isca: gente não vê nem preenche; robô (ou o autofill do navegador) preenche. 08/12/2026: nunca
+        // perde o pedido: valida e grava igual, marcado como suspeito para quem confere descartar.
+        const suspeito = !!String(corpo?.site ?? "").trim()
+        const opcoesEpi = opcoesEpiPublicas(await armazem.obter("orientacoes", ID_PADROES_ZEEV))
+        const pedido = { ...normalizarPedidoVisita(corpo, { hoje: hoje(), opcoesEpi }), ...(suspeito ? { suspeito: true } : {}) }
         if (!limite.tentar(origemDoPedido(req, { atrasDeProxy }))) { responder(res, 429, { erro: "Muitos pedidos seguidos. Tente de novo em uma hora ou fale com o contato da página." }); return true }
         const r = await armazem.salvar("visitas", pedido)
-        auditar("visita-pedida", { id: r.id, visitantes: r.visitantes.length, data: r.dataInicio })
+        auditar("visita-pedida", { id: r.id, visitantes: r.visitantes.length, data: r.dataInicio, ...(suspeito ? { suspeito: true } : {}) })
         responder(res, 201, { ok: true })
         return true
       }

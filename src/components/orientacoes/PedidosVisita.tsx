@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Vazio } from "@/components/comum"
 import { lerOrientacao, salvarOrientacao, visitaNoZeev } from "@/lib/api"
 import { confirmar } from "@/lib/confirmar"
-import { ID_PADROES_ZEEV, dataBr, diasAte, quandoVisita, type PadroesZeev, type PedidoVisita } from "@/lib/orientacoes"
+import { ID_PADROES_ZEEV, contatoDoPedido, dataBr, diasAte, opcoesDeTexto, quandoVisita, type PadroesZeev, type PedidoVisita } from "@/lib/orientacoes"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import { cn } from "@/lib/utils"
@@ -21,13 +21,15 @@ const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.
 function PadroesDoZeev() {
   const [p, setP] = useState<PadroesZeev | null>(null)
   const [salvando, setSalvando] = useState(false)
-  useEffect(() => { lerOrientacao<PadroesZeev>(ID_PADROES_ZEEV).then(r => setP(r ?? { id: ID_PADROES_ZEEV, criadoEm: "", atualizadoEm: "" })).catch(e => toast.error(e.message)) }, [])
+  const [textoEpi, setTextoEpi] = useState("")
+  useEffect(() => { lerOrientacao<PadroesZeev>(ID_PADROES_ZEEV).then(r => { setP(r ?? { id: ID_PADROES_ZEEV, criadoEm: "", atualizadoEm: "" }); setTextoEpi((r?.opcoesEpi ?? []).join("\n")) }).catch(e => toast.error(e.message)) }, [])
   if (!p) return null
   const set = (v: Partial<PadroesZeev>) => setP({ ...p, ...v })
+  // as opções ficam em texto (uma por linha) enquanto digita; vão como lista ao salvar
   async function salvar() {
     if (!p) return
     setSalvando(true)
-    try { setP(await salvarOrientacao(p)); toast.success("Padrões do Zeev salvos") } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) } finally { setSalvando(false) }
+    try { setP(await salvarOrientacao({ ...p, opcoesEpi: opcoesDeTexto(textoEpi) })); toast.success("Padrões do Zeev salvos") } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) } finally { setSalvando(false) }
   }
   return (
     <details className="rounded-xl border bg-card p-4" open={!p.matricula || !p.aprovador1}>
@@ -38,6 +40,7 @@ function PadroesDoZeev() {
         <label className="text-xs font-bold text-muted-foreground">Aprovador 1 (gerente ou coordenador)<Input value={p.aprovador1 ?? ""} onChange={e => set({ aprovador1: e.target.value })} placeholder="Nome como está no Zeev" /></label>
         <label className="text-xs font-bold text-muted-foreground">Aprovador 2 (opcional)<Input value={p.aprovador2 ?? ""} onChange={e => set({ aprovador2: e.target.value })} /></label>
         <label className="text-xs font-bold text-muted-foreground">Tipo da EPI<Input value={p.tipoEpi ?? ""} onChange={e => set({ tipoEpi: e.target.value })} placeholder="Opção como aparece no Zeev" /></label>
+        <label className="text-xs font-bold text-muted-foreground sm:col-span-2">Opções do Tipo da EPI (uma por linha)<textarea rows={3} className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm font-normal text-foreground" value={textoEpi} onChange={e => setTextoEpi(e.target.value)} placeholder="Como aparecem no Zeev. Com opções, o formulário público pergunta o tipo da EPI; sem opções, vale o Tipo da EPI acima." /></label>
         <label className="text-xs font-bold text-muted-foreground">Centros de custo (com refeição; vários separados por ; alternam a cada pedido)<Input value={p.centroCusto ?? ""} onChange={e => set({ centroCusto: e.target.value })} placeholder="Ex.: 2BR0000001; 2BR0000002" /></label>
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">O tipo de acesso vai sempre como "Visitantes". Refeição, internet, datas, horários, motivo e visitantes (com CPF ou passaporte) vêm do pedido. Use "Conferir no Zeev" para ver se os nomes batem com as opções do formulário.</p>
@@ -51,6 +54,7 @@ function CartaoPedido({ p, hoje }: { p: PedidoVisita; hoje: string }) {
   const [ocupado, setOcupado] = useState<"" | "conferir" | "preparar">("")
   const [resultado, setResultado] = useState<{ ok: boolean; erros?: string[]; avisos?: string[]; resumo?: { rotulo: string; valor: string }[]; vazios?: string[]; aviso_final?: string } | null>(null)
   const dias = diasAte(p.dataInicio, hoje)
+  const contato = contatoDoPedido(p)
 
   async function zeev(validar: boolean) {
     setOcupado(validar ? "conferir" : "preparar")
@@ -70,6 +74,7 @@ function CartaoPedido({ p, hoje }: { p: PedidoVisita; hoje: string }) {
           <div className="text-lg font-extrabold">{p.empresa}</div>
           <div className="text-sm text-muted-foreground">{quandoVisita(p)}{p.refeicao ? " · com refeição" : ""}{p.internet ? " · com internet" : ""}{p.centroCusto ? ` · centro de custo ${p.centroCusto}` : ""}</div>
         </div>
+        {p.suspeito && <span className="rounded-full bg-[var(--selo-perigo-fundo)] px-2.5 py-0.5 text-xs font-bold text-[var(--selo-perigo-texto)]" title="O campo escondido do formulário veio preenchido: pode ser robô ou o preenchimento automático do navegador. Confira e descarte se não fizer sentido.">Possível robô</span>}
         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold",
           p.estado === "preparado" ? "bg-[var(--green-050)] text-[var(--marca-verde-escuro)] dark:bg-secondary"
             : p.estado === "descartado" ? "bg-secondary text-muted-foreground"
@@ -78,7 +83,7 @@ function CartaoPedido({ p, hoje }: { p: PedidoVisita; hoje: string }) {
         </span>
       </div>
       <p className="mt-2 whitespace-pre-wrap text-sm">{p.motivo}</p>
-      <div className="mt-2 text-sm"><span className="font-semibold">Contato:</span> {p.solicitante.nome} · <a className="underline" href={`mailto:${p.solicitante.email}`}>{p.solicitante.email}</a>{p.solicitante.telefone ? ` · ${p.solicitante.telefone}` : ""}</div>
+      <div className="mt-2 text-sm"><span className="font-semibold">Contato:</span> {contato.nome ? `${contato.nome} · ` : ""}{contato.emails.map((e, i) => <span key={e}>{i > 0 && ", "}<a className="underline" href={`mailto:${e}`}>{e}</a></span>)}{contato.telefone ? ` · ${contato.telefone}` : ""}{p.tipoEpi ? ` · EPI: ${p.tipoEpi}` : ""}</div>
       <div className="mt-3 rounded-md border">
         <div className="flex items-center gap-1.5 border-b bg-secondary/50 px-2 py-1 text-xs font-bold"><UsersRound className="size-3.5" />{p.visitantes.length} visitante{p.visitantes.length === 1 ? "" : "s"}</div>
         <ul className="divide-y text-sm">

@@ -495,7 +495,7 @@ describe("compra no Zeev: quem pode (03/12/2026)", () => {
 describe("orientações públicas (crachá e visita)", () => {
   const PNG = Buffer.from("89504e470d0a1a0a", "hex").toString("base64")
   const amanha = new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10)
-  const pedido = { empresa: "Empresa X", solicitante: { nome: "Ana Souza", email: "ana@x.com" }, dataInicio: amanha, horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: true, motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", estrangeiro: false, documento: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 9].join(""), email: "ana@x.com" }] }
+  const pedido = { empresa: "Empresa X", dataInicio: amanha, horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: true, motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", estrangeiro: false, documento: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 9].join(""), email: "ana@x.com" }] }
 
   it("antes de publicar: a página abre (bundle próprio) e o conteúdo dá 404; slug inválido dá 404", async () => {
     const pag = await fetch(`http://127.0.0.1:${porta}/orientacoes/cracha`)
@@ -546,16 +546,35 @@ describe("orientações públicas (crachá e visita)", () => {
     expect((await comCookie("", "POST", "/api/publico/orientacoes/cracha", {})).status).toBe(404)
   })
 
-  it("pedido de visita: valida, grava como novo, isca responde sem gravar e o limite por IP dá 429", async () => {
+  it("página de visita expõe só as opções do tipo da EPI e o pedido valida contra elas", async () => {
+    await comCookie(cookieMaster, "PUT", "/api/orientacoes/ori_zeev", { dados: { matricula: "123", nomeSolicitante: "Fulano", aprovador1: "Chefe", tipoEpi: "Completa", opcoesEpi: ["Básica", "Completa"] }, forcar: true })
+    const pub = await (await comCookie("", "GET", "/api/publico/orientacoes/visita")).json()
+    expect(pub.opcoesEpi).toEqual(["Básica", "Completa"])
+    expect(JSON.stringify(pub)).not.toContain("Fulano")
+    expect(JSON.stringify(pub)).not.toContain("Chefe")
+    expect(JSON.stringify(pub)).not.toContain("123")
+    const outro = { ...pedido, empresa: "Empresa EPI" }
+    expect((await comCookie("", "POST", "/api/publico/visita", outro)).status).toBe(400)
+    expect((await comCookie("", "POST", "/api/publico/visita", { ...outro, tipoEpi: "Outra" })).status).toBe(400)
+    // volta ao padrão sem opções: o pedido seguinte não pede o tipo da EPI
+    await comCookie(cookieMaster, "PUT", "/api/orientacoes/ori_zeev", { dados: { matricula: "123", nomeSolicitante: "Fulano", aprovador1: "Chefe", tipoEpi: "Completa", opcoesEpi: [] }, forcar: true })
+    expect((await comCookie("", "GET", "/api/publico/orientacoes/visita").then(r => r.json())).opcoesEpi).toEqual([])
+  })
+
+  it("pedido de visita: valida, grava como novo, isca grava como suspeito e o limite por IP dá 429", async () => {
     expect((await comCookie("", "POST", "/api/publico/visita", { ...pedido, visitantes: [] })).status).toBe(400)
     expect((await comCookie("", "POST", "/api/publico/visita", { ...pedido, dataInicio: "2020-01-01" })).status).toBe(400)
     // sem X-Central: recusado como qualquer escrita de fora
     expect((await fetch(`http://127.0.0.1:${porta}/api/publico/visita`, { method: "POST", body: JSON.stringify(pedido), headers: { "Content-Type": "text/plain" } })).status).toBe(403)
-    expect((await comCookie("", "POST", "/api/publico/visita", { ...pedido, site: "spam" })).status).toBe(201)
+    // isca preenchida (autofill ou robô): nunca perde o pedido, grava marcado como suspeito
+    expect((await comCookie("", "POST", "/api/publico/visita", { ...pedido, empresa: "Empresa Isca", site: "spam" })).status).toBe(201)
     expect((await comCookie("", "POST", "/api/publico/visita", pedido)).status).toBe(201)
     const lista = await (await comCookie(cookieMaster, "GET", "/api/visitas")).json()
-    expect(lista.registros).toHaveLength(1)
-    expect(lista.registros[0]).toMatchObject({ empresa: "Empresa X", estado: "novo" })
+    expect(lista.registros).toHaveLength(2)
+    expect(lista.registros.find(r => r.empresa === "Empresa Isca")).toMatchObject({ estado: "novo", suspeito: true })
+    expect(lista.registros.find(r => r.empresa === "Empresa X")).toMatchObject({ estado: "novo" })
+    expect(lista.registros.find(r => r.empresa === "Empresa X").suspeito).toBeUndefined()
+    expect(lista.registros.find(r => r.empresa === "Empresa X").site).toBeUndefined()
     expect((await comCookie(cookieMaster, "POST", "/api/visitas", { dados: pedido })).status).toBe(400)
     const codigos = []
     for (let i = 0; i < 5; i++) codigos.push((await comCookie("", "POST", "/api/publico/visita", pedido)).status)

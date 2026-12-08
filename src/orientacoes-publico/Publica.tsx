@@ -19,7 +19,7 @@ export function Publica({ slug }: { slug: Slug }) {
   if (!pagina) return <div className="grid min-h-dvh place-items-center text-muted-foreground"><Loader2 className="size-8 animate-spin" aria-label="Carregando" /></div>
   return (
     <main className="min-h-dvh bg-background sm:py-6">
-      <PaginaOrientacao pagina={pagina} urlAnexo={n => urlAnexoPublico(slug, n)} formulario={pagina.formularioVisita ? <FormVisita /> : undefined} />
+      <PaginaOrientacao pagina={pagina} urlAnexo={n => urlAnexoPublico(slug, n)} formulario={pagina.formularioVisita ? <FormVisita opcoesEpi={pagina.opcoesEpi ?? []} /> : undefined} />
     </main>
   )
 }

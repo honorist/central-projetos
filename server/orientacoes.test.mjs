@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { centroDoPedido, cpfValido, criarLimite, montarVisitaZeev, normalizarPedidoVisita, origemDoPedido, paginaPublica, validarOrientacao, validarPagina } from "./orientacoes.mjs"
+import { centroDoPedido, cpfValido, criarLimite, montarVisitaZeev, normalizarPedidoVisita, opcoesEpiPublicas, origemDoPedido, paginaPublica, validarOrientacao, validarPagina, validarVisita } from "./orientacoes.mjs"
 import { atenderAcaoZeevVisita, criarZeevVisita } from "./zeev-visita.mjs"
 
 // CPF de teste montado na hora (um CPF válido escrito no código cairia na varredura de dados pessoais)
@@ -7,16 +7,62 @@ const comDigitos = b => { let d = b; for (const n of [9, 10]) { let soma = 0; fo
 const CPF = comDigitos("123456789")
 const CPF_FMT = `${CPF.slice(0, 3)}.${CPF.slice(3, 6)}.${CPF.slice(6, 9)}-${CPF.slice(9)}`
 const HOJE = "2026-12-07"
-const base = { empresa: " Empresa  X ", solicitante: { nome: "Ana", email: "ANA@X.COM" }, dataInicio: "2026-12-10", horarioEntrada: "08:00", horarioSaida: "17:00", motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", documento: CPF_FMT, email: "ana@x.com" }] }
+const base = { empresa: " Empresa  X ", dataInicio: "2026-12-10", horarioEntrada: "08:00", horarioSaida: "17:00", motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", documento: CPF_FMT, email: "ana@x.com" }] }
+
+// 08/12/2026: sem dados de quem pede, tipo da EPI escolhido no formulário e pedido suspeito (isca) gravado.
+describe("pedido de visita: sem solicitante, tipo da EPI e suspeito", () => {
+  const pad = { nomeSolicitante: "F", matricula: "1", aprovador1: "C", tipoEpi: "Padrão" }
+  it("não exige nem guarda dados de quem pede (telefone, nome e email do solicitante)", () => {
+    const p = normalizarPedidoVisita({ ...base, solicitante: { nome: "X", email: "x@x.com", telefone: "1" } }, { hoje: HOJE })
+    expect(p.solicitante).toBeUndefined()
+  })
+  it("o contato do Zeev são os emails dos visitantes, sem repetir", () => {
+    const p = normalizarPedidoVisita({ ...base, visitantes: [base.visitantes[0], { ...base.visitantes[0], nome: "Bia Souza", email: "bia@x.com" }, base.visitantes[0]] }, { hoje: HOJE })
+    expect(montarVisitaZeev(p, pad).valores.motivo).toMatch(/Empresa: Empresa X\nContato: ana@x.com, bia@x.com$/)
+  })
+  it("pedido antigo com solicitante continua valendo e mostra o contato antigo", () => {
+    const antigo = { ...normalizarPedidoVisita(base, { hoje: HOJE }), solicitante: { nome: "Ana", email: "ana@x.com", telefone: "51 9999" } }
+    expect(validarVisita(antigo)).toBeNull()
+    expect(montarVisitaZeev(antigo, pad).valores.motivo).toContain("Contato: Ana, ana@x.com, 51 9999")
+  })
+  it("validarVisita aceita suspeito e tipoEpi, e recusa tipos errados", () => {
+    expect(validarVisita({ ...normalizarPedidoVisita(base, { hoje: HOJE }), suspeito: true, tipoEpi: "A" })).toBeNull()
+    expect(validarVisita({ empresa: "x", suspeito: "sim" })).toMatch(/suspeito/)
+    expect(validarVisita({ empresa: "x", tipoEpi: 3 })).toMatch(/tipoEpi/)
+  })
+  it("tipo da EPI: obrigatório e dentro das opções quando há opções; sem opções é ignorado", () => {
+    const ops = ["Básica", "Completa"]
+    expect(() => normalizarPedidoVisita(base, { hoje: HOJE, opcoesEpi: ops })).toThrow(/tipo da EPI/i)
+    expect(() => normalizarPedidoVisita({ ...base, tipoEpi: "Outra" }, { hoje: HOJE, opcoesEpi: ops })).toThrow(/tipo da EPI/i)
+    expect(normalizarPedidoVisita({ ...base, tipoEpi: "Completa" }, { hoje: HOJE, opcoesEpi: ops }).tipoEpi).toBe("Completa")
+    expect(normalizarPedidoVisita({ ...base, tipoEpi: "Qualquer" }, { hoje: HOJE }).tipoEpi).toBeUndefined()
+  })
+  it("o Zeev usa o tipo da EPI do pedido; sem ele, o padrão", () => {
+    const p = normalizarPedidoVisita({ ...base, tipoEpi: "Completa" }, { hoje: HOJE, opcoesEpi: ["Completa"] })
+    expect(montarVisitaZeev(p, pad).valores.tipo_epi).toBe("Completa")
+    expect(montarVisitaZeev({ ...p, tipoEpi: undefined }, pad).valores.tipo_epi).toBe("Padrão")
+    expect(montarVisitaZeev(p, { ...pad, tipoEpi: "" }).valores.tipo_epi).toBe("Completa")
+  })
+  it("padrões do Zeev: opcoesEpi é lista de até 20 textos curtos", () => {
+    expect(validarOrientacao({ opcoesEpi: ["A", "B"] }, "ori_zeev")).toBeNull()
+    expect(validarOrientacao({ opcoesEpi: "A" }, "ori_zeev")).toMatch(/opcoesEpi/)
+    expect(validarOrientacao({ opcoesEpi: Array.from({ length: 21 }, () => "A") }, "ori_zeev")).toMatch(/opcoesEpi/)
+    expect(validarOrientacao({ opcoesEpi: ["x".repeat(201)] }, "ori_zeev")).toMatch(/opcoesEpi/)
+    expect(validarOrientacao({ opcoesEpi: [1] }, "ori_zeev")).toMatch(/opcoesEpi/)
+  })
+  it("opcoesEpiPublicas devolve só a lista limpa", () => {
+    expect(opcoesEpiPublicas({ matricula: "1", opcoesEpi: [" A ", "", "B", "A"] })).toEqual(["A", "B"])
+    expect(opcoesEpiPublicas(null)).toEqual([])
+  })
+})
 
 describe("pedido de visita", () => {
   it("normaliza: espaços, email minúsculo, fim = início, estado novo, sem campos extras", () => {
     const p = normalizarPedidoVisita({ ...base, extra: "x", refeicao: "sim" }, { hoje: HOJE })
-    expect(p).toEqual({ empresa: "Empresa X", solicitante: { nome: "Ana", email: "ana@x.com", telefone: "" }, dataInicio: "2026-12-10", dataFim: "2026-12-10", horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: false, internet: false, motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", estrangeiro: false, documento: CPF, email: "ana@x.com" }], estado: "novo" })
+    expect(p).toEqual({ empresa: "Empresa X", dataInicio: "2026-12-10", dataFim: "2026-12-10", horarioEntrada: "08:00", horarioSaida: "17:00", refeicao: false, internet: false, motivo: "Visita técnica", visitantes: [{ nome: "Ana Souza", nascimento: "1990-05-01", estrangeiro: false, documento: CPF, email: "ana@x.com" }], estado: "novo" })
   })
   it.each([
     [{ empresa: "" }, "empresa"],
-    [{ solicitante: { nome: "Ana", email: "x" } }, "email válido"],
     [{ dataInicio: "2026-12-01" }, "já passou"],
     [{ dataInicio: "2026-02-30" }, "data da visita"],
     [{ dataFim: "2026-12-09" }, "fim"],
@@ -34,14 +80,15 @@ describe("pedido de visita", () => {
     expect(() => normalizarPedidoVisita({ ...base, ...troca }, { hoje: HOJE })).toThrow(new RegExp(msg, "i"))
   })
   it("monta o Acesso Visitantes do Zeev com os padrões e datas dd/mm/aaaa", () => {
-    const p = normalizarPedidoVisita({ ...base, refeicao: true, internet: true, solicitante: { nome: "Ana", email: "ana@x.com", telefone: "51 9999" }, visitantes: [{ ...base.visitantes[0], estrangeiro: true, documento: "ab12345" }, base.visitantes[0]] }, { hoje: HOJE })
+    const p = normalizarPedidoVisita({ ...base, refeicao: true, internet: true, visitantes: [{ ...base.visitantes[0], estrangeiro: true, documento: "ab12345" }, base.visitantes[0]] }, { hoje: HOJE })
     expect(() => montarVisitaZeev(p, { nomeSolicitante: "Fulano", matricula: "123", aprovador1: "Chefe", tipoEpi: "Completa" })).toThrow(/centro de custo/)
     const f = montarVisitaZeev(p, { nomeSolicitante: "Fulano", matricula: "123", aprovador1: "Chefe", tipoEpi: "Completa", centroCusto: "2BR0000000" })
     expect(f.processo).toBe("visitantes")
     expect(f.valores).toMatchObject({ nome_solicitante: "Fulano", matricula: "123", aprovador1: "Chefe", tipo_acesso: "Visitantes", data_inicio: "10/12/2026", data_fim: "10/12/2026", refeicao: "Sim", centro_custo: "2BR0000000", internet: "Internet Visitante", tipo_epi: "Completa" })
     expect(f.valores.aprovador2).toBeUndefined()
     expect(f.valores.motivo).toContain("Empresa: Empresa X")
-    expect(f.valores.motivo).toContain("51 9999")
+    expect(f.valores.motivo).toContain("Contato: ana@x.com")
+    expect(f.valores.motivo).not.toContain("Telefone")
     expect(f.linhas).toEqual([
       { nome: "Ana Souza", nascimento: "01/05/1990", estrangeiro: "Sim", passaporte: "AB12345", email: "ana@x.com" },
       { nome: "Ana Souza", nascimento: "01/05/1990", estrangeiro: "Não", cpf: CPF_FMT, email: "ana@x.com" },
