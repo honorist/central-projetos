@@ -4,6 +4,7 @@
 
 import { execFile } from "node:child_process"
 import path from "node:path"
+import { marcarSapDoUsuario } from "../scripts/sap-usuario.mjs"
 
 const SCRIPT = path.join(import.meta.dirname, "..", "scripts", "sap-logar.mjs")
 export const ESPERA_SAP_MS = 150000
@@ -43,9 +44,10 @@ export async function abrirSap({ nuvem = false, ponte = null, achar, logar, ambi
 }
 
 /** Lado do PC: a ação "sap:abrir" que a nuvem pede. */
-export function atenderAcaoSap({ abrir }) {
+export function atenderAcaoSap({ abrir, marcar = marcarSapDoUsuario }) {
   return async tarefa => {
     if (tarefa !== "sap:abrir") throw new Error(`ação desconhecida: ${tarefa}`)
+    marcar() // a coleta que estiver rodando não fecha este SAP no fim
     const r = await abrir()
     if (!r.ok) throw new Error(r.erro)
     return { jaEstava: r.jaEstava }

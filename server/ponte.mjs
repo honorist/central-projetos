@@ -329,6 +329,14 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
       else if (p.situacao === "ok") out[p.tarefa] = { estado: "ok", inicio: p.iniciadoEm ?? p.pedidoEm, fim: p.fimEm, alertas: [] }
       else out[p.tarefa] = { estado: "erro", inicio: p.iniciadoEm ?? p.pedidoEm, fim: p.fimEm, motivo: p.erro, alertas: [p.erro] }
     }
+    // 09/12/2026: erro de uma parte do SAP (sap-rcs...) que veio antes de um SAP completo ok fica superado
+    // (o SAP completo relê as partes); antes o erro velho ficava na tela por dias.
+    const sap = out.sap
+    if (sap?.estado === "ok" && sap.fim) {
+      for (const [t, e] of Object.entries(out)) {
+        if (/^sap-/.test(t) && e.estado === "erro" && (!e.fim || e.fim < sap.fim)) out[t] = { estado: "ok", inicio: sap.inicio, fim: sap.fim, alertas: [] }
+      }
+    }
     return out
   }
 

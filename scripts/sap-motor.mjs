@@ -9,6 +9,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { obterConfig } from "../server/config.mjs"
+import { usuarioPediuSapDesde } from "./sap-usuario.mjs"
 
 export const MCP_SAP = process.env.SAP_MCP_DIR ?? obterConfig().mcps.sap
 const CSCRIPT = path.join(process.env.WINDIR || path.join(process.env.SystemDrive ?? "C:", path.sep, "Windows"), "SysWOW64", "cscript.exe")
@@ -374,16 +375,19 @@ const logonRodando = () => new Promise(ok => execFile("tasklist", ["/FI", "IMAGE
  * Devolve o que foi aberto aqui, para encerrar() fechar só isso no fim.
  */
 export async function garantirLogado() {
+  const desde = new Date().toISOString()
   const logonAntes = await logonRodando()
   const st = await motor({ acao: "status" }).catch(() => ({ sessoes: [] }))
   if (st.sessoes.some(s => s.usuario)) return { sessoes: st.sessoes, abertoAqui: null }
   const r = await motor({ acao: "logar" })
   const conexao = /^\/app\/con\[\d+\]/.exec(r.sessao.id)?.[0]
-  return { sessoes: (await motor({ acao: "status" })).sessoes, abertoAqui: { conexao, sessao: r.sessao.id, logon: !logonAntes } }
+  return { sessoes: (await motor({ acao: "status" })).sessoes, abertoAqui: { conexao, sessao: r.sessao.id, logon: !logonAntes, desde } }
 }
 
 /** Fecha o que a coleta abriu: a conexão do login e, se foi ela que abriu, o SAP Logon. A sessão do usuário nunca. */
 export async function encerrar(aberto) {
+  // 09/12/2026: o usuário pediu "Abrir SAP" no meio da coleta e está usando esse SAP: não fecha nada
+  if (aberto?.conexao && usuarioPediuSapDesde(aberto.desde)) return "o SAP ficou aberto porque você pediu para abrir durante a coleta"
   if (TRAVADAS.size) {
     // SAP travado: falar com ele (fechar a conexão, status) ficaria esperando de novo. O SAP Logon que a coleta
     // abriu é fechado à força, para a nova tentativa começar limpa; o SAP do usuário nunca é tocado.

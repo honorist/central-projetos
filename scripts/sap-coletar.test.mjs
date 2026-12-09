@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { DIAS_FALHA, DIAS_PARTIDAS, falhaVigente, podePularPartidas, realSemPedidos, rcsPorContratoDoAlv, contratosDoZeev, colunasDaGrade, linhaDaRc, pedidosParaVerificarTodos, rcsDaMe5a, sapCaiu, MSG_SAP_CAIU, itensDaMe2n, limparTextoRc, linhaDoLayout, montarContratos, montarRcs, partesDaColeta, pedidosDasPartidas, pepsParaColetar, rcEmLiberacao, recomecaDepoisDaQueda, usdPlausivel, nomesDosFornecedores, codigosSemNome, contratosDoZeevOuAnteriores } from "./sap-coletar.mjs"
+import { DIAS_FALHA, DIAS_PARTIDAS, LEITOR_ME53N, falhaVigente, podePularPartidas, realSemPedidos, rcsPorContratoDoAlv, contratosDoZeev, colunasDaGrade, linhaDaRc, pedidosParaVerificarTodos, rcsDaMe5a, sapCaiu, MSG_SAP_CAIU, itensDaMe2n, limparTextoRc, linhaDoLayout, montarContratos, montarRcs, partesDaColeta, pedidosDasPartidas, pepsParaColetar, rcEmLiberacao, recomecaDepoisDaQueda, usdPlausivel, nomesDosFornecedores, codigosSemNome, contratosDoZeevOuAnteriores } from "./sap-coletar.mjs"
 
 describe("partes da coleta do SAP (botões)", () => {
   it("sem --so lê tudo; cada parte só a dela", () => {
@@ -403,6 +403,14 @@ describe("coleta mais rápida: o que não precisa voltar ao SAP", () => {
     expect(falhaVigente(falhas, "me33k:9999999", "2026-11-11")).toBeNull()
     expect(falhaVigente(undefined, "me33k:4600001", "2026-11-11")).toBeNull()
     expect(DIAS_FALHA).toBe(5)
+  })
+
+  it("falha da ME53N guardada por um leitor mais velho volta ao SAP já (09/12/2026)", () => {
+    const falhas = { "me53n-texto:1": { em: "2026-12-08", motivo: "RC 1 não abriu" }, "me53n-texto:2": { em: "2026-12-08", motivo: "x", versao: LEITOR_ME53N } }
+    expect(falhaVigente(falhas, "me53n-texto:1", "2026-12-09", DIAS_FALHA, LEITOR_ME53N)).toBeNull()
+    expect(falhaVigente(falhas, "me53n-texto:2", "2026-12-09", DIAS_FALHA, LEITOR_ME53N)).toMatchObject({ voltaEm: "2026-12-13" })
+    // sem versão pedida, vale como antes
+    expect(falhaVigente(falhas, "me53n-texto:1", "2026-12-09")).toBeTruthy()
   })
   it("partidas da S_ALR: só pula com real e compromisso iguais aos da coleta anterior e lidas há menos de 7 dias", () => {
     const linhas = [{ pep: "504-E.99.9.00002", real: 1000.5, compromisso: 200 }, { pep: "504-E.99.9.00002.01", real: 0, compromisso: 200 }]

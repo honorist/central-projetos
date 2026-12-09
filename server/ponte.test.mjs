@@ -283,6 +283,22 @@ describe("fila de pedidos", () => {
     expect(depois.proximo()).toEqual({ id: a.id, tarefa: "sap" })
   })
 
+  it("erro velho de uma parte do SAP some depois de um SAP completo ok; erro novo fica (09/12/2026)", () => {
+    const agora = relogio()
+    const ponte = nova({ agora })
+    ponte.enfileirar("sap-rcs")
+    ponte.concluir(ponte.proximo().id, { ok: false, erro: "SAP não foi lido" })
+    expect(ponte.estadosDasTarefas()["sap-rcs"]).toMatchObject({ estado: "erro" })
+    agora.passar(60000)
+    ponte.enfileirar("sap")
+    ponte.concluir(ponte.proximo().id, { ok: true })
+    expect(ponte.estadosDasTarefas()["sap-rcs"]).toMatchObject({ estado: "ok", alertas: [] })
+    agora.passar(60000)
+    ponte.enfileirar("sap-rcs")
+    ponte.concluir(ponte.proximo().id, { ok: false, erro: "falhou de novo" })
+    expect(ponte.estadosDasTarefas()["sap-rcs"]).toMatchObject({ estado: "erro", motivo: "falhou de novo" })
+  })
+
   it("estado de cada tarefa para os botões: aguardando, no PC, ok, erro", () => {
     const agora = relogio()
     const ponte = nova({ agora })

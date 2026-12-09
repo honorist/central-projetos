@@ -31,9 +31,11 @@ describe("abrir o SAP logado", () => {
     expect(await abrirSap({ nuvem: true, ponte: ponte({ situacao: "erro", erro: "sem senha" }) })).toEqual({ status: 502, erro: "sem senha" })
   })
   it("lado do PC: só a ação sap:abrir; erro vira exceção para a ponte", async () => {
-    expect(await atenderAcaoSap({ abrir: async () => ({ ok: true, jaEstava: false }) })("sap:abrir")).toEqual({ jaEstava: false })
-    await expect(atenderAcaoSap({ abrir: async () => ({ ok: false, erro: "x" }) })("sap:abrir")).rejects.toThrow("x")
-    await expect(atenderAcaoSap({ abrir: async () => ({ ok: true }) })("sap:outra")).rejects.toThrow(/desconhecida/)
+    let marcou = 0
+    expect(await atenderAcaoSap({ abrir: async () => ({ ok: true, jaEstava: false }), marcar: () => marcou++ })("sap:abrir")).toEqual({ jaEstava: false })
+    expect(marcou).toBe(1) // a coleta em andamento não fecha este SAP (09/12/2026)
+    await expect(atenderAcaoSap({ abrir: async () => ({ ok: false, erro: "x" }), marcar: () => {} })("sap:abrir")).rejects.toThrow("x")
+    await expect(atenderAcaoSap({ abrir: async () => ({ ok: true }), marcar: () => {} })("sap:outra")).rejects.toThrow(/desconhecida/)
   })
   it("logarPorProcesso lê a última linha JSON do script; sem JSON, erro", async () => {
     const rodar = (saida, err = null) => (_c, _a, _o, cb) => cb(err, saida)

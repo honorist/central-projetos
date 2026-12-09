@@ -249,12 +249,20 @@ const maisDias = (iso, dias) => new Date(Date.parse(iso) + dias * 86400000).toIS
 const diaMes = iso => iso.slice(5).split("-").reverse().join("/")
 
 /** A falha guardada ainda vale? Devolve { em, motivo, voltaEm } ou null (aí a consulta volta ao SAP). Exportado para teste. */
-export function falhaVigente(falhas, chave, hojeISO, dias = DIAS_FALHA) {
+export function falhaVigente(falhas, chave, hojeISO, dias = DIAS_FALHA, versao) {
   const f = falhas?.[chave]
   if (!f?.em) return null
+  // falha guardada por um leitor mais velho: o leitor mudou, tenta de novo já (09/12/2026)
+  if (versao !== undefined && f.versao !== versao) return null
   const voltaEm = maisDias(f.em, dias)
   return hojeISO < voltaEm ? { ...f, voltaEm } : null
 }
+
+/**
+ * Versão do leitor do texto da RC na ME53N. Suba quando corrigir a leitura: as RCs guardadas como
+ * "não abriu" pela versão anterior voltam ao SAP na próxima coleta (09/12/2026: aviso de itens escondidos).
+ */
+export const LEITOR_ME53N = 2
 
 /** Partidas da S_ALR sem mudança nos totais são relidas de qualquer jeito a cada 7 dias (pedido do usuário, 11/11/2026). */
 export const DIAS_PARTIDAS = 7
@@ -1168,7 +1176,7 @@ async function main(saida, args) {
     const puladas = semPedido.filter(rc => paradas.has(rc))
     if (puladas.length) console.log(`SAP: ${puladas.length} RC(s) de contrato com a releitura parada por você (${puladas.join(", ")}); ficam com o que a Central já tinha`)
     const rcsTexto = semPedido.filter(rc => !paradas.has(rc)).filter(rc => {
-      const guardada = falhaVigente(falhas, `me53n-texto:${rc}`, hojeISO)
+      const guardada = falhaVigente(falhas, `me53n-texto:${rc}`, hojeISO, DIAS_FALHA, LEITOR_ME53N)
       if (guardada) alerta(`${ROTULO_TEXTO}: ${guardada.motivo}; nova tentativa em ${diaMes(guardada.voltaEm)}`)
       return !guardada
     })
@@ -1177,7 +1185,7 @@ async function main(saida, args) {
       const chave = `me53n-texto:${rc}`
       delete falhas[chave]
       try { textosLidos.set(rc, await textoDaRc(s, rc)) }
-      catch (e) { if (/não abriu na ME53N/.test(e.message)) falhas[chave] = { em: hojeISO, motivo: e.message }; throw e }
+      catch (e) { if (/não abriu na ME53N/.test(e.message)) falhas[chave] = { em: hojeISO, motivo: e.message, versao: LEITOR_ME53N }; throw e }
     }), ROTULO_TEXTO)
     etapa("rcs_contratos")
     // contrato cuja ME5A falhou fica com as RCs da coleta anterior

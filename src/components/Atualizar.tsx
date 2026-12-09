@@ -88,6 +88,13 @@ const DURACAO = (ms: number) => {
 const TEMPO = (ini?: string, fim?: string | null) => (ini ? DURACAO((fim ? Date.parse(fim) : Date.now()) - Date.parse(ini)) : "")
 const ULTIMA = (ex?: { ultimaDuracaoMs?: number }) => (ex?.ultimaDuracaoMs ? ` · última levou ${DURACAO(ex.ultimaDuracaoMs)}` : "")
 const textoPonte = (p: PonteExecucao) => textoAguardandoPc(p, Date.now())
+/** Falha de outro dia leva a data na frente (09/12/2026: erro de 07/12 parecia de agora). */
+const VELHA = (fim?: string | null) => {
+  const d = fim ? new Date(fim) : null
+  if (!d || isNaN(d.getTime()) || d.toDateString() === new Date().toDateString()) return ""
+  const p = (n: number) => String(n).padStart(2, "0")
+  return `falhou em ${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}: `
+}
 
 /** Topo da Central: dispara todos os sistemas ao mesmo tempo e mostra o painel da rodada. */
 /** comRotulo: mostra "Atualizar tudo" mesmo em tela estreita (rodapé do menu do celular, 02/12/2026). */
@@ -196,7 +203,7 @@ export function EstadoExecucao({ tarefa, curto }: { tarefa: string; curto?: bool
   if (curto) {
     return (
       <span className={cn("text-2xs", ex.estado === "erro" ? "text-destructive" : "text-muted-foreground")} title={ex.log?.slice(-600)}>
-        {ex.estado === "fila" ? `na fila (${ex.posicao}º)` : ex.estado === "rodando" ? `conferindo, ${TEMPO(ex.inicio)}${ULTIMA(ex)}` : ex.estado === "ok" ? "conferida agora" : ex.estado === "interrompido" ? "interrompida" : ex.estado === "pulado" ? "pulada neste PC" : ex.motivo ?? "falhou (passe o mouse)"}
+        {ex.estado === "fila" ? `na fila (${ex.posicao}º)` : ex.estado === "rodando" ? `conferindo, ${TEMPO(ex.inicio)}${ULTIMA(ex)}` : ex.estado === "ok" ? "conferida agora" : ex.estado === "interrompido" ? "interrompida" : ex.estado === "pulado" ? "pulada neste PC" : ex.motivo ? `${VELHA(ex.fim)}${ex.motivo}` : "falhou (passe o mouse)"}
       </span>
     )
   }
@@ -206,7 +213,7 @@ export function EstadoExecucao({ tarefa, curto }: { tarefa: string; curto?: bool
       <span className={cn("font-semibold", cor)}>
         {ex.estado === "fila" ? `na fila (${ex.posicao}º), começa quando a atual terminar` : ex.estado === "rodando" ? `rodando há ${TEMPO(ex.inicio)}${ULTIMA(ex)}`
           : ex.estado === "ok" ? `ok em ${TEMPO(ex.inicio, ex.fim)}` : ex.estado === "interrompido" ? `interrompida por você após ${TEMPO(ex.inicio, ex.fim)} (ficou o dado anterior)`
-            : ex.estado === "pulado" ? `pulada: ${ex.motivo ?? "falta pré-requisito neste PC"}` : ex.motivo ?? `falhou${ULTIMA(ex)}`}
+            : ex.estado === "pulado" ? `pulada: ${ex.motivo ?? "falta pré-requisito neste PC"}` : ex.motivo ? `${VELHA(ex.fim)}${ex.motivo}` : `falhou${ULTIMA(ex)}`}
       </span>
       {ex.log && (
         <button type="button" className="ml-2 text-muted-foreground underline" onClick={() => setVerLog(v => !v)}>{verLog ? "ocultar log" : "log"}</button>

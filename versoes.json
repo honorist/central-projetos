@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.14.1",
+    "data": "2026-12-09",
+    "titulo": "Aviso velho do SAP não fica mais na tela",
+    "itens": [
+      "Erro antigo de uma parte do SAP (ex.: RCs em liberação) some quando o SAP completo dá certo depois",
+      "Falha de outro dia mostra a data: \"falhou em 07/12 14:55: ...\"",
+      "Abrir o SAP no meio da coleta: no fim a coleta não fecha mais esse SAP",
+      "RCs que não abriram na ME53N antes da correção dos itens escondidos voltam a ser lidas na próxima coleta"
+    ]
+  },
+  {
     "versao": "0.14.0",
     "data": "2026-12-08",
     "titulo": "Pedido de visita fica nas Pendências até ser liberado",
