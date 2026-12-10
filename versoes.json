@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.15.0",
+    "data": "2026-12-10",
+    "titulo": "Valor do pedido no lugar do valor da RC",
+    "itens": [
+      "A coleta do SAP lê o valor do pedido que saiu de cada RC (também o pedido ainda em aprovação)",
+      "Pendências: a RC que virou pedido mostra o valor do pedido e, se mudou, quanto era a RC",
+      "Painel da RC: valor do pedido com a diferença para a RC (R$ e %), em destaque quando mudou"
+    ]
+  },
+  {
     "versao": "0.14.2",
     "data": "2026-12-10",
     "titulo": "RC que virou pedido em aprovação continua nas Pendências",

@@ -147,3 +147,15 @@ describe("pedido de RC em aprovação fica nas pendências (09/12/2026)", () => 
     expect(acoes.filter(a => a.chave.startsWith("pedido:")).map(a => [a.chave, a.com])).toEqual([["pedido:3700000001", "Suprimentos"]])
   })
 })
+
+describe("RC que virou pedido: vale o valor do pedido (10/12/2026)", () => {
+  it("pedido com valor diferente da RC: a situação mostra os dois", () => {
+    const s = { ...snaps, sap: { ...snaps.sap, rcs: [
+      { rc: "7", pep: "504-E.99.9.00002.01", valor: 1000, moeda: "BRL", statusMe5a: "B", pedido: "3700000001", criadaEm: "2026-11-20" },
+    ], liberacaoPedidos: { "3700000001": { memorizado: false, liberadas: [], pendentes: ["27"], conferidaEm: "2026-12-09" } },
+    statusPedidos: { "3700000001": { pedido: "3700000001", moeda: "BRL", situacao: "aberto", sobra: 0, conferidoEm: "2026-12-10", itens: [{ item: "1", valor: 1250, eliminado: false, remessaFinal: false, faturaFinal: false, entregue: 0 }] } } } } as unknown as Snapshots
+    const a = acoesDoHoje({ projetos, snaps: s, tarefas: [], hoje: "2026-12-10" }).find(x => x.chave === "pedido:3700000001")
+    expect(a?.situacao?.replace(/\s/g, " ")).toBe("virou pedido 3700000001, em aprovação 27; valor do pedido R$ 1.250,00, a RC era R$ 1.000,00")
+    expect(a?.valor?.brl).toBe(1250)
+  })
+})

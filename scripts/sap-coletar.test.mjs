@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { pedidosDasRcs } from "./sap-coletar.mjs"
 import { DIAS_FALHA, DIAS_PARTIDAS, LEITOR_ME53N, falhaVigente, podePularPartidas, realSemPedidos, rcsPorContratoDoAlv, contratosDoZeev, colunasDaGrade, linhaDaRc, pedidosParaVerificarTodos, rcsDaMe5a, sapCaiu, MSG_SAP_CAIU, itensDaMe2n, limparTextoRc, linhaDoLayout, montarContratos, montarRcs, partesDaColeta, pedidosDasPartidas, pepsParaColetar, rcEmLiberacao, recomecaDepoisDaQueda, usdPlausivel, nomesDosFornecedores, codigosSemNome, contratosDoZeevOuAnteriores } from "./sap-coletar.mjs"
 
 describe("partes da coleta do SAP (botões)", () => {
@@ -655,5 +656,20 @@ describe("ME53N com o aviso 'Não foi possível selecionar todos os itens' (08/1
   })
   it("depois do Enter a RC ainda não abriu: falha", async () => {
     await expect(lerRc(fake(telaAviso, telaAviso), RC)).rejects.toThrow(/não abriu na ME53N/)
+  })
+})
+
+describe("pedidos das RCs vão à ME2N para o valor (10/12/2026)", () => {
+  it("só os de RC não eliminada, fora de PEP mantido, ainda não lidos ou abertos", () => {
+    const rcs = [
+      { rc: "1", pep: "504-E.99.9.00001.01", pedido: "3700000001" },
+      { rc: "2", pep: "504-E.99.9.00001.01", pedido: "3700000002" },
+      { rc: "3", pep: "504-E.99.9.00001.01", pedido: "3700000003", eliminada: true },
+      { rc: "4", pep: "504-E.99.9.00002.01", pedido: "3700000004" },
+      { rc: "5", pep: "504-E.99.9.00001.01", pedido: "3700000005" },
+      { rc: "6", pep: "504-E.99.9.00001.01" },
+    ]
+    const status = { "3700000002": { situacao: "concluido" }, "3700000005": { situacao: "aberto" } }
+    expect(pedidosDasRcs(rcs, status, ["504-E.99.9.00002"])).toEqual(["3700000001", "3700000005"])
   })
 })

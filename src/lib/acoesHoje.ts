@@ -7,7 +7,8 @@ import type { Descarte, GdItem, Pessoa, Projeto, Snapshots, Tarefa } from "./tip
 import { rcsDoHoje, zeevDoHoje } from "./hoje"
 import { emailsDe } from "./pessoas"
 import { linhaRetomando, type CobrancaAnterior } from "./cobranca"
-import { data, dinheiroUsd, textoUsd } from "./format"
+import { data, dinheiroUsd, formatValor, textoUsd } from "./format"
+import { compararRcPedido, valorMudou } from "./valorPedido"
 import { diasEntre, documentosDoUsuario, parDaRc, tarefaAtrasada } from "./vinculos"
 import { rotaDoc, rotaRc, rotaZeev } from "./links"
 import { config, regexPrimeiroNome } from "@/lib/configPublica"
@@ -89,11 +90,15 @@ export function acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes = [], vi
     const l = p.liberacao
     const q = quemLibera(l.aguardando, l.pendentes)
     const r0 = p.rcs[0]
+    // valor que vale é o do pedido (10/12/2026): diferente da RC, a situação diz quanto mudou
+    const cmp = compararRcPedido(p.rcs, snaps.sap?.statusPedidos?.[p.pedido])
+    const mudou = valorMudou(cmp) ? `; valor do pedido ${formatValor(cmp!.pedido.valor, cmp!.pedido.moeda)}, a RC era ${formatValor(cmp!.rc.valor, cmp!.rc.moeda)}` : ""
+    const valorPed = cmp ? { valor: cmp.pedido.valor, moeda: cmp.pedido.moeda } : { valor: p.valor, moeda: p.moeda }
     out.push({
       chave: `pedido:${p.pedido}`, tipo: "rc", codigo: `RC ${p.rcs.map(r => r.rc).join(", ")}`, titulo: r0.descricao || "sem descrição", projeto: p.projeto.nome,
-      situacao: l.memorizado ? `virou pedido ${p.pedido}, memorizado (salvo incompleto)` : `virou pedido ${p.pedido}, em aprovação${q.etapa ? ` ${q.etapa}` : ""}`,
+      situacao: l.memorizado ? `virou pedido ${p.pedido}, memorizado (salvo incompleto)` : `virou pedido ${p.pedido}, em aprovação${q.etapa ? ` ${q.etapa}` : ""}${mudou}`,
       com: l.memorizado ? "Suprimentos" : q.com, comVoce: false, area: l.memorizado ? true : q.area, dias: r0.dias,
-      valor: p.valor !== undefined ? parDaRc({ ...r0, valor: p.valor, moeda: p.moeda }, snaps.sap?.cambio?.usdBrl) : undefined,
+      valor: valorPed.valor !== undefined ? parDaRc({ ...r0, valor: valorPed.valor, moeda: valorPed.moeda }, snaps.sap?.cambio?.usdBrl) : undefined,
       etapas: { feitas: l.liberadas ?? [], faltam: l.pendentes ?? [] }, rota: rotaRc(r0.rc),
     })
   }

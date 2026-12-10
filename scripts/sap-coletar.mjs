@@ -965,6 +965,16 @@ export function juntarRcsMantidas(lidas, anterior, mantidos) {
  * completa vão os do projeto, com a mesma regra: concluído, encerrado e eliminado não voltam (06/11/2026).
  * pepDoPedido: pedido -> PEP. Exportado para teste.
  */
+/**
+ * Pedidos das RCs dos projetos que ainda não têm o valor lido (ou estão abertos): vão na mesma ME2N dos
+ * pedidos, para a Central mostrar o valor do pedido no lugar do da RC (10/12/2026: o pedido em aprovação
+ * ainda não tem partida no PEP e ficava sem valor). Exportado para teste.
+ */
+export function pedidosDasRcs(rcs, statusPedidos = {}, mantidos = []) {
+  return [...new Set(rcs.filter(r => r.pedido && !r.eliminada && !debaixoDe(r.pep, mantidos)).map(r => String(r.pedido)))]
+    .filter(p => precisaMe23n(statusPedidos[p]))
+}
+
 export function pedidosParaMe23n({ pedidos, itensDoContrato, pepDoPedido, statusPedidos, mantidos = [], lidos = [], completa = false }) {
   return [...new Set(pedidos)]
     .filter(p => pepDoPedido.has(p))
@@ -1309,6 +1319,8 @@ async function main(saida, args) {
       pepDoPedido: new Map([...pedidosPorNumero.values()].filter(p => p.pep).map(p => [p.pedido, p.pep])),
       mantidos, lidos: peps, completa: !!partes.completa,
     })
+    const dasRcs = pedidosDasRcs(rcsSaida, statusPedidos, mantidos).filter(p => !aConferir.includes(p))
+    if (dasRcs.length) { console.log(`SAP: ${dasRcs.length} pedido(s) das RCs vão à ME2N para o valor do pedido`); aConferir.push(...dasRcs) }
     const pepDoPedidoTodos = new Set([...pedidosPorNumero.values()].filter(p => p.pep).map(p => p.pedido))
     let pelaMe2n = 0
     for (const [p, its] of itensDoContrato) if (!pepDoPedidoTodos.has(p)) { statusPedidos[p] = statusDeContrato(statusPedidos[p], p, its, hojeISO); pelaMe2n++ }

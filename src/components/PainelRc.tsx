@@ -9,7 +9,8 @@ import { useSerieSap } from "@/lib/useSerieSap"
 import type { SapRc } from "@/lib/tipos"
 import { rcsParadas } from "@/lib/sap-serie"
 import { hojeISO, parDaRc } from "@/lib/vinculos"
-import { data } from "@/lib/format"
+import { data, formatPct, formatValor } from "@/lib/format"
+import { compararRcPedido, valorMudou } from "@/lib/valorPedido"
 import { projetoDoPep, rotaRc } from "@/lib/links"
 import { LinkPedido, LinkZeev } from "./Links"
 import { BotaoFixar, PainelLateral, SecaoPainel } from "./PainelLateral"
@@ -21,6 +22,10 @@ export function PainelRc({ rc, onFechar }: { rc: SapRc & { projeto?: string }; o
   const { dados: serie, erro: erroSerie } = useSerieSap(snaps.sap?.coletadoEm ?? "")
   const itens = (snaps.sap?.rcs ?? []).filter(r => r.rc === rc.rc)
   const pedidos = (snaps.sap?.pedidos ?? []).filter(p => p.rcs?.includes(rc.rc) || itens.some(i => i.pedido === p.pedido))
+  // valor do pedido x valor da RC (10/12/2026): o que vale depois que vira pedido é o do pedido
+  const comparados = [...new Set(itens.filter(i => i.pedido && !i.eliminada).map(i => i.pedido as string))]
+    .map(p => ({ pedido: p, c: compararRcPedido(itens.filter(i => i.pedido === p && !i.eliminada), snaps.sap?.statusPedidos?.[p]) }))
+    .filter(x => x.c)
   const zeev = (snaps.zeev?.historico ?? snaps.zeev?.solicitacoes ?? []).filter(z => z.rc === rc.rc)
   const parada = rcsParadas(serie, hojeISO()).filter(p => p.rc === rc.rc)
   // linha do tempo da liberação: cada vez que mudou quem segura a RC
@@ -57,6 +62,14 @@ export function PainelRc({ rc, onFechar }: { rc: SapRc & { projeto?: string }; o
           </tbody>
         </table>
         </div>
+        {comparados.map(({ pedido, c }) => (
+          <p key={pedido} className={`mt-2 rounded-lg px-3 py-1.5 text-xs ${valorMudou(c) ? "bg-[var(--selo-aviso-fundo)] text-[var(--selo-aviso-texto)]" : "bg-muted"}`}>
+            Pedido <b className="font-mono">{pedido}</b>: <b>{formatValor(c!.pedido.valor, c!.pedido.moeda)}</b>
+            {valorMudou(c)
+              ? <> (a RC era {formatValor(c!.rc.valor, c!.rc.moeda)}; {c!.diferenca! > 0 ? "+" : ""}{formatValor(c!.diferenca!, c!.pedido.moeda)}{c!.pct !== undefined ? ` · ${c!.pct > 0 ? "+" : ""}${formatPct(c!.pct, 1)}` : ""})</>
+              : c!.diferenca !== undefined ? <> · igual à RC</> : <> · moeda diferente da RC ({formatValor(c!.rc.valor, c!.rc.moeda)})</>}
+          </p>
+        ))}
         {parada[0] && <p className="mt-2 rounded-lg bg-[var(--selo-aviso-fundo)] px-3 py-1.5 text-xs text-[var(--selo-aviso-texto)]">Com <b>{parada[0].com}</b> há <b>{parada[0].dias} dias</b> (desde {data(parada[0].desde)}, pelas coletas).</p>}
       </SecaoPainel>
       {erroSerie && <p className="rounded-lg bg-[var(--selo-perigo-fundo)] px-3 py-1.5 text-xs text-[var(--selo-perigo-texto)]">O histórico das coletas do SAP não carregou ({erroSerie}): não dá para dizer há quantos dias a RC está com o mesmo liberador.</p>}
