@@ -293,6 +293,13 @@ describe("fila de pedidos", () => {
     ponte.enfileirar("sap")
     ponte.concluir(ponte.proximo().id, { ok: true })
     expect(ponte.estadosDasTarefas()["sap-rcs"]).toMatchObject({ estado: "ok", alertas: [] })
+    // 10/12/2026: clicou em Atualizar, o SAP novo está rodando: o erro velho da parte continua superado
+    ponte.enfileirar("sap")
+    expect(ponte.estadosDasTarefas().sap.estado).toBe("ponte")
+    expect(ponte.estadosDasTarefas()["sap-rcs"]).toMatchObject({ estado: "ok" })
+    ponte.proximo()
+    expect(ponte.estadosDasTarefas()["sap-rcs"]).toMatchObject({ estado: "ok" })
+    ponte.cancelar("sap")
     agora.passar(60000)
     ponte.enfileirar("sap-rcs")
     ponte.concluir(ponte.proximo().id, { ok: false, erro: "falhou de novo" })

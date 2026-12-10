@@ -322,8 +322,10 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
   function estadosDasTarefas() {
     expirar()
     const out = {}
+    let sapOk = null // o SAP completo ok mais recente, mesmo com outro rodando agora
     for (const p of pedidos) {
       if (ehAcao(p.tarefa)) continue
+      if (p.tarefa === "sap" && p.situacao === "ok" && p.fimEm && (!sapOk || p.fimEm > sapOk.fimEm)) sapOk = p
       if (p.situacao === "cancelado") { delete out[p.tarefa]; continue }
       if (vivo(p)) out[p.tarefa] = { estado: "ponte", inicio: p.pedidoEm, ponte: { situacao: p.situacao, pedidoEm: p.pedidoEm, ...(p.iniciadoEm ? { iniciadoEm: p.iniciadoEm } : {}), pcVistoEm } }
       else if (p.situacao === "ok") out[p.tarefa] = { estado: "ok", inicio: p.iniciadoEm ?? p.pedidoEm, fim: p.fimEm, alertas: [] }
@@ -331,10 +333,11 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
     }
     // 09/12/2026: erro de uma parte do SAP (sap-rcs...) que veio antes de um SAP completo ok fica superado
     // (o SAP completo relê as partes); antes o erro velho ficava na tela por dias.
-    const sap = out.sap
-    if (sap?.estado === "ok" && sap.fim) {
+    // 10/12/2026: vale o último SAP ok da fila, mesmo com um SAP novo rodando (antes, ao clicar em Atualizar,
+    // o SAP passava a "rodando" e o erro velho da parte voltava à tela)
+    if (sapOk) {
       for (const [t, e] of Object.entries(out)) {
-        if (/^sap-/.test(t) && e.estado === "erro" && (!e.fim || e.fim < sap.fim)) out[t] = { estado: "ok", inicio: sap.inicio, fim: sap.fim, alertas: [] }
+        if (/^sap-/.test(t) && e.estado === "erro" && (!e.fim || e.fim < sapOk.fimEm)) out[t] = { estado: "ok", inicio: sapOk.iniciadoEm ?? sapOk.pedidoEm, fim: sapOk.fimEm, alertas: [] }
       }
     }
     return out

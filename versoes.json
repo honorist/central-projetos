@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.15.2",
+    "data": "2026-12-10",
+    "titulo": "Aviso velho do SAP não volta ao clicar em Atualizar",
+    "itens": [
+      "Com o SAP rodando, o erro antigo de uma parte do SAP (ex.: \"falhou em 07/12\") não aparece mais: vale o último SAP completo que deu certo"
+    ]
+  },
+  {
     "versao": "0.15.1",
     "data": "2026-12-10",
     "titulo": "GreenDocs: documento que terminou não trava mais a conferência",
