@@ -127,3 +127,23 @@ describe("pedidos de visita nas Pendências (08/12/2026)", () => {
     expect(acoesDoHoje({ projetos: [], snaps: {} as Snapshots, tarefas: [], hoje, visitas: [v("b", "preparado", "2026-12-10")], descartes })).toEqual([])
   })
 })
+
+describe("pedido de RC em aprovação fica nas pendências (09/12/2026)", () => {
+  const sap = (lib: Record<string, unknown>) => ({ ...snaps, sap: { ...snaps.sap, rcs: [
+    { rc: "7", pep: "504-E.99.9.00002.01", valor: 1000, moeda: "BRL", pendentes: [], liberadas: ["GE"], statusMe5a: "B", pedido: "3700000001", criadaEm: "2026-11-20", descricao: "Serviço de teste" },
+    { rc: "8", pep: "504-E.99.9.00002.01", valor: 500, moeda: "BRL", statusMe5a: "B", pedido: "3700000002", criadaEm: "2026-11-21" },
+  ], liberacaoPedidos: lib } }) as unknown as Snapshots
+  it("pedido com etapa pendente aparece com quem libera; pedido liberado não aparece", () => {
+    const acoes = acoesDoHoje({ projetos, snaps: sap({
+      "3700000001": { memorizado: false, liberadas: [], pendentes: ["27"], aguardando: "27 com ANA TESTE", conferidaEm: "2026-12-09" },
+      "3700000002": { memorizado: false, liberadas: ["27"], pendentes: [], conferidaEm: "2026-12-09" },
+    }), tarefas: [], hoje: "2026-12-09" })
+    const p = acoes.filter(a => a.chave.startsWith("pedido:"))
+    expect(p).toHaveLength(1)
+    expect(p[0]).toMatchObject({ chave: "pedido:3700000001", tipo: "rc", codigo: "RC 7", com: "Ana Teste", area: false, comVoce: false, situacao: "virou pedido 3700000001, em aprovação 27", titulo: "Serviço de teste" })
+  })
+  it("pedido memorizado fica com Suprimentos; pedido ainda não conferido não inventa pendência", () => {
+    const acoes = acoesDoHoje({ projetos, snaps: sap({ "3700000001": { memorizado: true, liberadas: [], pendentes: [], conferidaEm: "2026-12-09" } }), tarefas: [], hoje: "2026-12-09" })
+    expect(acoes.filter(a => a.chave.startsWith("pedido:")).map(a => [a.chave, a.com])).toEqual([["pedido:3700000001", "Suprimentos"]])
+  })
+})

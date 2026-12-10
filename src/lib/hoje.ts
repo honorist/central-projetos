@@ -1,7 +1,7 @@
 // Tela Hoje (redesenho de 06/11/2026, pedido do usuário): à esquerda as RCs dos meus projetos que ainda
 // não viraram pedido, os Zeev pendentes, o GreenDocs comigo e o To-do; à direita a agenda.
 
-import type { Projeto, SapRc, Snapshots, ZeevItem } from "./tipos"
+import type { LiberacaoPedido, Projeto, SapRc, Snapshots, ZeevItem } from "./tipos"
 import { memoUltima } from "./memo"
 import { financeiroDoProjeto } from "./vinculos"
 import { etapaAtual, ignorado, primeiraLinha, resumoOs } from "./zeev"
@@ -11,6 +11,8 @@ import { somaUsd } from "./format"
 const dias = (de: string | undefined, hoje: string) => (de && /^\d{4}-\d{2}-\d{2}/.test(de) ? Math.max(0, Math.round((Date.parse(hoje) - Date.parse(de.slice(0, 10))) / 86400000)) : undefined)
 
 export interface RcDoHoje extends SapRc { projeto: Projeto; dias?: number; emCotacao: boolean }
+/** Pedido de uma RC dos meus projetos que ainda não foi liberado no SAP (09/12/2026). */
+export interface PedidoEmAprovacao { pedido: string; rcs: RcDoHoje[]; projeto: Projeto; liberacao: LiberacaoPedido; valor?: number; moeda?: string }
 
 /**
  * RCs dos projetos ativos sem pedido (e não eliminadas): "esperando" = falta etapa de liberação (a mais
@@ -19,8 +21,21 @@ export interface RcDoHoje extends SapRc { projeto: Projeto; dias?: number; emCot
 export const rcsDoHoje = memoUltima(function rcsDoHoje(projetos: Projeto[], sap: Snapshots["sap"], hoje: string) {
   const vistas = new Set<string>()
   const todas: RcDoHoje[] = []
+  // 09/12/2026: a RC que virou pedido saía da lista, mas o pedido ainda pode estar em aprovação (ou memorizado);
+  // fica como pendência até o pedido ser liberado
+  const pedidos = new Map<string, PedidoEmAprovacao>()
+  const lib = sap?.liberacaoPedidos ?? {}
   for (const p of projetos.filter(projetoAtivo)) for (const r of financeiroDoProjeto(p, sap).rcs) {
     const chave = `${r.rc}:${r.item ?? ""}`
+    const l = r.pedido ? lib[r.pedido] : undefined
+    if (!r.eliminada && r.pedido && l && (l.memorizado || (l.pendentes?.length ?? 0) > 0) && !vistas.has(chave)) {
+      vistas.add(chave)
+      const ped = pedidos.get(r.pedido) ?? { pedido: r.pedido, rcs: [], projeto: p, liberacao: l, moeda: r.moeda }
+      ped.rcs.push({ ...r, projeto: p, dias: dias(r.criadaEm, hoje), emCotacao: false })
+      if (r.valor !== undefined && (ped.moeda ?? "BRL") === (r.moeda ?? "BRL")) ped.valor = (ped.valor ?? 0) + r.valor
+      pedidos.set(r.pedido, ped)
+      continue
+    }
     if (r.eliminada || r.pedido || r.statusMe5a === "B" || vistas.has(chave)) continue
     vistas.add(chave)
     todas.push({ ...r, projeto: p, dias: dias(r.criadaEm, hoje), emCotacao: r.statusMe5a === "A" })
@@ -28,7 +43,8 @@ export const rcsDoHoje = memoUltima(function rcsDoHoje(projetos: Projeto[], sap:
   const esperando = todas.filter(r => (r.pendentes?.length ?? 0) > 0).sort((a, b) => (b.dias ?? 0) - (a.dias ?? 0))
   const semPedido = todas.filter(r => !(r.pendentes?.length ?? 0)).sort((a, b) => (b.dias ?? 0) - (a.dias ?? 0))
   // total em US$ pela PTAX do dia; sem câmbio, por moeda, sem misturar (29/11/2026)
-  return { esperando, semPedido, total: somaUsd(todas.map(r => ({ valor: r.valor ?? 0, moeda: r.moeda ?? "BRL" })), sap?.cambio?.usdBrl) }
+  const pedidoEmAprovacao = [...pedidos.values()]
+  return { esperando, semPedido, pedidoEmAprovacao, total: somaUsd(todas.map(r => ({ valor: r.valor ?? 0, moeda: r.moeda ?? "BRL" })), sap?.cambio?.usdBrl) }
 })
 
 export interface ZeevDoHoje { z: ZeevItem; descricao: string; empresa?: string; etapa: string; comQuem?: string; prazo?: string; atrasada: boolean; desde?: string; dias?: number }

@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.14.2",
+    "data": "2026-12-10",
+    "titulo": "RC que virou pedido em aprovação continua nas Pendências",
+    "itens": [
+      "Quando a RC vira pedido e o pedido ainda não foi liberado no SAP, ela fica nas Pendências: \"virou pedido N, em aprovação 27\" com quem libera",
+      "Pedido memorizado (salvo incompleto) fica com Suprimentos",
+      "Sai sozinho quando o pedido é liberado"
+    ]
+  },
+  {
     "versao": "0.14.1",
     "data": "2026-12-09",
     "titulo": "Aviso velho do SAP não fica mais na tela",

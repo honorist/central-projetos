@@ -48,7 +48,7 @@ const nomeProprio = (s: string) => s.trim().toLowerCase().replace(/(^|\s)\p{L}/g
 
 /** "GE com Ana Maria Souza" -> pessoa; "GE" sozinho -> área GE. */
 function quemLibera(aguardando?: string, pendentes?: string[]) {
-  const m = /^\s*([A-Z]{2})?\s*com\s+(.+)$/i.exec(aguardando ?? "")
+  const m = /^\s*([A-Z0-9]{2})?\s*com\s+(.+)$/i.exec(aguardando ?? "")
   if (m?.[2]) return { com: nomeProprio(m[2]), area: false, etapa: m[1] ?? pendentes?.[0] }
   const etapa = pendentes?.[0] ?? aguardando?.trim()
   return { com: etapa ? `Liberação ${etapa}` : "Liberação", area: true, etapa }
@@ -81,6 +81,20 @@ export function acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes = [], vi
       chave: `rc:${r.rc}:${r.item ?? ""}`, tipo: "rc", codigo: `RC ${r.rc}`, titulo: r.descricao || "sem descrição", projeto: r.projeto.nome,
       situacao: `${r.emCotacao ? "em cotação" : "liberada"}, sem pedido`, com: "Suprimentos", comVoce: false, area: true, dias: r.dias,
       valor: r.valor !== undefined ? parDaRc(r, snaps.sap?.cambio?.usdBrl) : undefined, etapas: { feitas: r.liberadas ?? [], faltam: [] }, rota: rotaRc(r.rc),
+    })
+  }
+
+  // pedido de RC ainda não liberado no SAP (09/12/2026): fica até a liberação final
+  for (const p of rcs.pedidoEmAprovacao) {
+    const l = p.liberacao
+    const q = quemLibera(l.aguardando, l.pendentes)
+    const r0 = p.rcs[0]
+    out.push({
+      chave: `pedido:${p.pedido}`, tipo: "rc", codigo: `RC ${p.rcs.map(r => r.rc).join(", ")}`, titulo: r0.descricao || "sem descrição", projeto: p.projeto.nome,
+      situacao: l.memorizado ? `virou pedido ${p.pedido}, memorizado (salvo incompleto)` : `virou pedido ${p.pedido}, em aprovação${q.etapa ? ` ${q.etapa}` : ""}`,
+      com: l.memorizado ? "Suprimentos" : q.com, comVoce: false, area: l.memorizado ? true : q.area, dias: r0.dias,
+      valor: p.valor !== undefined ? parDaRc({ ...r0, valor: p.valor, moeda: p.moeda }, snaps.sap?.cambio?.usdBrl) : undefined,
+      etapas: { feitas: l.liberadas ?? [], faltam: l.pendentes ?? [] }, rota: rotaRc(r0.rc),
     })
   }
 
