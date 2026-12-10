@@ -45,11 +45,13 @@ export function listarSumidos(anteriores, novos, chave, emAberto) {
 }
 
 /**
- * Confere um a um. conferir(item) -> { estado: "atual", item } | { estado: "inexistente" } | { estado: "erro", erro }.
+ * Confere um a um. conferir(item) -> { estado: "atual", item } | { estado: "fechado" } | { estado: "inexistente" } | { estado: "erro", erro }.
+ * "fechado" (10/12/2026) = o sistema respondeu com o item e ele terminou (prova positiva): sai e não conta na trava.
+ * pararNaTrava=false: a trava dos "inexistente" seguidos mantém só esses e continua conferindo o resto.
  * Exceção conta como erro; queda de sessão para a conferência (o resto fica como estava).
  * Os mantidos levam mantidoDesde; os mantidos há DIAS_MANTIDO dias ou mais vêm em `vencidos` (saem da lista).
  */
-export async function conferirSumidos(sumidos, conferir, { prazoMs = Infinity, relogio = Date.now, maxInexistentesSeguidos = 5, hoje = hojeLocal() } = {}) {
+export async function conferirSumidos(sumidos, conferir, { prazoMs = Infinity, relogio = Date.now, maxInexistentesSeguidos = 5, pararNaTrava = true, hoje = hojeLocal() } = {}) {
   const atualizados = [], removidos = [], mantidos = []
   let parou = false
   let seguidos = [] // "inexistente" em sequência: muitos de uma vez = tela errada, não item apagado (revisão 29/11)
@@ -62,9 +64,12 @@ export async function conferirSumidos(sumidos, conferir, { prazoMs = Infinity, r
       r = { estado: "erro", erro: e.message }
       if (QUEDA_DE_SESSAO.test(e.message)) parou = true
     }
+    // terminou, com o sistema respondendo: sai; não é sinal de tela errada (10/12/2026: 5 documentos liberados
+    // juntos paravam a conferência e 78 ficavam "mantidos" todo dia)
+    if (r?.estado === "fechado") { removidos.push(item); continue }
     if (r?.estado === "inexistente") {
       seguidos.push(item)
-      if (seguidos.length >= maxInexistentesSeguidos) { mantidos.push(...seguidos); seguidos = []; parou = true }
+      if (seguidos.length >= maxInexistentesSeguidos) { mantidos.push(...seguidos); seguidos = []; if (pararNaTrava) parou = true }
       continue
     }
     removidos.push(...seguidos); seguidos = []

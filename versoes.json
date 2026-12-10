@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.15.1",
+    "data": "2026-12-10",
+    "titulo": "GreenDocs: documento que terminou não trava mais a conferência",
+    "itens": [
+      "Documento liberado, aprovado ou migrado para o Meridian sai da lista na hora, sem contar como \"leitura incompleta\"",
+      "Antes, 5 documentos terminados seguidos paravam a conferência e o resto (78) ficava mantido como estava todo dia",
+      "Se ainda houver resposta estranha do GreenDocs, só esses ficam mantidos e o resto continua sendo conferido"
+    ]
+  },
+  {
     "versao": "0.15.0",
     "data": "2026-12-10",
     "titulo": "Valor do pedido no lugar do valor da RC",

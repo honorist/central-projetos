@@ -89,3 +89,33 @@ describe("lote mantido não fica para sempre (08/12/2026)", () => {
     expect(p.vencidos.map(i => i.id)).toEqual(["c"])
   })
 })
+
+describe("item que terminou não trava a conferência (10/12/2026)", () => {
+  const lote = n => Array.from({ length: n }, (_, i) => ({ rc: String(i + 1) }))
+  it("78 terminados seguidos: todos saem, nenhum mantido, sem alerta", async () => {
+    const r = await conferirSumidos(lote(78), async () => ({ estado: "fechado" }), { hoje: "2026-12-10" })
+    expect(r.removidos).toHaveLength(78)
+    expect(r.mantidos).toEqual([])
+    expect(alertaSumidos("GreenDocs documentos", r)).toBe("")
+  })
+  it("fechado no meio de inexistentes não zera nem soma a sequência", async () => {
+    const estados = ["inexistente", "inexistente", "fechado", "inexistente", "inexistente", "inexistente"]
+    let i = 0
+    const r = await conferirSumidos(lote(7), async () => ({ estado: estados[i++] ?? "atual" }), { maxInexistentesSeguidos: 5 })
+    expect(r.removidos.map(x => x.rc)).toEqual(["3"])
+    expect(r.mantidos.map(x => x.rc)).toEqual(["1", "2", "4", "5", "6", "7"])
+  })
+  it("pararNaTrava=false: os da trava ficam mantidos e o resto é conferido", async () => {
+    let i = 0
+    const r = await conferirSumidos(lote(8), async it => (++i <= 5 ? { estado: "inexistente" } : { estado: "atual", item: it }), { maxInexistentesSeguidos: 5, pararNaTrava: false })
+    expect(r.mantidos.map(x => x.rc)).toEqual(["1", "2", "3", "4", "5"])
+    expect(r.atualizados.map(x => x.rc)).toEqual(["6", "7", "8"])
+  })
+  it("lote já marcado como mantido que agora responde fechado sai na hora, sem esperar o prazo", async () => {
+    const velhos = lote(6).map(x => ({ ...x, mantidoDesde: "2026-12-08" }))
+    const r = await conferirSumidos(velhos, async () => ({ estado: "fechado" }), { hoje: "2026-12-10" })
+    expect(r.removidos).toHaveLength(6)
+    expect(r.mantidos).toEqual([])
+    expect(r.vencidos).toEqual([])
+  })
+})

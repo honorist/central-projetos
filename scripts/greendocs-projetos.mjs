@@ -812,7 +812,8 @@ export function conferidorDeDocSumido(lerHist) {
     // histórico vazio ou sem instâncias não prova que fechou: o documento fica (revisão 29/11/2026)
     if (!h?.CompleteHistory?.Instances?.length) throw new Error(`histórico do documento ${velho.docId} veio vazio`)
     const aberta = lerHistorico(h).abertas[0]
-    if (!aberta) return { estado: "inexistente" }
+    // sem etapa aberta = terminou (liberado, aprovado, migrado): prova positiva, sai sem contar na trava (10/12/2026)
+    if (!aberta) return { estado: "fechado" }
     return {
       estado: "atual",
       item: { ...velho, etapa: limpar(aberta.etapa), comQuem: limpar(aberta.resp) || "?", empresa: empresaDaEtapa(aberta.etapa, velho.fornecedor), desde: aberta.desde ? String(aberta.desde).slice(0, 10) : velho.desde },
@@ -896,7 +897,7 @@ export async function coletarProjetos({ projetoId } = {}) {
   // Bloco C não lido: nada sumiu (os da anterior ficam pelo gravar-snapshot, com a marca)
   const sumidos = c.naoColetado ? [] : listarSumidos(anteriores, c.itens, i => String(i.docId), i => i.bloco === "C" && i.docId != null && casarProjetos([i.projeto ?? ""], ativos).length > 0)
   if (sumidos.length) {
-    const r = await conferirSumidos(sumidos, conferidorDeDocSumido(docId => api("GET", "ItemHistory/History", { documentID: docId })))
+    const r = await conferirSumidos(sumidos, conferidorDeDocSumido(docId => api("GET", "ItemHistory/History", { documentID: docId })), { pararNaTrava: false })
     c.itens.push(...r.atualizados, ...r.mantidos)
     console.log(`  ${resumoSumidos("documentos", r)}`)
     const a = alertaSumidos("GreenDocs documentos", r)

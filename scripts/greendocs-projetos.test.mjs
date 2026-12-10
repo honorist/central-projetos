@@ -208,7 +208,13 @@ describe("documento que sumiu do bloco C é conferido pelo histórico (29/11/202
   })
   it("sem etapa aberta (fechou): sai", async () => {
     const conferir = conferidorDeDocSumido(async () => hist({ Activity: "Comentário EMPX", Start: "2026-11-20", End: "2026-11-28", Responsibles: [{ Name: "Fulano" }] }))
-    expect(await conferir(velho)).toEqual({ estado: "inexistente" })
+    expect(await conferir(velho)).toEqual({ estado: "fechado" })
+  })
+  it("só etapa final aberta (liberado, migrado): fechado (10/12/2026)", async () => {
+    for (const etapa of ["[DE] Liberado", "[DE] Migrado para Meridian"]) {
+      const conferir = conferidorDeDocSumido(async () => hist({ Activity: etapa, Start: "2026-12-01T10:00:00", Responsibles: [{ Name: "Fulano" }] }))
+      expect(await conferir(velho)).toEqual({ estado: "fechado" })
+    }
   })
   it("GreenDocs diz que não existe (404): sai; outro erro sobe", async () => {
     expect(await conferidorDeDocSumido(async () => { throw new Error("GreenDocs 404 em ItemHistory/History") })(velho)).toEqual({ estado: "inexistente" })
@@ -314,7 +320,7 @@ describe("etapa final aberta não é pendência de ninguém (08/12/2026)", () =>
     const conferir = conferidorDeDocSumido(async () => hist(
       { Revision: "0", Activity: "[DE] Liberado", Start: "2026-12-01T10:00", End: null, Responsibles: [{ Name: "Pessoa Um" }] },
     ))
-    expect(await conferir(velho)).toEqual({ estado: "inexistente" })
+    expect(await conferir(velho)).toEqual({ estado: "fechado" })
   })
   it("listagem: o que a coleta separa como fechado inclui Obsoleto, Finalizado e Concluído; aprovação em andamento não", () => {
     expect(["[DE] Liberado", "[DOC] Migrado para Meridian", "[DOC] Aprovado", "[DE] Cancelado", "[DOC] Para Informação", "[DOC] Obsoleto", "TEP Finalizado", "Concluído"].every(fechadoNaListagem)).toBe(true)
