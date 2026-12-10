@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Projeto, Snapshots } from "./tipos"
-import { pedidosAbertos } from "./pedidosAbertos"
+import { chavePedidoAberto, pedidosAbertos } from "./pedidosAbertos"
+import { ordenarPor } from "./ordenar"
 
 const base = { criadoEm: "2026-10-01T00:00:00Z", atualizadoEm: "2026-10-01T00:00:00Z" }
 const projetos = [
@@ -50,5 +51,21 @@ describe("pedidos abertos (10/12/2026)", () => {
   })
   it("mais antigo primeiro", () => {
     expect(r[0].pedido).toBe("3600000001")
+  })
+})
+
+describe("ordenação da tabela de pedidos abertos", () => {
+  const lista = pedidosAbertos(projetos, sap, "2026-12-10")
+  it("por projeto agrupa os pedidos do mesmo projeto e deixa contrato sem projeto junto", () => {
+    const ord = ordenarPor(lista, { col: "projeto", desc: false }, (p, c) => chavePedidoAberto(p, c, 5))
+    const nomes = ord.map(p => chavePedidoAberto(p, "projeto", 5))
+    const vistos: unknown[] = []
+    for (const n of nomes) { if (vistos.at(-1) !== n) { expect(vistos).not.toContain(n); vistos.push(n) } }
+  })
+  it("valor compara em US$ (R$ convertido pela PTAX)", () => {
+    const p = lista[0]
+    expect(chavePedidoAberto({ ...p, moeda: "BRL", valor: 500 }, "valor", 5)).toBe(100)
+    expect(chavePedidoAberto({ ...p, moeda: "USD", valor: 150 }, "valor", 5)).toBe(150)
+    expect(chavePedidoAberto({ ...p, faturado: undefined }, "faturado", 5)).toBeNull()
   })
 })

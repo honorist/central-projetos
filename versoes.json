@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.16.1",
+    "data": "2026-12-10",
+    "titulo": "Pedidos abertos: tabela ordenável como as demais",
+    "itens": [
+      "Clique no cabeçalho para ordenar por qualquer coluna; a escolha fica lembrada.",
+      "Abre ordenada por projeto, com os pedidos de cada projeto juntos (o mais antigo primeiro).",
+      "Lista de projetos do filtro em ordem alfabética e nome do projeto com link para o financeiro dele.",
+      "Enquanto o faturado não foi lido, o quadro mostra quanto já chegou em vez de \"Falta faturar US$ 0\"."
+    ]
+  },
+  {
     "versao": "0.16.0",
     "data": "2026-12-10",
     "titulo": "Pedidos abertos no Financeiro",

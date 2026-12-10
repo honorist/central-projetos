@@ -5,6 +5,7 @@
 import type { Projeto, Snapshots } from "./tipos"
 import { pepPertence } from "./vinculos"
 import { projetoAtivo } from "./projetoAtivo"
+import { emUsd } from "./format"
 
 export type SituacaoAberto = "em aprovação" | "não chegou nada" | "chegou parte" | "chegou tudo, falta faturar" | "aberto"
 
@@ -81,4 +82,18 @@ export function pedidosAbertos(projetos: Projeto[], sap: Snapshots["sap"], hoje:
   }
   // o mais antigo primeiro; sem data por último
   return out.sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1) || a.pedido.localeCompare(b.pedido))
+}
+
+export type ColunaAberto = "pedido" | "projeto" | "fornecedor" | "valor" | "recebido" | "faturado" | "aReceber" | "situacao" | "dias"
+
+/** Chave de ordenação da tabela (clique no cabeçalho); valores em US$ para comparar pedidos em R$ e em US$. */
+export function chavePedidoAberto(p: PedidoAberto, col: ColunaAberto, usdBrl?: number): string | number | null {
+  const usd = (v?: number) => v === undefined ? null : emUsd(v, p.moeda, usdBrl) ?? v
+  switch (col) {
+    case "projeto": return p.projeto?.nome ?? (p.contrato ? `Contrato ${p.contrato}` : null)
+    case "fornecedor": return p.fornecedor ?? p.descricao ?? null
+    case "valor": case "recebido": case "faturado": case "aReceber": return usd(p[col])
+    case "dias": return p.dias ?? null
+    default: return p[col] ?? null
+  }
 }

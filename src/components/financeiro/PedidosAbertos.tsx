@@ -5,12 +5,13 @@ import { useMemo, useState } from "react"
 import { useLembrado } from "@/lib/lembrar"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
-import { pedidosAbertos, type PedidoAberto, type SituacaoAberto } from "@/lib/pedidosAbertos"
+import { chavePedidoAberto, pedidosAbertos, type ColunaAberto, type PedidoAberto, type SituacaoAberto } from "@/lib/pedidosAbertos"
 import { hojeISO } from "@/lib/vinculos"
 import { data, somaUsd } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { Kpi, Secao, ValorUsd, Vazio } from "../comum"
-import { LinkPedido, LinkRc } from "../Links"
+import { alternar, ordenarPor, type Ordem } from "@/lib/ordenar"
+import { Kpi, Secao, ThOrdenavel, ValorUsd, Vazio } from "../comum"
+import { LinkPedido, LinkProjeto, LinkRc } from "../Links"
 
 const COR: Record<SituacaoAberto, string> = {
   "em aprovação": "bg-[var(--selo-info-fundo)] text-[var(--selo-info-texto)]",
@@ -26,23 +27,33 @@ export function PedidosAbertos({ projetoId }: { projetoId?: string }) {
   // Projetos (padrão, o mais usado), Contratos ou Todos; e dentro de Projetos, um projeto só (10/12/2026)
   const [tipo, setTipo] = useLembrado<"projetos" | "contratos" | "todos">("pedidos-abertos-tipo", "projetos")
   const [filtro, setFiltro] = useState("")
+  // ordem por coluna lembrada, como nas outras tabelas; padrão por projeto para não misturar (10/12/2026)
+  const [ordem, setOrdem] = useLembrado<Ordem<ColunaAberto>>("pedidos-abertos-ordem", { col: "projeto", desc: false })
   const usdBrl = sap?.cambio?.usdBrl
   const todos = useMemo(() => pedidosAbertos(projetos, sap, hojeISO()), [projetos, sap])
   const doTipo = (p: PedidoAberto) => projetoId ? p.projeto?.id === projetoId
     : tipo === "projetos" ? !!p.projeto && (!filtro || p.projeto.id === filtro)
       : tipo === "contratos" ? !p.projeto : true
-  const lista = todos.filter(doTipo)
+  // a lista já vem do mais antigo para o mais novo; a ordenação é estável, então dentro do projeto fica assim
+  const lista = ordenarPor(todos.filter(doTipo), ordem, (p, c) => chavePedidoAberto(p, c, usdBrl))
   if (!sap) return null
   const soma = (campo: (p: PedidoAberto) => number | undefined) => somaUsd(lista.map(p => ({ valor: campo(p) ?? 0, moeda: p.moeda ?? "BRL" })), usdBrl).usd
   const semFaturado = lista.filter(p => p.faturado === undefined).length
   const nomes = [...new Map(todos.filter(p => p.projeto).map(p => [p.projeto!.id, p.projeto!.nome])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], "pt-BR"))
+  const th = (col: ColunaAberto, rotulo: string, classe = "", desc = false) =>
+    <ThOrdenavel className={classe} ativo={ordem.col === col} desc={ordem.desc} onClick={() => setOrdem(alternar(ordem, col, desc))}>{rotulo}</ThOrdenavel>
   return (
     <div className="space-y-4">
       {!projetoId && (
         <div className="cp-cascata grid gap-3 sm:grid-cols-3">
           <Kpi rotulo="Pedidos abertos" valor={lista.length} formato="numero" />
-          <Kpi rotulo="Falta chegar" valor={soma(p => p.aReceber)} formato="usd" />
-          <Kpi rotulo="Falta faturar" valor={soma(p => p.aFaturar)} formato="usd" detalhe={semFaturado ? `${semFaturado} pedido(s) sem o faturado lido ainda` : undefined} />
+          <Kpi rotulo="Falta chegar" valor={soma(p => p.aReceber)} formato="usd" detalhe="valor dos pedidos menos o que já entrou (MIGO)" />
+          {semFaturado === lista.length
+            // sem nenhum faturado lido, "US$ 0" parecia tudo faturado: até a leitura mostra o que já chegou
+            ? <Kpi rotulo="Já chegou" valor={soma(p => p.recebido)} formato="usd" detalhe="o falta faturar aparece depois da próxima leitura do SAP" />
+            : <Kpi rotulo="Falta faturar" valor={soma(p => p.aFaturar)} formato="usd"
+                detalhe={`valor dos pedidos menos as faturas lançadas${semFaturado ? `; ${semFaturado} pedido(s) sem o faturado lido ainda` : ""}`} />}
         </div>
       )}
       <Secao titulo={`Pedidos abertos (${lista.length})`} acao={
@@ -66,23 +77,31 @@ export function PedidosAbertos({ projetoId }: { projetoId?: string }) {
       }>
         {!lista.length ? <Vazio>Nenhum pedido aberto.</Vazio> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-left text-muted-foreground">
-                <tr><th className="py-1">Pedido</th>{!projetoId && <th>Projeto</th>}<th>Fornecedor / descrição</th><th className="text-right">Valor</th><th className="text-right">Chegou</th><th className="text-right">Faturado</th><th className="text-right">Falta chegar</th><th>Situação</th><th className="text-right">Dias</th></tr>
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase text-muted-foreground">
+                <tr>
+                  {th("pedido", "Pedido", "py-1")}{!projetoId && th("projeto", "Projeto")}{th("fornecedor", "Fornecedor / descrição")}
+                  {th("valor", "Valor", "text-right", true)}{th("recebido", "Chegou", "text-right", true)}{th("faturado", "Faturado", "text-right", true)}
+                  {th("aReceber", "Falta chegar", "text-right", true)}{th("situacao", "Situação")}{th("dias", "Dias", "text-right", true)}
+                </tr>
               </thead>
-              <tbody>
+              <tbody className="cp-cascata">
                 {lista.map(p => (
                   <tr key={p.pedido} className="border-t align-top">
-                    <td className="py-1 font-mono font-semibold"><LinkPedido pedido={p.pedido} />
+                    <td className="py-1 font-mono text-xs font-semibold whitespace-nowrap"><LinkPedido pedido={p.pedido} />
                       {p.rcs.length > 0 && <span className="block font-normal text-muted-foreground">RC {p.rcs.map((rc, i) => <span key={rc}>{i > 0 && ", "}<LinkRc rc={rc} /></span>)}</span>}
                     </td>
-                    {!projetoId && <td>{p.projeto?.nome ?? (p.contrato ? `Contrato ${p.contrato}` : "-")}</td>}
-                    <td>{p.fornecedor ?? "-"}{p.descricao && <span className="block text-muted-foreground">{p.descricao}</span>}</td>
+                    {!projetoId && (
+                      <td className="max-w-44 truncate text-xs font-semibold" title={p.projeto?.nome}>
+                        {p.projeto ? <LinkProjeto id={p.projeto.id} sub="financeiro">{p.projeto.nome}</LinkProjeto> : (p.contrato ? `Contrato ${p.contrato}` : "-")}
+                      </td>
+                    )}
+                    <td className="max-w-72 text-xs">{p.fornecedor ?? "-"}{p.descricao && <span className="block truncate text-muted-foreground" title={p.descricao}>{p.descricao}</span>}</td>
                     <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={p.valor} moeda={p.moeda} usdBrl={usdBrl} /></td>
                     <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={p.recebido} moeda={p.moeda} usdBrl={usdBrl} /></td>
-                    <td className="text-right tabular-nums whitespace-nowrap">{p.faturado === undefined ? <span className="text-muted-foreground" title="a próxima coleta do SAP lê">não lido</span> : <ValorUsd valor={p.faturado} moeda={p.moeda} usdBrl={usdBrl} />}</td>
+                    <td className="text-right tabular-nums whitespace-nowrap">{p.faturado === undefined ? <span className="text-xs text-muted-foreground" title="a próxima coleta do SAP lê">não lido</span> : <ValorUsd valor={p.faturado} moeda={p.moeda} usdBrl={usdBrl} />}</td>
                     <td className="text-right tabular-nums whitespace-nowrap font-semibold"><ValorUsd valor={p.aReceber} moeda={p.moeda} usdBrl={usdBrl} /></td>
-                    <td><span className={cn("rounded px-1.5 py-0.5 font-semibold whitespace-nowrap", COR[p.situacao])}>{p.situacao}</span></td>
+                    <td className="text-xs"><span className={cn("rounded px-1.5 py-0.5 font-semibold whitespace-nowrap", COR[p.situacao])}>{p.situacao}</span></td>
                     <td className="text-right tabular-nums" title={p.data ? `pedido de ${data(p.data)}` : undefined}>{p.dias ?? "-"}</td>
                   </tr>
                 ))}
