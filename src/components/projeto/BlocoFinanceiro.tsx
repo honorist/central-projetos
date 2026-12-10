@@ -14,6 +14,7 @@ import { ArquivosPedido } from "../ArquivosPedido"
 import { BotaoAtualizar } from "../Atualizar"
 import { Barra, KpiUsd, Secao, ThOrdenavel, ValorUsd, Vazio } from "../comum"
 import { LinkPedido, ListaLinks } from "../Links"
+import { PedidosAbertos } from "../financeiro/PedidosAbertos"
 import { SeloColeta } from "../SeloColeta"
 import { LiberacaoDoPedido, SituacaoPedido, VerificarTodosPedidos } from "../SituacaoPedido"
 import { TabelaRcs } from "../TabelaRcs"
@@ -115,6 +116,7 @@ export function BlocoFinanceiro({ p, fin: finProp }: { p: Projeto; fin?: Finance
       <Secao titulo={`Compras do projeto (${nPedidos} pedidos${nPedidos < compras.length ? " + realizado sem pedido" : ""})`} acao={<span className="text-xs text-muted-foreground">cada RC aprovada vira pedido; aqui aparece uma vez só</span>}>
         <TabelaCompras compras={compras} cambio={cambio} p={p} arquivos={arquivos} />
       </Secao>
+      <PedidosAbertos projetoId={p.id} />
       <Secao titulo={`RCs aguardando pedido (${aguardando.length})`} acao={
         <span className="text-xs text-muted-foreground" title="RCs não eliminadas: quantas faltam em cada etapa de liberação, em cotação e já com pedido">
           {resumo.emLiberacao ? `falta liberar ${resumo.emLiberacao}${resumo.porEtapa.length ? ` (${resumo.porEtapa.map(([e, n]) => `${e} ${n}`).join(", ")})` : ""}` : "nenhuma em liberação"}

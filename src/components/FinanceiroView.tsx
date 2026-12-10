@@ -13,6 +13,7 @@ import { rotaProjeto } from "@/lib/links"
 import { Elo } from "./Links"
 import { BotaoAtualizar } from "./Atualizar"
 import { ContratosView } from "./financeiro/Contratos"
+import { PedidosAbertos } from "./financeiro/PedidosAbertos"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useLembrado } from "@/lib/lembrar"
 import { TabelaRcs } from "./TabelaRcs"
@@ -23,7 +24,7 @@ import { projetoAtivo } from "@/lib/projetoAtivo"
 
 export function FinanceiroView() {
   const { projetos, snaps } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps })))
-  const [aba, setAba] = useLembrado<"carteira" | "contratos">("fin-aba", "carteira")
+  const [aba, setAba] = useLembrado<"carteira" | "pedidos" | "contratos">("fin-aba", "carteira")
   const linhas = projetos
     .filter(p => projetoAtivo(p) && p.pep)
     .map(p => ({ p, f: financeiroDoProjeto(p, snaps.sap) }))
@@ -57,11 +58,15 @@ export function FinanceiroView() {
 
   return (
     <div className="space-y-4">
-      <Tabs value={aba} onValueChange={v => setAba(v as "carteira" | "contratos")} className="gap-4">
+      <Tabs value={aba} onValueChange={v => setAba(v as "carteira" | "pedidos" | "contratos")} className="gap-4">
         <TabsList>
           <TabsTrigger value="carteira">Carteira</TabsTrigger>
+          <TabsTrigger value="pedidos">Pedidos abertos</TabsTrigger>
           <TabsTrigger value="contratos">Contratos</TabsTrigger>
         </TabsList>
+        <TabsContent value="pedidos">
+          <PedidosAbertos />
+        </TabsContent>
         <TabsContent value="contratos">
           <ContratosView contratos={snaps.sap.contratos} rainbow={snaps.rainbow} />
         </TabsContent>

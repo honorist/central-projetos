@@ -133,3 +133,11 @@ describe("fornecedor do pedido na ME2N (07/12/2026)", () => {
     expect(m.get("3600000002")).toMatchObject({ fornecedorCodigo: "90001", fornecedor: "OUTRO FORNECEDOR LTDA" })
   })
 })
+
+describe("faturado e data do pedido no status (10/12/2026)", () => {
+  it("statusDaLista guarda o faturado de cada item e a data do pedido", () => {
+    const s = statusDaLista(pedidosDaListaMe2n(LISTA).get("3600000001"), "2026-12-10")
+    expect(s.data).toBe("2024-07-16")
+    expect(s.itens[0].faturado).toBe(11992.36)
+  })
+})

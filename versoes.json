@@ -1,5 +1,17 @@
 [
   {
+    "versao": "0.16.0",
+    "data": "2026-12-10",
+    "titulo": "Pedidos abertos no Financeiro",
+    "itens": [
+      "Aba nova \"Pedidos abertos\" no Financeiro: o que ainda não chegou por inteiro ou não foi faturado, dos projetos, das RCs e dos contratos",
+      "Por pedido: valor, quanto já chegou, quanto foi faturado, quanto falta chegar, situação e há quantos dias está aberto",
+      "Filtro Projetos / Contratos / Todos (abre em Projetos) e por projeto; totais de quanto falta chegar e faturar; a mesma lista dentro de cada projeto",
+      "A coleta do SAP passa a guardar o faturado de cada pedido (fatura lançada no SAP; o pagamento fica na FBL1N, sem acesso)",
+      "Correção: duas gravações seguidas do mesmo sistema podiam deixar o dia novo fora do histórico (Windows); e o teste que travava as publicações à toa"
+    ]
+  },
+  {
     "versao": "0.15.2",
     "data": "2026-12-10",
     "titulo": "Aviso velho do SAP não volta ao clicar em Atualizar",

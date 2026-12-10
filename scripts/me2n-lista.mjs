@@ -32,6 +32,9 @@ export function pedidosDaListaMe2n(texto) {
       // fornecedor (07/12/2026: as partidas de realizado da S_ALR vêm sem fornecedor)
       const f = /^\|\d{10} +\S+ +(\S+) +(.+?)\s{2,}\S+ +\d{2}\.\d{2}\.\d{4}/.exec(l)
       if (f && /^\d+$/.test(f[1])) { ped.fornecedorCodigo ??= f[1]; ped.fornecedor ??= f[2].trim() }
+      // data do pedido (10/12/2026: a aba Pedidos abertos mostra há quantos dias está aberto)
+      const d = / (\d{2})\.(\d{2})\.(\d{4})\b/.exec(l)
+      if (d) ped.data ??= `${d[3]}-${d[2]}-${d[1]}`
       item = null; esperaDetalhe = false; emLog = false; itemMod = null
       continue
     }
@@ -94,6 +97,7 @@ export function pedidosDaListaMe2n(texto) {
 
 /** statusPedidos[pedido] (o formato de lerStatusPedido) a partir de um pedido da lista. */
 export function statusDaLista(p, hojeISO = new Date().toISOString().slice(0, 10)) {
-  const itens = p.itens.map(i => ({ item: i.item, valor: i.valor, eliminado: i.eliminado, remessaFinal: i.remessaFinal, faturaFinal: i.faturaFinal, entregue: i.entregue }))
-  return { pedido: p.pedido, moeda: p.moeda, itens, ...situacaoPedido(itens), conferidoEm: hojeISO, fonte: "ME2N-ALLES" }
+  // faturado (10/12/2026): fatura lançada no SAP; o pagamento em si fica na FBL1N (sem acesso)
+  const itens = p.itens.map(i => ({ item: i.item, valor: i.valor, eliminado: i.eliminado, remessaFinal: i.remessaFinal, faturaFinal: i.faturaFinal, entregue: i.entregue, faturado: i.faturado ?? 0 }))
+  return { pedido: p.pedido, moeda: p.moeda, ...(p.data ? { data: p.data } : {}), itens, ...situacaoPedido(itens), conferidoEm: hojeISO, fonte: "ME2N-ALLES" }
 }

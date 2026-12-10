@@ -442,7 +442,10 @@ export type SituacaoPedido = "aberto" | "concluido" | "encerrado" | "eliminado"
 export interface StatusPedido {
   pedido: string
   moeda?: string
-  itens: { item: string; valor: number; eliminado: boolean; remessaFinal: boolean; faturaFinal: boolean; entregue: number }[]
+  /** data do pedido (aaaa-mm-dd), da ME2N */
+  data?: string
+  /** faturado = fatura lançada no SAP (10/12/2026); sem o campo = não lido (ME23N ou coleta antiga) */
+  itens: { item: string; valor: number; eliminado: boolean; remessaFinal: boolean; faturaFinal: boolean; entregue: number; faturado?: number }[]
   situacao: SituacaoPedido
   /** não entregue dos itens encerrados (na moeda do pedido) */
   sobra: number

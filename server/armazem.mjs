@@ -83,6 +83,10 @@ const espera = ms => new Promise(r => setTimeout(r, ms))
  * registrada (discoLento): aparece em status() e na tela, e no log no máximo a cada 5 min.
  */
 export const LIMITE_DISCO_MS = 50
+// 10/12/2026: os testes de versão/cache sobem o teto (com a máquina ocupada na rodada completa o disco passava
+// de 50 ms, a resposta vinha da memória e o teste via o valor velho; a publicação parava por isso)
+let limiteDisco = LIMITE_DISCO_MS
+export function definirLimiteDisco(ms = LIMITE_DISCO_MS) { limiteDisco = ms }
 const quedasDisco = [] // instantes (ms) em que o disco não respondeu a tempo
 let ultimoAvisoDisco = 0
 export function discoLento(agora = Date.now()) {
@@ -92,7 +96,7 @@ export function discoLento(agora = Date.now()) {
 export function comLimite(p, reserva) {
   let pronto = false
   p.then(() => { pronto = true }, () => { pronto = true })
-  return Promise.race([p, espera(LIMITE_DISCO_MS).then(() => {
+  return Promise.race([p, espera(limiteDisco).then(() => {
     if (pronto) return p
     quedasDisco.push(Date.now())
     if (Date.now() - ultimoAvisoDisco > 300000) {
@@ -586,9 +590,13 @@ export function criarArmazem(raiz, { vigiar = false } = {}) {
     }
     await gravarAtomico(path.join(dir, `${data}.json`), conteudo)
     await gravarAtomico(ultimo, conteudo)
+    // 10/12/2026: a lista de arquivos da fonte é relida; pelo mtime da pasta não dá (no Windows ele anda de ~15 ms
+    // em ~15 ms e duas gravações seguidas pareciam "sem mudança": o histórico ficava sem o dia novo)
+    nomesPorFonte.delete(fonte)
     esquecerVersoes()
     // a poda conta os dias pela data deste servidor, nunca pela de quem grava (o PC pela ponte, o --data do script)
     await podarSnapshots(fonte, hojeLocal()).catch(() => {}) // limpeza é extra: falhar não perde a gravação
+    nomesPorFonte.delete(fonte)
     return { gravado: true }
   }
 

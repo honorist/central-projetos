@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { comLimite, criarArmazem, discoLento, ErroConflito, ErroValidacao, LIMITE_DISCO_MS, snapshotsParaPodar } from "./armazem.mjs"
+import { comLimite, criarArmazem, definirLimiteDisco, discoLento, ErroConflito, ErroValidacao, LIMITE_DISCO_MS, snapshotsParaPodar } from "./armazem.mjs"
 
 describe("falha da coleta à parte, em falha.json (29/11/2026)", () => {
   it("registrar a falha não mexe no ultimo.json e deixa a fonte vermelha", async () => {
@@ -113,6 +113,11 @@ describe("retenção dos snapshots", () => {
 
 let raiz
 let armazem
+
+// 10/12/2026: o teto de 50 ms do disco é testado à parte ("memória primeiro", que volta ao teto normal); nos
+// outros a resposta tem que ser a do disco, mesmo com a máquina ocupada na rodada completa
+beforeEach(() => definirLimiteDisco(10000))
+afterEach(() => definirLimiteDisco())
 
 beforeEach(async () => {
   raiz = await fs.mkdtemp(path.join(os.tmpdir(), "central-"))
@@ -345,6 +350,7 @@ describe("armazém JSON", () => {
 
 // 25/10/2026: a tela ficava em "Carregando" por 4+ s esperando o disco do OneDrive em rotas que já tinham cópia em memória.
 describe("memória primeiro: o disco lento não segura a resposta", () => {
+  beforeEach(() => definirLimiteDisco())
   const hojeLocal = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
   const diaRelativo = n => { const d = new Date(Date.now() + n * 86400000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
 
