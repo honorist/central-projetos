@@ -142,6 +142,14 @@ export async function login(n = SESSOES, cred) {
 }
 const livre = () => sessoes.reduce((a, b) => (b.ocupadas < a.ocupadas ? b : a))
 const espera = ms => new Promise(r => setTimeout(r, ms))
+/** Texto do erro do GreenDocs (JSON com Message ou texto puro), em uma linha curta; "" se não vier nada. */
+export function motivoDoErro(corpo) {
+  let m = String(corpo ?? "").trim()
+  try { const j = JSON.parse(m); m = String(j?.Message ?? j?.message ?? j?.Mensagem ?? (typeof j === "string" ? j : "")) } catch { /* texto puro */ }
+  m = m.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)
+  return m ? `: ${m}` : ""
+}
+
 export async function api(metodo, rota, params, dados) {
   const qs = params ? "?" + new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])) : ""
   // com muitas leituras em paralelo o GreenDocs às vezes devolve 429/5xx: espera e tenta de novo
@@ -157,7 +165,8 @@ export async function api(metodo, rota, params, dados) {
     if (res.headers) guardar(res, s.jar)
     if ((res.status === 429 || res.status >= 500 || res.status === 0) && tentativa < 3) { await espera(1500 * 2 ** tentativa); continue }
     const t = res.text ? await res.text() : ""
-    if (!res.ok) throw new Error(`GreenDocs ${rota}: HTTP ${res.status}${res.erro ? ` (${res.erro.message})` : ""}`)
+    // o motivo que o GreenDocs devolve (ex.: "Documento não encontrado.") vai junto, curto (11/12/2026)
+    if (!res.ok) throw new Error(`GreenDocs ${rota}: HTTP ${res.status}${res.erro ? ` (${res.erro.message})` : ""}${motivoDoErro(t)}`)
     return t ? JSON.parse(t) : null
   }
 }
@@ -802,7 +811,7 @@ export function juntarDoProjeto(anterior, { itens, termos, projetosGd, peps }) {
  * Com etapa aberta volta atualizado (etapa, com quem, desde); sem etapa aberta fechou e sai;
  * 404 sai; outro erro sobe (o documento fica como estava). lerHist(docId) -> histórico bruto. Exportado para teste.
  */
-export function conferidorDeDocSumido(lerHist) {
+export function conferidorDeDocSumido(lerHist, lerDoc = null) {
   return async velho => {
     let h
     try { h = await lerHist(velho.docId) } catch (e) {
@@ -814,6 +823,14 @@ export function conferidorDeDocSumido(lerHist) {
     const aberta = lerHistorico(h).abertas[0]
     // sem etapa aberta = terminou (liberado, aprovado, migrado): prova positiva, sai sem contar na trava (10/12/2026)
     if (!aberta) return { estado: "fechado" }
+    // documento apagado no GreenDocs guarda o fluxo aberto no histórico (11/12/2026: 62 documentos de um projeto
+    // ficavam "em Emissão" na Central). Só a resposta "não encontrado" tira; outro erro sobe e o documento fica.
+    if (lerDoc) {
+      try { await lerDoc(velho.docId) } catch (e) {
+        if (/n[ãa]o encontrad/i.test(e.message)) return { estado: "excluido" }
+        throw e
+      }
+    }
     return {
       estado: "atual",
       item: { ...velho, etapa: limpar(aberta.etapa), comQuem: limpar(aberta.resp) || "?", empresa: empresaDaEtapa(aberta.etapa, velho.fornecedor), desde: aberta.desde ? String(aberta.desde).slice(0, 10) : velho.desde },
@@ -897,7 +914,7 @@ export async function coletarProjetos({ projetoId } = {}) {
   // Bloco C não lido: nada sumiu (os da anterior ficam pelo gravar-snapshot, com a marca)
   const sumidos = c.naoColetado ? [] : listarSumidos(anteriores, c.itens, i => String(i.docId), i => i.bloco === "C" && i.docId != null && casarProjetos([i.projeto ?? ""], ativos).length > 0)
   if (sumidos.length) {
-    const r = await conferirSumidos(sumidos, conferidorDeDocSumido(docId => api("GET", "ItemHistory/History", { documentID: docId })), { pararNaTrava: false })
+    const r = await conferirSumidos(sumidos, conferidorDeDocSumido(docId => api("GET", "ItemHistory/History", { documentID: docId }), docId => api("GET", "document/GetDocumentDetails", { documentId: docId })), { pararNaTrava: false })
     c.itens.push(...r.atualizados, ...r.mantidos)
     console.log(`  ${resumoSumidos("documentos", r)}`)
     const a = alertaSumidos("GreenDocs documentos", r)

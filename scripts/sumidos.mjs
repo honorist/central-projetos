@@ -66,7 +66,8 @@ export async function conferirSumidos(sumidos, conferir, { prazoMs = Infinity, r
     }
     // terminou, com o sistema respondendo: sai; não é sinal de tela errada (10/12/2026: 5 documentos liberados
     // juntos paravam a conferência e 78 ficavam "mantidos" todo dia)
-    if (r?.estado === "fechado") { removidos.push(item); continue }
+    // excluído = o sistema respondeu que o item não existe mais, com o histórico lido: prova positiva (11/12/2026)
+    if (r?.estado === "fechado" || r?.estado === "excluido") { removidos.push(item); continue }
     if (r?.estado === "inexistente") {
       seguidos.push(item)
       if (seguidos.length >= maxInexistentesSeguidos) { mantidos.push(...seguidos); seguidos = []; if (pararNaTrava) parou = true }

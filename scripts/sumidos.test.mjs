@@ -92,6 +92,12 @@ describe("lote mantido não fica para sempre (08/12/2026)", () => {
 
 describe("item que terminou não trava a conferência (10/12/2026)", () => {
   const lote = n => Array.from({ length: n }, (_, i) => ({ rc: String(i + 1) }))
+  it("62 excluídos seguidos (o sistema disse que o documento não existe): todos saem (11/12/2026)", async () => {
+    const r = await conferirSumidos(lote(62), async () => ({ estado: "excluido" }), { hoje: "2026-12-11" })
+    expect(r.removidos).toHaveLength(62)
+    expect(r.mantidos).toEqual([])
+    expect(alertaSumidos("GreenDocs documentos", r)).toBe("")
+  })
   it("78 terminados seguidos: todos saem, nenhum mantido, sem alerta", async () => {
     const r = await conferirSumidos(lote(78), async () => ({ estado: "fechado" }), { hoje: "2026-12-10" })
     expect(r.removidos).toHaveLength(78)

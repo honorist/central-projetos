@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.16.2",
+    "data": "2026-12-11",
+    "titulo": "GreenDocs: documento excluído não conta mais como pendente",
+    "itens": [
+      "Documento apagado no GreenDocs saía da lista do GreenDocs mas continuava pendente na Central, porque o fluxo dele ficava aberto",
+      "A Central agora confere se o documento ainda existe e tira da conta os que foram excluídos",
+      "O número de documentos em andamento do projeto passa a bater com o GreenDocs"
+    ]
+  },
+  {
     "versao": "0.16.1",
     "data": "2026-12-10",
     "titulo": "Pedidos abertos: tabela ordenável como as demais",

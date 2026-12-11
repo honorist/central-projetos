@@ -222,6 +222,34 @@ describe("documento que sumiu do bloco C é conferido pelo histórico (29/11/202
   })
 })
 
+import { motivoDoErro } from "./greendocs-projetos.mjs"
+
+describe("documento excluído do GreenDocs com o fluxo ainda aberto (11/12/2026)", () => {
+  // 62 documentos de um projeto foram apagados no GreenDocs, mas o histórico guardou a "Emissão" aberta:
+  // a Central mostrava 258 pendentes e o GreenDocs 196
+  const velho = { docId: 77, bloco: "C", item: "DOC-01", etapa: "[DOC] Emissão", comQuem: "Fulano" }
+  const aberto = async () => ({ CompleteHistory: { Instances: [{ Activity: "[DOC] Emissão", Start: "2026-05-19T09:42:00", Responsibles: [{ Name: "Fulano" }] }] } })
+  it("etapa aberta mas o documento não existe mais: excluído", async () => {
+    const conferir = conferidorDeDocSumido(aberto, async () => { throw new Error("GreenDocs document/GetDocumentDetails: HTTP 400: Documento não encontrado.") })
+    expect(await conferir(velho)).toEqual({ estado: "excluido" })
+  })
+  it("etapa aberta e o documento existe: continua atual", async () => {
+    const conferir = conferidorDeDocSumido(aberto, async () => ({ ID_Documento: 77 }))
+    expect((await conferir(velho)).estado).toBe("atual")
+  })
+  it("o motivo do erro do GreenDocs vem no texto (texto puro, JSON ou vazio)", () => {
+    expect(motivoDoErro("Documento não encontrado.")).toBe(": Documento não encontrado.")
+    expect(motivoDoErro('"Documento não encontrado."')).toBe(": Documento não encontrado.")
+    expect(motivoDoErro('{"Message":"Documento não encontrado."}')).toBe(": Documento não encontrado.")
+    expect(motivoDoErro("")).toBe("")
+    expect(motivoDoErro("<html><body>erro</body></html>")).toBe(": erro")
+  })
+  it("outro erro ao ler o documento sobe (o documento fica)", async () => {
+    const conferir = conferidorDeDocSumido(aberto, async () => { throw new Error("GreenDocs document/GetDocumentDetails: HTTP 500") })
+    await expect(conferir(velho)).rejects.toThrow(/500/)
+  })
+})
+
 describe("histórico vazio ou inválido não remove o documento (revisão 29/11)", () => {
   const velho = { docId: 77, bloco: "C", item: "DE-01" }
   it("null (corpo vazio) ou sem instâncias: erro, o documento fica", async () => {
