@@ -83,8 +83,20 @@ export function passosNaPlataforma(passos, plataforma = process.platform) {
   return plataforma === "win32" ? passos : passos.filter(p => !PASSO_DE_PASTA.test(String(p.args[0] ?? "")))
 }
 
+// PC com a ponte ligada (13/12/2026, B8 da virada): a nuvem já coleta as fontes web, e a ponte só manda para lá
+// as fontes do PC. A rodada do PC (agendada ou "Atualizar tudo") fica só com elas; a fonte avulsa roda normal.
+let fontesSoDoPc = null // () => lista ou null (null = ponte sem chave: rodada inteira)
+/** Liga (função que devolve a lista, ou null) ou desliga (null) o filtro da rodada do PC. */
+export function rodadaSoDoPc(fn) { fontesSoDoPc = fn }
+
 /** Fontes de uma rodada ("tudo", "rapido", "web", "sap-rodada"); fora do Windows, sem SAP e Outlook. Exportado para teste. */
 export function fontesDaRodada(tarefa, plataforma = process.platform) {
+  const todas = fontesDaRodadaInteira(tarefa, plataforma)
+  const soPc = plataforma === "win32" ? fontesSoDoPc?.() : null
+  return soPc ? todas.filter(f => soPc.includes(f)) : todas
+}
+
+function fontesDaRodadaInteira(tarefa, plataforma) {
   // "web" = tudo menos o SAP: a rodada agendada do PC sem SAP GUI (29/11/2026);
   // "sap-rodada" = só o SAP, como rodada (os alertas dele vão para o rotina.json; revisão 29/11)
   const fontes = tarefa === "web" ? FONTES.filter(f => !DO_PC_DO_TRABALHO.includes(f)) : tarefa === "sap-rodada" ? DO_PC_DO_TRABALHO : FONTES

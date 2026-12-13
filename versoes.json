@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.20.2",
+    "data": "2026-12-13",
+    "titulo": "PC coleta só o que é dele",
+    "itens": [
+      "Com a ponte ligada, a rodada do PC (8h, 13h e Atualizar tudo) coleta só SAP, Outlook, Demandas, Cronogramas e Arquivos. Zeev, GreenDocs, Rainbow, EngV10 e Alocados ficam com a nuvem, que já coleta e é quem mostra esses dados."
+    ]
+  },
+  {
     "versao": "0.20.1",
     "data": "2026-12-13",
     "titulo": "Publicação da base nova no servidor",

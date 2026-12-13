@@ -13,7 +13,7 @@ process.env.CENTRAL_LOGS = path.join(tmp, "logs")
 process.env.CENTRAL_DADOS = path.join(tmp, "dados")
 process.env.CENTRAL_TEMPO_MAX_MIN = "0.1" // 6 s: tarefa que passa disso é encerrada
 process.env.CENTRAL_FORCAR_COLETORES = "1" // este PC pode não ter SAP GUI: os passos falsos do teste rodam mesmo assim
-const { AVULSAS, AVISO_SEM_MEMORIA, FONTES, TAREFAS, alertaDeMemoria, alertasDaExecucao, ambienteDoColetor, avisoPlataforma, definicao, descendentes, estado, fontesDaRodada, inicioDoProcesso, iniciar, interromper, lerLinhas, limparOrfaos, matarArvore, opcoesDoFilho, passosNaPlataforma, quandoTarefaTerminar, semPreRequisito, tabelaProc, tirarDaFila, usarPonte } = await import("./atualizacao.mjs")
+const { AVULSAS, AVISO_SEM_MEMORIA, FONTES, TAREFAS, alertaDeMemoria, alertasDaExecucao, ambienteDoColetor, avisoPlataforma, rodadaSoDoPc, definicao, descendentes, estado, fontesDaRodada, inicioDoProcesso, iniciar, interromper, lerLinhas, limparOrfaos, matarArvore, opcoesDoFilho, passosNaPlataforma, quandoTarefaTerminar, semPreRequisito, tabelaProc, tirarDaFila, usarPonte } = await import("./atualizacao.mjs")
 const { criarPonte } = await import("./ponte.mjs")
 
 const espera = ms => new Promise(r => setTimeout(r, ms))
@@ -48,6 +48,15 @@ describe("orquestrador", () => {
     expect(fontesDaRodada("web", "win32")).toEqual(FONTES.filter(f => f !== "sap" && f !== "cronogramas"))
     expect(fontesDaRodada("sap-rodada", "win32")).toEqual(["sap", "cronogramas"])
     expect(fontesDaRodada("tudo", "linux")).not.toContain("cronogramas")
+    // PC com a ponte ligada (13/12/2026): a rodada do PC só coleta o que a ponte manda para a nuvem
+    rodadaSoDoPc(() => ["sap", "outlook", "demandas", "cronogramas", "arquivos"])
+    try {
+      expect(fontesDaRodada("tudo", "win32")).toEqual(FONTES.filter(f => ["sap", "outlook", "demandas", "cronogramas", "arquivos"].includes(f)))
+      expect(fontesDaRodada("web", "win32")).toEqual(FONTES.filter(f => ["outlook", "demandas", "arquivos"].includes(f)))
+      expect(fontesDaRodada("sap-rodada", "win32")).toEqual(["sap", "cronogramas"])
+      rodadaSoDoPc(() => null) // ponte sem chave: rodada inteira, como antes
+      expect(fontesDaRodada("tudo", "win32")).toEqual(FONTES)
+    } finally { rodadaSoDoPc(null) }
     expect(semPreRequisito("cronogramas", {}, { plataforma: "linux", pastaCronogramas: process.cwd() })).toMatch(/rede interna/)
     expect(semPreRequisito("cronogramas", {}, { plataforma: "win32", pastaCronogramas: path.join(process.cwd(), "pasta-que-nao-existe") })).toMatch(/rede interna/)
     expect(semPreRequisito("cronogramas", {}, { plataforma: "win32", pastaCronogramas: process.cwd() })).toBe("")

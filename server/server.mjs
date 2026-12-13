@@ -11,7 +11,7 @@ import { pipeline } from "node:stream/promises"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { comLimite, criarArmazem, ErroConflito, ErroValidacao } from "./armazem.mjs"
-import { alertasDaExecucao, avisoPlataforma, iniciar as iniciarTarefa, limparOrfaos, quandoFonteTerminarOk, quandoTarefaTerminar, usarPonte } from "./atualizacao.mjs"
+import { alertasDaExecucao, avisoPlataforma, iniciar as iniciarTarefa, limparOrfaos, quandoFonteTerminarOk, quandoTarefaTerminar, rodadaSoDoPc, usarPonte } from "./atualizacao.mjs"
 import { iniciarAgenda, lerHorarios } from "./agenda.mjs"
 import { sincronizarEquipesGd } from "./equipe-greendocs.mjs"
 import { projetoAtivo as projetoAtivoGd } from "./projetos-ativos.mjs"
@@ -52,7 +52,7 @@ import { criarAcesso, ErroAcesso, pastaLocal, segredosLocais } from "./acesso.mj
 import { comUsuario } from "./acesso-contexto.mjs"
 import { escritaPermitida, SO_LEITURA } from "./permissoes.mjs"
 import { criarRotasAcesso, lerCookieSessao, pedidoLocal, ROTAS_PUBLICAS, tokenConfere } from "./rotas/acesso.mjs"
-import { criarPonte } from "./ponte.mjs"
+import { FONTES_PONTE, criarPonte } from "./ponte.mjs"
 import { criarPontePc } from "./ponte-pc.mjs"
 import { abrirSap, atenderAcaoSap } from "./sap-abrir.mjs"
 import { criarRotasPonte, ROTAS_PONTE_CHAVE } from "./rotas/ponte.mjs"
@@ -172,6 +172,8 @@ const pontePc = NUVEM ? null : criarPontePc({
   acoes: (tarefa, carga, extra) => (tarefa === "sap:abrir" ? acaoSap : tarefa.startsWith("greendocs:") ? acaoGreendocs : tarefa.startsWith("zeev:visita-") ? acaoZeevVisita : tarefa.startsWith("zeev:") ? acaoZeevCompra : acaoDemandas)(tarefa, carga, extra),
 })
 if (pontePc) quandoTarefaTerminar((tarefa, info) => pontePc.aoTerminar(tarefa, info))
+// com a chave da ponte no cofre, a rodada deste PC fica só com o que a ponte manda para a nuvem (o resto a nuvem coleta)
+if (pontePc) rodadaSoDoPc(() => (pontePc.estado().configurada ? FONTES_PONTE : null))
 
 const ROTEADORES = [
   // primeiro: /api/acesso nunca pode cair na rota genérica das coleções
