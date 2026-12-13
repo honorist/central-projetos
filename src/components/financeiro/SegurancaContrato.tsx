@@ -3,6 +3,7 @@
 // contratada principal (ela responde pelas subcontratadas), e vira rascunho no Outlook (o Rainbow
 // não tem o e-mail das empresas: o Para é digitado na janela).
 
+import { ir } from "@/lib/rota"
 import { useState } from "react"
 import { ChevronDown, ChevronRight, Mail, ShieldAlert, ShieldCheck } from "lucide-react"
 import { montarCobrancaSeguranca, type Cobranca } from "@/lib/cobranca"
@@ -256,7 +257,7 @@ export function LinhaDoc({ p }: { p: RainbowPendencia }) {
  * (pedido do usuário, 05/11/2026: pessoas fora dos valores do contrato).
  */
 export function ResumoSegurancaContrato({ contrato, rc }: { contrato: string; rc?: RainbowContrato }) {
-  const abrir = () => { window.location.hash = `/terceiros/${contrato}` }
+  const abrir = () => ir(`/terceiros/${contrato}`)
   if (!rc || !rc.encontrado) {
     return (
       <p className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed px-3 py-1.5 text-xs text-muted-foreground">

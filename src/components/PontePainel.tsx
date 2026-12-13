@@ -3,13 +3,15 @@
 // foi visto e os pedidos recentes. No PC: a campainha e a conversa com a nuvem; url, chave e tópico se
 // colam em Senhas dos sistemas.
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { AlertTriangle, CheckCircle2, Clock, Copy, KeyRound, Loader2 } from "lucide-react"
 import * as api from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { confirmar } from "@/lib/confirmar"
 import { eMaster } from "@/lib/acesso"
+import { useAcessoEu } from "@/lib/consultas"
 import { haQuanto, textoPcVisto } from "@/lib/ponte"
 import { cn } from "@/lib/utils"
 import type { ColunaTabela } from "@/lib/tabela"
@@ -20,16 +22,12 @@ const agoraMs = () => Date.now()
 
 /** A seção inteira; some enquanto não sabe se está na nuvem ou no PC. */
 export function SecaoPonte() {
-  const [estado, setEstado] = useState<api.EstadoPonte | null>(null)
-  const [erro, setErro] = useState("")
-  const [agora, setAgora] = useState(agoraMs)
-  const ler = () => api.estadoPonte().then(e => { setEstado(e); setErro(""); setAgora(agoraMs()) }, e => setErro((e as Error).message))
-  useEffect(() => {
-    ler()
-    // só enquanto a tela está aberta (quem está nela já acordou a nuvem)
-    const t = setInterval(ler, 30000)
-    return () => clearInterval(t)
-  }, [])
+  // recarrega a cada 30 s só enquanto a tela está aberta (quem está nela já acordou a nuvem)
+  const q = useQuery({ queryKey: ["ponte"], queryFn: api.estadoPonte, refetchInterval: 30000, staleTime: 0, refetchOnWindowFocus: true })
+  const estado = q.data ?? null
+  const erro = q.error ? (q.error as Error).message : ""
+  const agora = q.dataUpdatedAt || agoraMs()
+  const ler = () => { void q.refetch() }
   if (erro && !estado) return <Secao titulo="Ponte com o PC"><p className="text-sm text-destructive">Não deu para ler a ponte: {erro}</p></Secao>
   if (!estado) return null
   if (estado.modo === "nuvem") {
@@ -51,10 +49,10 @@ const SITUACAO_PEDIDO: Record<api.PedidoPonte["situacao"], string> = {
 }
 
 function PonteNuvem({ estado, agora, aoMudar }: { estado: Extract<api.EstadoPonte, { modo: "nuvem" }>; agora: number; aoMudar: () => void }) {
-  const [master, setMaster] = useState(false)
   const [gerada, setGerada] = useState<{ chave: string; topico: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
-  useEffect(() => { api.acessoEu().then(u => setMaster(eMaster(u))).catch(() => setMaster(false)) }, [])
+  const eu = useAcessoEu()
+  const master = eu.data ? eMaster(eu.data) : false
   const visto = !!estado.pcVistoEm
   const gerar = async () => {
     if (estado.configurada && !await confirmar({ titulo: "Gerar uma chave nova?", texto: "A chave e o tópico atuais param de valer na hora: o PC só volta a atender depois que você colar os novos lá.", acao: "Gerar nova", perigo: true })) return

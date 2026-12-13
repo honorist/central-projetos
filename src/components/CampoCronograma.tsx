@@ -1,7 +1,7 @@
 // Cronograma (.mpp) do projeto, escolhido na configuração do projeto: a lista mostra só os NOMES
 // dos arquivos da pasta da carteira; a Central abre apenas o arquivo ligado (há projetos de colegas lá).
 
-import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { CalendarRange, FolderOpen } from "lucide-react"
 import * as api from "@/lib/api"
 import type { DaColeta, Projeto } from "@/lib/tipos"
@@ -16,13 +16,9 @@ function sugerirCronograma(p: Projeto, arquivos: string[]) {
 
 /** Pasta do projeto em empresa.pastaProjetos (só os nomes das pastas), com sugestão pelo nome. */
 export function CampoPasta({ p, aoMudar }: { p: Projeto; aoMudar: (pasta: string | undefined) => void }) {
-  const [pastas, setPastas] = useState<string[] | null>(null)
-  const [erro, setErro] = useState("")
-  useEffect(() => {
-    let vivo = true
-    api.pastasProjetos().then(r => { if (vivo) setPastas(r.pastas) }).catch(e => { if (vivo) { setPastas([]); setErro((e as Error).message) } })
-    return () => { vivo = false }
-  }, [])
+  const q = useQuery({ queryKey: ["pastas-projetos"], queryFn: api.pastasProjetos })
+  const pastas = q.isError ? [] : q.data ? q.data.pastas : null
+  const erro = q.error ? q.error.message : ""
   const sugestoes = pastas && !p.pasta ? sugerirCronograma(p, pastas) : []
   return (
     <div className="space-y-1">
@@ -47,15 +43,11 @@ export function CampoPasta({ p, aoMudar }: { p: Projeto; aoMudar: (pasta: string
 
 /** Seletor do cronograma na configuração do projeto, com as sugestões pelo nome. */
 export function CampoCronograma({ p, aoMudar }: { p: Projeto; aoMudar: (arquivo: string | undefined) => void }) {
-  const [arquivos, setArquivos] = useState<string[] | null>(null)
-  const [erro, setErro] = useState("")
+  const q = useQuery({ queryKey: ["cronogramas-arquivos"], queryFn: api.cronogramasArquivos })
+  const arquivos = q.isError ? [] : q.data ? q.data.arquivos : null
+  const erro = q.error ? q.error.message : ""
   // a pasta não abre neste computador (rede interna): a lista é a da última coleta do PC do trabalho (30/11/2026)
-  const [daColeta, setDaColeta] = useState<DaColeta | undefined>()
-  useEffect(() => {
-    let vivo = true
-    api.cronogramasArquivos().then(r => { if (vivo) { setArquivos(r.arquivos); setDaColeta(r.daColeta) } }).catch(e => { if (vivo) { setArquivos([]); setErro((e as Error).message) } })
-    return () => { vivo = false }
-  }, [])
+  const daColeta: DaColeta | undefined = q.data?.daColeta
   const sugestoes = arquivos && !p.cronograma ? sugerirCronograma(p, arquivos) : []
   return (
     <div className="space-y-1">

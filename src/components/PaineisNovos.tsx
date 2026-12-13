@@ -1,7 +1,9 @@
 // Painéis que se somam às telas existentes: os fixados (Hoje), as RCs paradas por
 // liberador (Financeiro), os PCs, o diagnóstico, a saúde das coletas e a auditoria (Integrações).
 
-import { useEffect, useMemo, useState } from "react"
+import { umPorPc } from "@/lib/pcs"
+import { useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { AlertTriangle, CheckCircle2, HelpCircle, Loader2, Pin, Stethoscope, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useCentral } from "@/store/useCentral"
@@ -14,7 +16,6 @@ import { data, formatValor } from "@/lib/format"
 import { ir } from "@/lib/rota"
 import { rotaRc } from "@/lib/links"
 import { cn } from "@/lib/utils"
-import { usePolling } from "@/lib/usePolling"
 import { Carregando, Vazio } from "./comum"
 import { Tabela } from "./tabela/Tabela"
 import type { ColunaTabela } from "@/lib/tabela"
@@ -32,9 +33,9 @@ const haQuanto = (agora: number, iso?: string | null) => {
 
 /** Os dois PCs (forte e fraco) lado a lado: quando foram vistos, o que coletaram, memória, backup. */
 export function PainelPcs() {
-  const [pcs, setPcs] = useState<api.PcCentral[] | null>(null)
-  const [agora, setAgora] = useState(0)
-  usePolling(() => api.pcs().then(r => { setPcs(r); setAgora(Date.now()) }).catch(() => setPcs([])), 60000)
+  const q = useQuery({ queryKey: ["pcs"], queryFn: api.pcs, refetchInterval: 60000, refetchOnWindowFocus: true })
+  const pcs = q.isError ? [] : q.data ? umPorPc(q.data) : null
+  const agora = q.dataUpdatedAt
   if (!pcs) return <Carregando />
   if (!pcs.length) return <Vazio>Nenhum PC registrado ainda (cada Central se registra a cada 5 min).</Vazio>
   return (
@@ -194,9 +195,11 @@ const COLUNAS_SAUDE: ColunaTabela<LinhaSaude>[] = [
   { id: "bytes", titulo: "Dados guardados", valor: x => x.bytes, direita: true, descPrimeiro: true, classe: "text-xs", celula: x => `${tamanho(x.bytes)} · ${x.dias} dias` },
 ]
 
+const SEM_SAUDE: Record<string, api.SaudeFonte> = {}
+
 export function SaudeIntegracoes() {
-  const [s, setS] = useState<Record<string, api.SaudeFonte> | null>(null)
-  useEffect(() => { api.saude().then(setS).catch(() => setS({})) }, [])
+  const q = useQuery({ queryKey: ["saude-coletas"], queryFn: api.saude })
+  const s: Record<string, api.SaudeFonte> | null = q.isError ? SEM_SAUDE : q.data ?? null
   const linhas = useMemo(() => Object.entries(s ?? {}).map(([fonte, x]) => ({ fonte, ...x })), [s])
   if (!s) return <Carregando />
   return (
@@ -211,8 +214,8 @@ const ACOES: Record<string, string> = {
 }
 
 export function AuditoriaLista() {
-  const [itens, setItens] = useState<api.Auditoria[] | null>(null)
-  useEffect(() => { api.auditoria().then(setItens).catch(() => setItens([])) }, [])
+  const q = useQuery({ queryKey: ["auditoria"], queryFn: api.auditoria })
+  const itens = q.isError ? [] : q.data ?? null
   if (!itens) return <Carregando />
   if (!itens.length) return <Vazio>Nada registrado ainda.</Vazio>
   return (

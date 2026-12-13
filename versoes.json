@@ -1,5 +1,16 @@
 [
   {
+    "versao": "0.20.0",
+    "data": "2026-12-13",
+    "titulo": "Base nova de navegação e de busca de dados",
+    "itens": [
+      "A navegação entre telas passou para o TanStack Router, com os mesmos endereços de antes",
+      "As telas que buscam dados por conta própria passaram a guardar o que já buscaram: voltar a uma tela não espera de novo",
+      "Quando uma coleta traz dado novo, as telas que dependem dela se atualizam sozinhas",
+      "Ponte e PCs mostra um cartão por PC (antes repetia registros antigos da mesma máquina)"
+    ]
+  },
+  {
     "versao": "0.19.0",
     "data": "2026-12-13",
     "titulo": "Todas as listas na tabela padrão",

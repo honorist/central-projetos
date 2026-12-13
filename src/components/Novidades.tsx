@@ -2,7 +2,8 @@
 // a data da coleta que ele já viu, lembrada neste PC). A comparação é a mesma da tela Hoje
 // (lib/mudancas); a diferença é a base: lá, a coleta anterior; aqui, a última que foi vista.
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Bell, BellRing } from "lucide-react"
 import { toast } from "sonner"
 import { ligarAvisos, useAvisosLigados } from "@/lib/useAvisosWindows"
@@ -24,13 +25,15 @@ const ROTULO_TIPO: Record<Mudanca["tipo"], string> = { novo: "novo", andou: "and
 
 /** Para cada sistema, o snapshot que serve de base: o da data já vista; sem nenhuma vista, a coleta anterior. */
 function useBase(snaps: Snapshots, vistas: Vistas, ativo: boolean) {
-  const [base, setBase] = useState<Partial<Snapshots> | null>(null)
   const chave = FONTES.map(f => `${snaps[f]?.data ?? ""}>${vistas[f] ?? ""}`).join("|")
-  useEffect(() => {
-    if (!ativo) return
-    let vivo = true
-    // espera a Central assentar: a base sai do disco e não pode atrasar a primeira tela
-    const t = setTimeout(async () => {
+  const { data } = useQuery({
+    queryKey: ["novidades-base", chave],
+    enabled: ativo,
+    // com a chave nova, a base antiga fica na tela até a nova chegar
+    placeholderData: anterior => anterior,
+    queryFn: async () => {
+      // espera a Central assentar: a base sai do disco e não pode atrasar a primeira tela
+      await new Promise(r => setTimeout(r, 3000))
       const out: Partial<Snapshots> = {}
       for (const f of FONTES) {
         const atual = snaps[f]?.data
@@ -39,12 +42,10 @@ function useBase(snaps: Snapshots, vistas: Vistas, ativo: boolean) {
         const d = vistas[f] ?? (await api.historico(f).catch(() => [])).filter(x => x < atual).at(-1)
         if (d) (out as Record<F, unknown>)[f] = await api.snapshot(f, d).catch(() => null)
       }
-      if (vivo) setBase(out)
-    }, 3000)
-    return () => { vivo = false; clearTimeout(t) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a chave resume as datas de snaps e vistas
-  }, [chave, ativo])
-  return base
+      return out
+    },
+  })
+  return ativo ? data ?? null : null
 }
 
 /** Liga/desliga os avisos do Windows (RC liberada, documento 15+ dias parado, coleta que falhou). */

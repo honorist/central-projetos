@@ -3,6 +3,7 @@
 // (corpo com o report; o PPTX no layout do "Relatório Mensal" vai anexado). Nada é enviado.
 
 import { useEffect, useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { CalendarRange, CheckCircle2, ExternalLink, Eye, FileDown, ImagePlus, Loader2, Mail, Pencil, Plus, Trash2, X } from "lucide-react"
 import * as api from "@/lib/api"
@@ -222,16 +223,17 @@ export function ReportsView() {
 /** Report mensal do estudo em FEL em destaque (gestaoFel.projeto): só leitura do que foi escrito no app da Gestão FEL
  *  (dados/gestaofel); escrever, ver os slides e criar o rascunho continuam lá, o botão abre o app. */
 function ReportGestaoFel({ mes, estudo }: { mes: string; estudo: EstudoDestaque }) {
-  const [reg, setReg] = useState<RegistroGestaoFel | null>(null)
-  const [estado, setEstado] = useState<"lendo" | "ok" | "erro">("lendo")
+  // o texto é escrito na janela da Gestão FEL: ao voltar para a Central, lê de novo (staleTime 0 + refetch no foco)
+  const q = useQuery({ queryKey: ["gestao-fel", estudo.numero], queryFn: () => lerGestaoFel(estudo.numero), staleTime: 0, refetchOnWindowFocus: "always", retry: false })
+  // o foco do Query só ouve visibilitychange; a Gestão FEL pode estar ao lado (janela visível), então ouve o focus também
+  const { refetch } = q
   useEffect(() => {
-    let vivo = true
-    const ler = () => lerGestaoFel(estudo.numero).then(r => { if (vivo) { setReg(r); setEstado("ok") } }).catch(() => { if (vivo) setEstado("erro") })
-    void ler()
-    // o texto é escrito na janela da Gestão FEL: ao voltar para a Central, lê de novo
-    window.addEventListener("focus", ler)
-    return () => { vivo = false; window.removeEventListener("focus", ler) }
-  }, [estudo.numero])
+    const voltou = () => { void refetch() }
+    window.addEventListener("focus", voltou)
+    return () => window.removeEventListener("focus", voltou)
+  }, [refetch])
+  const reg: RegistroGestaoFel | null = q.data ?? null
+  const estado: "lendo" | "ok" | "erro" = q.isError ? "erro" : q.isPending ? "lendo" : "ok"
   const rep = reportFelDoMes(reg, mes)
   const outros = mesesComReportFel(reg).filter(m => m !== mes)
   const bloco = (titulo: string, itens: string[]) => itens.length > 0 && (

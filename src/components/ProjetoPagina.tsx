@@ -2,6 +2,7 @@
 // das integrações (financeiro SAP/Zeev, documentos GreenDocs, equipe da contratada).
 
 import { Suspense, useEffect, useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Archive, ArrowLeft, MoreHorizontal, Pencil, FileSpreadsheet, Minimize2, MonitorPlay, Star, Trash2, X } from "lucide-react"
 import { alternarFavorito, registrarRecente, useFavoritos } from "@/lib/favoritos"
 import { useApresentacao } from "@/lib/apresentacao"
@@ -404,16 +405,17 @@ function Propriedades({ p, muda }: { p: Projeto; muda: (x: Partial<Projeto>) => 
     return p.responsavel && !nomes.includes(p.responsavel) ? [p.responsavel, ...nomes] : nomes
   }, [pessoasCadastro, p.responsavel])
   // com cronograma ligado, início e fim vêm da linha de base dele (e se atualizam quando o .mpp muda)
-  const [datasLidas, setDatasCrono] = useState<ReturnType<typeof datasDoCronograma> & { arquivo?: string }>()
-  useEffect(() => {
-    if (!p.cronograma) return
-    let vivo = true
-    const arquivo = p.cronograma
-    lerCronogramaLigado(p.id, arquivo, () => vivo).then(r => { if (vivo && r.arquivo === arquivo) setDatasCrono({ ...datasDoCronograma(r), arquivo: r.arquivo }) }).catch(() => { /* sem MPXJ ou arquivo fora: fica o cadastrado */ })
-    return () => { vivo = false }
-  }, [p.id, p.cronograma])
+  // sem MPXJ ou arquivo fora: a busca falha e ficam as datas cadastradas
+  const cronoDatasQ = useQuery({
+    queryKey: ["cronograma-datas", p.id, p.cronograma, "fonte:cronogramas"],
+    queryFn: () => lerCronogramaLigado(p.id, p.cronograma!),
+    enabled: !!p.cronograma, retry: false,
+  })
   // só vale o resumo do cronograma que está ligado agora
-  const datasCrono = p.cronograma && datasLidas?.arquivo === p.cronograma ? datasLidas : undefined
+  const datasCrono = useMemo(() => {
+    const r = cronoDatasQ.data
+    return p.cronograma && r && r.arquivo === p.cronograma ? { ...datasDoCronograma(r), arquivo: r.arquivo } : undefined
+  }, [cronoDatasQ.data, p.cronograma])
   useEffect(() => {
     if (!datasCrono) return
     const novo: Partial<Projeto> = {}
@@ -493,13 +495,8 @@ function Resumo({ p, fin, docs, zeev, previsao, muda, irPara }: { p: Projeto; fi
   const usdBrl = snaps.sap?.cambio?.usdBrl
   const pct = (v: number) => (fin.budget > 0 ? Math.round((v / fin.budget) * 100) : 0)
   // pastas do projeto (no PC direto, na nuvem pelo índice que o PC manda): a base dos documentos da norma
-  const [pastas, setPastas] = useState<{ arquivos: { dir: string; modificado: string | null }[]; cortado: boolean } | "erro" | null>(null)
-  useEffect(() => {
-    if (!p.pasta) return
-    let vivo = true
-    arquivosProjeto(p.id).then(r => { if (vivo) setPastas(r) }).catch(() => { if (vivo) setPastas("erro") })
-    return () => { vivo = false }
-  }, [p.id, p.pasta])
+  const pastasQ = useQuery({ queryKey: ["arquivos-projeto", p.id, p.pasta], queryFn: () => arquivosProjeto(p.id), enabled: !!p.pasta })
+  const pastas: { arquivos: { dir: string; modificado: string | null }[]; cortado: boolean } | "erro" | null = pastasQ.data ?? (pastasQ.isError ? "erro" : null)
   const etapa = etapaDoProjeto(p)
   const naoSeAplica = useMemo(() => p.pastasNaoSeAplica ?? [], [p.pastasNaoSeAplica])
   const norma: NormaLida | null = useMemo(() => (pastas && pastas !== "erro" && p.pasta

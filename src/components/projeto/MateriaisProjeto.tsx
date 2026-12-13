@@ -3,7 +3,8 @@
 // preenchida e, no PC, o rascunho do e-mail com ela anexa. Quem envia é o usuário. O formulário segue as colunas
 // do modelo da planilha, lidas do próprio arquivo.
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
+import { useQueryClient, useQuery } from "@tanstack/react-query"
 import { Download, Loader2, Mail, Pencil, Plus, Settings2, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -53,14 +54,16 @@ export function MateriaisProjeto({ p, muda, pedidos }: { p: Projeto; muda: (x: P
   const statusPedidos = useCentral(s => s.snaps.sap?.statusPedidos)
   const chegadas = useMemo(() => chegadasDoProjeto(pedidos, statusPedidos), [pedidos, statusPedidos])
   const itens = useMemo(() => p.materiais?.itens ?? [], [p.materiais])
-  const [dados, setDados] = useState<api.DadosMateriais | null>(null)
-  const [erro, setErro] = useState("")
+  const qc = useQueryClient()
+  const dadosQ = useQuery({ queryKey: ["materiais-dados"], queryFn: api.dadosMateriais })
+  const dados = dadosQ.data ?? null
+  const erro = dadosQ.error ? (dadosQ.error as Error).message : ""
+  const setDados = (d: api.DadosMateriais) => qc.setQueryData(["materiais-dados"], d)
   const [tipo, setTipo] = useState<TipoMaterial>("tag")
   const [marcados, setMarcados] = useState<string[]>([])
   const [editando, setEditando] = useState<ItemMaterial | null>(null)
   const [ajustes, setAjustes] = useState(false)
   const [ocupado, setOcupado] = useState("")
-  useEffect(() => { api.dadosMateriais().then(setDados).catch(e => setErro((e as Error).message)) }, [])
 
   const hoje = hojeISO()
   const gravar = (lista: ItemMaterial[]) => muda({ materiais: { itens: lista } })

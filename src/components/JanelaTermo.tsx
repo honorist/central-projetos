@@ -6,6 +6,7 @@
 // "Abrir o PDF aprovado" abre o arquivo que a coleta já baixou para a pasta do projeto.
 
 import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { ExternalLink, FileCheck2, Link2, Search, Unlink } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -110,12 +111,8 @@ function LigarTermo({ projetoId, sigla, titulo }: { projetoId: string; sigla: Si
 
 export function JanelaTermo({ linha, sigla, onFechar }: { linha: LinhaProjeto; sigla: SiglaJanela; onFechar: () => void }) {
   const [ativa, setAtiva] = useState<SiglaJanela>(sigla)
-  const [baixados, setBaixados] = useState<Baixados | null>(null)
-  useEffect(() => {
-    let vivo = true
-    api.arquivosBaixados().then(r => vivo && setBaixados(r[linha.projeto.id] ?? {})).catch(() => vivo && setBaixados({}))
-    return () => { vivo = false }
-  }, [linha.projeto.id])
+  const qBaixados = useQuery({ queryKey: ["arquivos-baixados", "fonte:greendocs"], queryFn: api.arquivosBaixados })
+  const baixados: Baixados | null = qBaixados.isError ? {} : qBaixados.data ? (qBaixados.data[linha.projeto.id] ?? {}) : null
 
   const termos = linha.termos
   const etapa = ativa === "SM" ? null : termos.find(x => x.sigla === ativa) ?? termos[0]

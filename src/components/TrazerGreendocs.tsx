@@ -3,7 +3,8 @@
 // GreenDocs deste projeto (o que é novo, o que tem revisão nova, o que já foi baixado) e baixa só os marcados
 // para "05 – Desenhos e Projetos\<Disciplina>". Revisão nova manda a anterior para "Superados".
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Download } from "lucide-react"
 import * as api from "@/lib/api"
@@ -43,20 +44,21 @@ export function TrazerGreendocs({ p, aoTerminar, naNuvem = false, aoComecar = ()
   /** o download começou (a barra de andamento passa a perguntar) */
   aoComecar?: () => void }) {
   const [aberto, setAberto] = useState(false)
-  const [itens, setItens] = useState<api.DesenhoGd[] | null>(null)
-  const [erro, setErro] = useState<string | null>(null)
-  const [marcados, setMarcados] = useState<Set<number>>(new Set())
+  // cada abertura é uma consulta nova (a lista do GreenDocs muda e a escolha recomeça do padrão)
+  const [abertura, setAbertura] = useState(0)
+  const lista = useQuery({ queryKey: ["desenhos-greendocs", p.id, abertura, "fonte:greendocs"], queryFn: () => api.desenhosGreendocs(p.id), enabled: aberto, retry: false, gcTime: 0 })
+  const itens: api.DesenhoGd[] | null = lista.data?.itens ?? null
+  const erro = lista.error ? (lista.error as Error).message : null
+  const [escolha, setEscolha] = useState<Set<number> | null>(null)
+  // já vem marcado o que é novo ou tem revisão nova
+  const marcados = useMemo(() => escolha ?? new Set((itens ?? []).filter(i => i.situacao !== "baixado").map(i => i.docId)), [escolha, itens])
+  const setMarcados = setEscolha
   const [baixando, setBaixando] = useState(false)
 
   function abrir() {
     setAberto(true)
-    setItens(null)
-    setErro(null)
-    api.desenhosGreendocs(p.id).then(r => {
-      setItens(r.itens)
-      // já vem marcado o que é novo ou tem revisão nova
-      setMarcados(new Set(r.itens.filter(i => i.situacao !== "baixado").map(i => i.docId)))
-    }).catch(e => setErro((e as Error).message))
+    setEscolha(null)
+    setAbertura(a => a + 1)
   }
 
   async function baixar() {
@@ -84,7 +86,7 @@ export function TrazerGreendocs({ p, aoTerminar, naNuvem = false, aoComecar = ()
     }
   }
 
-  const alternar = (docId: number) => setMarcados(s => { const n = new Set(s); if (n.has(docId)) n.delete(docId); else n.add(docId); return n })
+  const alternar = (docId: number) => setMarcados(() => { const n = new Set(marcados); if (n.has(docId)) n.delete(docId); else n.add(docId); return n })
   const todos = itens ?? []
 
   return (

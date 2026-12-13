@@ -3,6 +3,7 @@
 // "gasto X pontos à frente do físico" (ou "atrás"). Na Hoje saiu (02/12/2026): lá fica a curva S do físico.
 
 import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import * as api from "@/lib/api"
 import { fisicoFinanceiro, type FisicoFinanceiro as FF } from "@/lib/fisicoFinanceiro"
 import type { AvancoFisico, Projeto } from "@/lib/tipos"
@@ -47,17 +48,9 @@ function Corpo({ r, compacta }: { r: FF; compacta?: boolean }) {
 
 /** Resumo do projeto: busca o físico do cronograma ligado e mostra as duas barras com o texto. */
 export function FisicoFinanceiroProjeto({ p, fin }: { p: Projeto; fin: { orcamento: number; realizado: number; compromisso: number } }) {
-  const [fisico, setFisico] = useState<AvancoFisico | null>(null)
-  const [lendo, setLendo] = useState(!!p.cronograma)
-  useEffect(() => {
-    if (!p.cronograma) return
-    let vivo = true
-    api.cronogramaDoProjeto(p.id)
-      .then(r => vivo && setFisico({ previsto: r.previsto, realizado: r.realizado, desvio: r.desvio, dataStatus: r.dataStatus }))
-      .catch(e => vivo && setFisico({ erro: (e as Error).message }))
-      .finally(() => vivo && setLendo(false))
-    return () => { vivo = false }
-  }, [p.id, p.cronograma])
+  const q = useQuery({ queryKey: ["cronograma-projeto", p.id, p.cronograma, "fonte:cronogramas"], queryFn: () => api.cronogramaDoProjeto(p.id), enabled: !!p.cronograma })
+  const lendo = !!p.cronograma && q.isPending
+  const fisico: AvancoFisico | null = !p.cronograma ? null : q.data ? { previsto: q.data.previsto, realizado: q.data.realizado, desvio: q.data.desvio, dataStatus: q.data.dataStatus } : q.error ? { erro: q.error.message } : null
   return (
     <Secao titulo="Físico x financeiro">
       {lendo ? <p className="text-xs text-muted-foreground">lendo o cronograma...</p> : <Corpo r={fisicoFinanceiro(fisico, fin)} />}

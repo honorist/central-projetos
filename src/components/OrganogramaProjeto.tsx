@@ -6,6 +6,7 @@
 // A equipe continua gravada no projeto (a ata, o report e as cobranças usam).
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Check, Network, Plus, Search, UserPlus } from "lucide-react"
 import * as api from "@/lib/api"
@@ -31,7 +32,6 @@ export function OrganogramaProjeto({ p, muda }: { p: Projeto; muda: (x: Partial<
   const equipe = useMemo(() => equipeDoProjeto(p, pessoas), [p, pessoas])
   const colunas = useMemo(() => quadroDaEquipe(equipe, divisoes), [equipe, divisoes])
   const vistos = useMemo(() => nomesVistosNoProjeto(p, snaps, pessoas), [p, snaps, pessoas])
-  const [doOrganograma, setDoOrganograma] = useState<PessoaImportada[]>([])
   const [arrastando, setArrastando] = useState<string | null>(null)
   const [alvo, setAlvo] = useState<string | null>(null)
   const [editar, setEditar] = useState<string | null>(null)
@@ -41,11 +41,9 @@ export function OrganogramaProjeto({ p, muda }: { p: Projeto; muda: (x: Partial<
   useEffect(() => { equipeAtual.current = p.equipe ?? [] }, [p.equipe])
 
   // as pessoas do Organograma geral (o mesmo que a importação lê): entram na busca mesmo sem cadastro
-  useEffect(() => {
-    let vivo = true
-    api.importarPessoas().then(r => { if (vivo) setDoOrganograma(r.pessoas) }).catch(() => { /* sem o arquivo: a busca fica só com o cadastro */ })
-    return () => { vivo = false }
-  }, [])
+  // sem o arquivo a consulta falha e a busca fica só com o cadastro
+  const { data: importadas } = useQuery({ queryKey: ["pessoas-importar"], queryFn: api.importarPessoas })
+  const doOrganograma = useMemo<PessoaImportada[]>(() => importadas?.pessoas ?? [], [importadas])
 
   const opcoes = useMemo(() => {
     const lista: Opcao[] = pessoas.map(x => ({ chave: x.id, nome: x.nome, cargo: x.cargo, empresa: x.empresa, divisao: divisaoDe(x), email: x.email, pessoa: x }))

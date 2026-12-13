@@ -2,7 +2,7 @@
 // resposta (vale para a chave toda, nos dois PCs). Tokens por dia: o Groq não informa, então é a soma do que a
 // Central gastou hoje nos dois PCs. Barra verde; amarela a partir de 80% e vermelha a partir de 95% do limite.
 
-import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import * as api from "@/lib/api"
 import { rotulo } from "@/lib/configPublica"
 
@@ -28,15 +28,9 @@ function Barra({ titulo, usado, limite, nota }: { titulo: string; usado: number;
 }
 
 export function UsoIa() {
-  const [uso, setUso] = useState<api.UsoIa | null>(null)
-  const [erro, setErro] = useState("")
-  useEffect(() => {
-    let vivo = true
-    const ler = () => api.usoIa().then(u => vivo && setUso(u)).catch(e => vivo && setErro((e as Error).message))
-    void ler()
-    const t = setInterval(ler, 60000)
-    return () => { vivo = false; clearInterval(t) }
-  }, [])
+  const q = useQuery({ queryKey: ["uso-ia"], queryFn: api.usoIa, refetchInterval: 60000, staleTime: 0, refetchOnWindowFocus: true })
+  const uso = q.data ?? null
+  const erro = q.error ? (q.error as Error).message : ""
   if (erro) return <p className="text-xs text-muted-foreground">Não deu para ler o uso: {erro}</p>
   if (!uso) return <p className="text-xs text-muted-foreground">carregando...</p>
   // qual IA cada lugar usa (29/11/2026, o usuário: "onde eu vejo qual IA foi usada?"); a janela da APP também mostra no topo

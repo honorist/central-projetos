@@ -1,7 +1,8 @@
 // Curva S física do projeto no Resumo (03/12/2026): planejado (tracejado) x real, mês a mês, do cronograma
 // ligado. Entrega o físico ao Resumo (aoCarregar) para os alertas não lerem o cronograma de novo.
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import * as api from "@/lib/api"
 import { mesCurto } from "@/lib/curvaS"
@@ -10,19 +11,17 @@ import { Secao } from "../comum"
 import { cn } from "@/lib/utils"
 
 export function CurvaSProjeto({ p, aoCarregar }: { p: Projeto; aoCarregar?: (f: AvancoFisico | null) => void }) {
-  const [crono, setCrono] = useState<ResumoCronograma | { erro: string } | null>(null)
-  const [lendo, setLendo] = useState(!!p.cronograma)
+  const q = useQuery({ queryKey: ["cronograma-projeto", p.id, p.cronograma, "fonte:cronogramas"], queryFn: () => api.cronogramaDoProjeto(p.id), enabled: !!p.cronograma, retry: false })
+  const crono = useMemo<ResumoCronograma | { erro: string } | null>(() => q.data ?? (q.error ? { erro: (q.error as Error).message } : null), [q.data, q.error])
+  const lendo = !!p.cronograma && q.isPending
   useEffect(() => {
     if (!p.cronograma) { aoCarregar?.(null); return }
-    let vivo = true
-    api.cronogramaDoProjeto(p.id)
-      .then(r => { if (!vivo) return; setCrono(r); aoCarregar?.({ previsto: r.previsto, realizado: r.realizado, desvio: r.desvio, dataStatus: r.dataStatus, pacotes: r.pacotes ?? [] }) })
-      .catch(e => { if (!vivo) return; const erro = (e as Error).message; setCrono({ erro }); aoCarregar?.({ erro }) })
-      .finally(() => vivo && setLendo(false))
-    return () => { vivo = false }
-    // aoCarregar muda a cada render do pai: lê o cronograma só quando muda o projeto
+    const r = q.data
+    if (r) aoCarregar?.({ previsto: r.previsto, realizado: r.realizado, desvio: r.desvio, dataStatus: r.dataStatus, pacotes: r.pacotes ?? [] })
+    else if (q.error) aoCarregar?.({ erro: (q.error as Error).message })
+    // aoCarregar muda a cada render do pai: avisa só quando muda o projeto ou o resultado
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.id, p.cronograma])
+  }, [p.cronograma, q.data, q.error])
 
   const dados = useMemo(() => {
     if (!crono || "erro" in crono) return []

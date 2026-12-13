@@ -3,7 +3,9 @@
 // campo está guardado; a senha nunca volta para cá. Campo que vem da variável de ambiente
 // do servidor fica travado ("definido pelo servidor").
 
-import { useEffect, useState } from "react"
+import { useAcessoEu } from "@/lib/consultas"
+import { useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { AlertTriangle, KeyRound, ShieldCheck } from "lucide-react"
 import * as api from "@/lib/api"
@@ -14,15 +16,14 @@ import { confirmar } from "@/lib/confirmar"
 import { eMaster } from "@/lib/acesso"
 
 export function SenhasSistemas() {
-  const [cofre, setCofre] = useState<api.Credenciais | null>(null)
-  const [erro, setErro] = useState("")
+  const qc = useQueryClient()
+  const { data: cofre, error } = useQuery({ queryKey: ["credenciais"], queryFn: api.credenciais })
   // só o master grava (o servidor também recusa os outros); até saber quem é, fica só a leitura
-  const [master, setMaster] = useState(false)
-  useEffect(() => { api.credenciais().then(setCofre, e => setErro(e.message)) }, [])
-  useEffect(() => { api.acessoEu().then(u => setMaster(eMaster(u))).catch(() => setMaster(false)) }, [])
-  if (erro) return <p className="text-sm text-destructive">Não deu para ler o cofre: {erro}</p>
+  const { data: eu } = useAcessoEu()
+  const master = eu ? eMaster(eu) : false
+  if (error) return <p className="text-sm text-destructive">Não deu para ler o cofre: {error.message}</p>
   if (!cofre) return <Carregando n={3} />
-  return <PainelCofre cofre={cofre} master={master} aoMudar={setCofre} />
+  return <PainelCofre cofre={cofre} master={master} aoMudar={c => qc.setQueryData(["credenciais"], c)} />
 }
 
 /** A tela do cofre já lido: o master grava, testa, apaga e faz backup; os outros só veem a situação. */

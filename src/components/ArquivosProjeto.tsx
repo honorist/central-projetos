@@ -7,6 +7,7 @@
 // Só a pasta ligada no cadastro do projeto: nenhuma outra pasta é listada.
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { AlertCircle, AlertTriangle, Ban, CheckCircle2, ChevronDown, ChevronRight, Cloud, Copy, ExternalLink, FileText, Folder, FolderInput, FolderOpen, Globe, Pin, PinOff, RefreshCw, Search } from "lucide-react"
 import * as api from "@/lib/api"
@@ -67,16 +68,10 @@ const Novo = () => <span className="shrink-0 rounded-full bg-primary/15 px-1.5 t
 export function ArquivosProjeto({ p }: { p: Projeto }) {
   const salvar = useCentral(s => s.salvar)
   const [rel, setRel] = useState("")
-  // o que foi lido fica junto da chave (pasta + recarga): chave diferente da atual = ainda lendo
-  const [lido, setLido] = useState<{ chave: string; conteudo?: Conteudo; erro?: string } | null>(null)
-  const [status, setStatus] = useState<{ chave: string; mapa: Record<string, api.EstadoOneDrive> } | null>(null)
-  const [recarga, setRecarga] = useState(0)
   // muda quando um "Trazer do GreenDocs" começa: a barra de andamento volta a perguntar
   const [rodadaGd, setRodadaGd] = useState(0)
   const [ordem, setOrdem] = useState<Ordem>("nome")
   const [busca, setBusca] = useState("")
-  const [todos, setTodos] = useState<api.ArquivoProjeto[] | null>(null)
-  const [noConteudo, setNoConteudo] = useState<{ q: string; r: BuscaConteudo } | null>(null)
   const [abertos, setAbertos] = useState<Set<string>>(new Set())
   const [sobre, setSobre] = useState(false)
   const profundidade = useRef(0)
@@ -85,45 +80,39 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
   useEffect(() => () => marcarVisita(p.id), [p.id])
   const novo = (m: string | null) => !!visto && !!m && m > visto
 
-  const chave = `${p.id}|${rel}|${recarga}`
-  useEffect(() => {
-    if (!p.pasta) return
-    let vivo = true
-    api.pastaProjeto(p.id, rel, visto ?? undefined).then(r => { if (vivo) setLido({ chave, conteudo: r }) }).catch(e => { if (vivo) setLido({ chave, erro: (e as Error).message }) })
-    // o status do OneDrive vem depois (leva ~1 s): a lista aparece antes
-    api.statusOneDriveProjeto(p.id, rel).then(m => { if (vivo) setStatus({ chave, mapa: m }) }).catch(() => {})
-    return () => { vivo = false }
-  }, [p.id, p.pasta, rel, chave, visto])
-  const atual = lido?.chave === chave ? lido : null
-  const conteudo = atual?.conteudo ?? null
-  const erro = atual?.erro ?? null
-  const estados = status?.chave === chave ? status.mapa : {}
+  const qPasta = useQuery<Conteudo>({ queryKey: ["pasta-projeto", p.id, rel, visto], queryFn: () => api.pastaProjeto(p.id, rel, visto ?? undefined), enabled: !!p.pasta, refetchOnMount: "always" })
+  const conteudo = qPasta.data ?? null
+  const erro = qPasta.error ? qPasta.error.message : null
+  // o status do OneDrive vem depois (leva ~1 s): a lista aparece antes; se falhar, fica sem ícones
+  const qStatus = useQuery({ queryKey: ["onedrive-status", p.id, rel], queryFn: () => api.statusOneDriveProjeto(p.id, rel), enabled: !!p.pasta, refetchOnMount: "always" })
+  const estados: Record<string, api.EstadoOneDrive> = qStatus.data ?? {}
 
   // busca no nome: em todas as subpastas (a lista completa só é lida quando a busca é usada)
   const termos = sem(busca).split(/\s+/).filter(Boolean)
-  useEffect(() => {
-    if (!termos.length || todos || !p.pasta) return
-    let vivo = true
-    api.arquivosProjeto(p.id).then(r => { if (vivo) setTodos(r.arquivos) }).catch(e => toast.error(`Busca: ${(e as Error).message}`))
-    return () => { vivo = false }
-  }, [termos.length, todos, p.id, p.pasta])
+  const qTodos = useQuery({
+    queryKey: ["arquivos-projeto", p.id, p.pasta],
+    queryFn: () => api.arquivosProjeto(p.id).catch((e: Error) => { toast.error(`Busca: ${e.message}`); throw e }),
+    enabled: termos.length > 0 && !!p.pasta,
+    retry: false, // o aviso de erro sai uma vez só
+  })
+  const todos = qTodos.data?.arquivos ?? null
   const achados = useMemo(() => (todos ?? []).filter(a => termos.every(t => sem(a.rel).includes(t))).sort(porData), [todos, termos])
 
   // busca no conteúdo: espera parar de digitar; enquanto o índice está sendo montado, pergunta de novo a cada 2 s
   const q = busca.trim()
+  const [qPronta, setQPronta] = useState("")
   useEffect(() => {
     if (!p.pasta || q.length < 2) return
-    let vivo = true
-    let relogio: ReturnType<typeof setTimeout>
-    const perguntar = () => api.conteudoProjeto(p.id, q).then(r => {
-      if (!vivo) return
-      setNoConteudo({ q, r })
-      if (r.montando) relogio = setTimeout(perguntar, 2000)
-    }).catch(() => {})
-    relogio = setTimeout(perguntar, 400)
-    return () => { vivo = false; clearTimeout(relogio) }
-  }, [p.id, p.pasta, q])
-  const conteudoAtual = noConteudo?.q === q ? noConteudo.r : null
+    const relogio = setTimeout(() => setQPronta(q), 400)
+    return () => clearTimeout(relogio)
+  }, [p.pasta, q])
+  const qConteudo = useQuery<BuscaConteudo>({
+    queryKey: ["conteudo-projeto", p.id, qPronta],
+    queryFn: () => api.conteudoProjeto(p.id, qPronta),
+    enabled: !!p.pasta && qPronta.length >= 2,
+    refetchInterval: c => (c.state.data?.montando ? 2000 : false),
+  })
+  const conteudoAtual = qPronta === q ? qConteudo.data ?? null : null
   const soNoConteudo = useMemo(() => {
     const noNome = new Set(achados.map(a => a.rel))
     return (conteudoAtual?.achados ?? []).filter(a => !noNome.has(a.rel))
@@ -135,7 +124,11 @@ export function ArquivosProjeto({ p }: { p: Projeto }) {
   const nomeAtual = trechos.at(-1) ?? p.pasta ?? ""
   const fixos = p.arquivosFixos ?? []
 
-  const recarregar = () => { setTodos(null); setRecarga(r => r + 1) }
+  // relê a pasta e tudo que depende dela (inclusive as listas da aba Financeiro e do resumo do projeto)
+  const qc = useQueryClient()
+  const recarregar = () => {
+    for (const chave of ["pasta-projeto", "onedrive-status", "arquivos-projeto"]) void qc.invalidateQueries({ queryKey: [chave, p.id] })
+  }
   const entrar = (r: string) => { setBusca(""); setRel(r) }
   const abrir = (r?: string, mostrar = false) => abrirNoPcOuSharePoint(p.id, r || undefined, mostrar, m => `Não abriu: ${m}`)
   // nuvem: a lista veio do PC do trabalho; abrir é pelo SharePoint e não há Explorer nem busca no conteúdo

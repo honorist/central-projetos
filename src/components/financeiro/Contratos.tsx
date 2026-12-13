@@ -5,7 +5,8 @@
 // o já fornecido; saldo = valor do contrato menos o total em pedidos. Pedido encerrado com saldo
 // na ME23N (remessa/fatura final antes de entregar tudo) devolve o não entregue ao saldo.
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { ChevronDown, ChevronRight, Mail, Pencil, Plus, Search, X } from "lucide-react"
 import * as api from "@/lib/api"
@@ -133,16 +134,19 @@ function colunasTabelaPedidos(moeda: string, usdBrl: number | undefined, statusP
 }
 
 export function ContratosView({ contratos = [], rainbow }: { contratos?: SapContrato[]; rainbow?: SnapshotRainbow | null }) {
-  const [lista, setLista] = useState<api.ContratoAcompanhado[] | null | undefined>(undefined)
+  const qc = useQueryClient()
+  const { data: lista } = useQuery({
+    queryKey: ["contratos-acompanhados"],
+    queryFn: () => api.contratosAcompanhados().then(r => r.lista).catch((e: Error) => { toast.error(`Contratos escolhidos não carregaram: ${e.message}`); return null }),
+  })
   const [escolher, setEscolher] = useState(false)
   const [busca, setBusca] = useState("")
   const [soComSaldo, setSoComSaldo] = useState(false)
   // valores em US$ com o R$ no mouse (30/11/2026): contrato em R$ converte pela PTAX do dia
   const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
-  useEffect(() => { api.contratosAcompanhados().then(r => setLista(r.lista)).catch(e => { toast.error(`Contratos escolhidos não carregaram: ${e.message}`); setLista(null) }) }, [])
 
   const salvar = async (nova: api.ContratoAcompanhado[]) => {
-    try { setLista((await api.salvarContratosAcompanhados(nova)).lista) } catch (e) { toast.error(`Não gravou: ${(e as Error).message}`) }
+    try { qc.setQueryData(["contratos-acompanhados"], (await api.salvarContratosAcompanhados(nova)).lista) } catch (e) { toast.error(`Não gravou: ${(e as Error).message}`) }
   }
   if (lista === undefined) return <Carregando tipo="tabela" rotulo="Carregando os contratos" />
 

@@ -3,6 +3,7 @@
 // Compromissado), termos TAP/TRP/TEP clicáveis e pendências. Contas em lib/projetosHoje.
 
 import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { AlarmClock, FileClock, Receipt, Workflow } from "lucide-react"
 import { useShallow } from "zustand/react/shallow"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -72,20 +73,17 @@ function Rosca({ realizado, compromissado }: { realizado: number; compromissado:
   )
 }
 
+const SEM_FISICO: Record<string, AvancoFisico> = {}
+
 export function PainelProjetosHoje() {
   const { projetos, snaps, tarefas } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps, tarefas: s.tarefas })))
-  const [fisicos, setFisicos] = useState<Record<string, AvancoFisico>>({})
-  const [lendoFisico, setLendoFisico] = useState(true)
+  const qFisico = useQuery({ queryKey: ["resumos-cronogramas", "fonte:cronogramas"], queryFn: api.resumosCronogramas })
+  const fisicos: Record<string, AvancoFisico> = qFisico.data ?? SEM_FISICO
+  const lendoFisico = qFisico.isPending
   const [filtro, setFiltro] = useState<Filtro>(null)
   const [termo, setTermo] = useState<{ id: string; sigla: SiglaJanela } | null>(null)
   const montado = useMontado()
   const { dados: serieSap } = useSerieSap(snaps.sap?.coletadoEm ?? "")
-
-  useEffect(() => {
-    let vivo = true
-    api.resumosCronogramas().then(r => vivo && setFisicos(r)).catch(() => {}).finally(() => vivo && setLendoFisico(false))
-    return () => { vivo = false }
-  }, [])
 
   const hoje = hojeISO()
   // mesma previsão de estouro da página do projeto (29/11/2026)

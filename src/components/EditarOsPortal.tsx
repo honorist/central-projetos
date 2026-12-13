@@ -2,7 +2,8 @@
 // portal agora, o usuário muda os campos e, antes de gravar, revisa a lista "de -> para".
 // Só o que mudou é gravado; a mudança aparece para a contratada e entra no histórico do portal.
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { ArrowRight, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -20,25 +21,18 @@ const mostrar = (campo: keyof api.CamposPortal, v?: string | number) =>
   v === undefined || v === "" ? "-" : campo === "previsao" || campo === "entrega" ? data(String(v)) : campo === "avanco" ? `${v}%` : String(v)
 
 export function EditarOsPortal({ os, aoTerminar }: { os: string; aoTerminar: () => void }) {
-  const [atual, setAtual] = useState<api.OsPortal | null>(null)
-  const [opcoes, setOpcoes] = useState<{ status: string[]; disciplinas: string[]; projetistas: string[] }>({ status: [...api.statusPortal()], disciplinas: [], projetistas: [] })
-  const [form, setForm] = useState<api.CamposPortal>({})
-  const [erro, setErro] = useState("")
+  // lê o portal sempre de novo ao abrir (sem cache entre aberturas) e não refaz com o formulário em edição
+  const leitura = useQuery({ queryKey: ["os-portal", os], queryFn: () => api.lerOsPortal(os), gcTime: 0, staleTime: Infinity })
+  const opcoesQ = useQuery({ queryKey: ["opcoes-portal"], queryFn: () => api.opcoesPortal().catch(() => null), gcTime: 0, staleTime: Infinity })
+  const atual = leitura.data ?? null
+  const opcoes = opcoesQ.data ?? { status: [...api.statusPortal()], disciplinas: [], projetistas: [] }
+  // o formulário é o que veio do portal com as edições do usuário por cima
+  const [edicoes, setEdicoes] = useState<api.CamposPortal>({})
+  const o = leitura.data
+  const form: api.CamposPortal = { ...(o ? { status: o.status, avanco: o.avanco, previsao: o.previsao, entrega: o.entrega, projetista: o.projetista, disciplina: o.disciplina, solicitante: o.solicitante } : {}), comentario: "", ...edicoes }
+  const erro = leitura.error ? leitura.error.message : ""
   const [revisando, setRevisando] = useState(false)
   const [gravando, setGravando] = useState(false)
-
-  useEffect(() => {
-    let vivo = true
-    Promise.all([api.lerOsPortal(os), api.opcoesPortal().catch(() => null)])
-      .then(([o, op]) => {
-        if (!vivo) return
-        setAtual(o)
-        setForm({ status: o.status, avanco: o.avanco, previsao: o.previsao, entrega: o.entrega, projetista: o.projetista, disciplina: o.disciplina, solicitante: o.solicitante, comentario: "" })
-        if (op) setOpcoes(op)
-      })
-      .catch(e => { if (vivo) setErro((e as Error).message) })
-    return () => { vivo = false }
-  }, [os])
 
   if (erro) return <p className="text-sm text-destructive">Não consegui ler a OS no portal: {erro}</p>
   if (!atual) return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Lendo a OS no {rotulo("portalContratada")}...</p>
@@ -49,7 +43,7 @@ export function EditarOsPortal({ os, aoTerminar }: { os: string; aoTerminar: () 
       .map(c => ({ campo: c, de: atual[c], para: c === "avanco" ? avancoFinal : form[c] })),
     ...(form.comentario?.trim() ? [{ campo: "comentario" as const, para: form.comentario.trim() }] : []),
   ]
-  const muda = (c: keyof api.CamposPortal, v: string | number) => { setForm(f => ({ ...f, [c]: v })); setRevisando(false) }
+  const muda = (c: keyof api.CamposPortal, v: string | number) => { setEdicoes(f => ({ ...f, [c]: v })); setRevisando(false) }
   const lista = (itens: string[], valor?: string) => (valor && !itens.includes(valor) ? [valor, ...itens] : itens)
 
   async function gravar() {

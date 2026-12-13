@@ -3,6 +3,7 @@
 // (o título nomeia); a barra da semana atual em destaque; ao passar o mouse, a data e o valor exato.
 
 import { useEffect, useMemo, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { useShallow } from "zustand/react/shallow"
 import * as api from "@/lib/api"
 import { formatBRL, formatUSD } from "@/lib/format"
@@ -27,12 +28,13 @@ const curto = (v: number) => {
 export function TendenciaCarteira() {
   const { projetos, snaps } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps })))
   const { dados: serie } = useSerieSap(snaps.sap?.coletadoEm ?? "")
-  const [docs, setDocs] = useState<PontoTendencia[] | null>(null)
-  useEffect(() => {
-    let vivo = true
-    api.serieDocsParados().then(r => vivo && setDocs(r.map(x => ({ data: x.data, valor: x.parados, pilha: x.pilha, detalhe: x.porProjeto })))).catch(() => vivo && setDocs([]))
-    return () => { vivo = false }
-  }, [snaps.greendocs?.coletadoEm])
+  const docsQ = useQuery({
+    queryKey: ["serie-docs-parados", "fonte:greendocs", snaps.greendocs?.coletadoEm],
+    queryFn: () => api.serieDocsParados().then((r): PontoTendencia[] => r.map(x => ({ data: x.data, valor: x.parados, pilha: x.pilha, detalhe: x.porProjeto }))),
+    retry: false,
+  })
+  // com erro mostra vazio (como antes), não o carregando
+  const docs: PontoTendencia[] | null = docsQ.data ?? (docsQ.isError ? [] : null)
   const hoje = hojeISO()
   const rcs = useMemo(() => porSemana(serieRcsAbertas(serie, projetos), SEMANAS, hoje), [serie, projetos, hoje])
   const gasto = useMemo(() => porSemana(serieGastoCarteira(serie, projetos), SEMANAS, hoje), [serie, projetos, hoje])

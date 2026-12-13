@@ -2,6 +2,7 @@
 // filtro por status e painel com os dados do site e atalho para o FAST.
 
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowLeft, Copy, ExternalLink, Layers, Loader2, Sparkles } from "lucide-react"
 import * as api from "@/lib/api"
 import { useLembrado } from "@/lib/lembrar"
@@ -120,13 +121,14 @@ function colunasEstudos(projetoDoFast: Map<number, string>): ColunaTabela<Fast>[
  * (só com o que está no texto). Fica guardado; "Refazer" pede outro.
  */
 function ResumoApresentacao({ numero }: { numero: number }) {
-  const [r, setR] = useState<{ texto: string; geradoEm: string } | null>(null)
+  const qc = useQueryClient()
+  const guardado = useQuery({ queryKey: ["resumo-fast", numero], queryFn: () => api.resumoFastGuardado(numero) })
+  const r = guardado.data ?? null
+  const erroGuardado = guardado.error ? guardado.error.message : null
   const [ocupado, setOcupado] = useState(false)
-  const [erroGuardado, setErroGuardado] = useState<string | null>(null)
-  useEffect(() => { api.resumoFastGuardado(numero).then(x => { setR(x); setErroGuardado(null) }).catch(e => setErroGuardado((e as Error).message)) }, [numero])
   const gerar = async (refazer: boolean) => {
     setOcupado(true)
-    try { setR(await api.resumoFast(numero, refazer)) } catch (e) { toast.error((e as Error).message) } finally { setOcupado(false) }
+    try { qc.setQueryData(["resumo-fast", numero], await api.resumoFast(numero, refazer)) } catch (e) { toast.error((e as Error).message) } finally { setOcupado(false) }
   }
   return (
     <Secao titulo="Resumo para apresentação" acao={

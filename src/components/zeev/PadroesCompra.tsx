@@ -2,7 +2,8 @@
 // um jogo só; serviço tem um por empresa (contrato), porque o contrato muda a organização, a conta, o código do
 // serviço e o final do PEP. O que estiver vazio fica em amarelo e o Zeev acusa na hora de conferir.
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Loader2, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -17,10 +18,15 @@ const FINAIS: [string, string][] = [["01", "01 Engenharia"], ["04", "04 Serviço
 const amarelo = (v?: string) => cn(!v?.trim() && "border-[var(--selo-aviso-texto)] bg-[var(--selo-aviso-fundo)]")
 
 export function PadroesCompra({ onFechar }: { onFechar: () => void }) {
-  const [p, setP] = useState<api.PadroesCompra | null>(null)
-  const [erro, setErro] = useState("")
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ["padroes-compra"], queryFn: api.lerPadroesCompra, staleTime: 0, gcTime: 0 })
+  // rascunho da edição: vale a partir da primeira mudança; antes disso vale o que veio do servidor
+  const [rascunho, setRascunho] = useState<api.PadroesCompra | null>(null)
+  const p = rascunho ?? q.data ?? null
+  const setP = (f: api.PadroesCompra | ((x: api.PadroesCompra | null) => api.PadroesCompra | null) | null) => setRascunho(typeof f === "function" ? f(p) : f)
+  const [erroGravar, setErro] = useState("")
+  const erro = erroGravar || (q.error ? (q.error as Error).message : "")
   const [ocupado, setOcupado] = useState(false)
-  useEffect(() => { api.lerPadroesCompra().then(setP).catch(e => setErro((e as Error).message)) }, [])
   const mudaEmpresa = (i: number, k: string, v: string) => setP(x => (x ? { ...x, servicos: x.servicos.map((e, j) => (j === i ? { ...e, [k]: v } : e)) } : x))
   const mudaEquip = (k: string, v: string) => setP(x => (x ? { ...x, equipamento: { ...x.equipamento, [k]: v } } : x))
   return (
@@ -76,7 +82,7 @@ export function PadroesCompra({ onFechar }: { onFechar: () => void }) {
           <Button disabled={!p || ocupado} onClick={async () => {
             if (!p) return
             setOcupado(true); setErro("")
-            try { setP(await api.gravarPadroesCompra(p)); toast.success("Padrões gravados."); onFechar() } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
+            try { const g = await api.gravarPadroesCompra(p); setP(g); qc.setQueryData(["padroes-compra"], g); toast.success("Padrões gravados."); onFechar() } catch (e) { setErro((e as Error).message) } finally { setOcupado(false) }
           }}>{ocupado && <Loader2 className="size-4 animate-spin" />}Gravar</Button>
         </div>
       </DialogContent>

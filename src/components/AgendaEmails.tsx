@@ -2,6 +2,7 @@
 // agenda do Outlook: hoje na tela Hoje e do mês atual a +6 meses na aba Agenda.
 
 import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Check, ChevronDown, ChevronRight, Copy, EyeOff, Loader2, Mail, MessageSquareText, Paperclip, Undo2, Video } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -82,13 +83,8 @@ export function EmailDaRota({ id, onFechar }: { id: string; onFechar: () => void
 }
 
 function EmailCompletoDialog({ email, onFechar }: { email: EmailImportante; onFechar: () => void }) {
-  const [dados, setDados] = useState<api.EmailCompleto | null>(null)
-  const [erro, setErro] = useState<string | null>(null)
-  useEffect(() => {
-    let vivo = true
-    api.lerEmail(email.id).then(r => vivo && setDados(r)).catch(e => vivo && setErro((e as Error).message))
-    return () => { vivo = false }
-  }, [email.id])
+  const { data: dados = null, error } = useQuery({ queryKey: ["email-completo", email.id], queryFn: () => api.lerEmail(email.id) })
+  const erro = error ? error.message : null
   return (
     <Dialog open onOpenChange={a => !a && onFechar()}>
       <DialogContent className="flex max-h-[90vh] flex-col gap-3 sm:max-w-4xl">

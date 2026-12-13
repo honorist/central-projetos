@@ -4,6 +4,7 @@
 import { create } from "zustand"
 import { toast } from "sonner"
 import * as api from "@/lib/api"
+import { invalidarFonte } from "@/lib/consultas"
 import type {
   AnaliseApp, Base, Cliente, Cobrado, Colecao, Conflito, Descarte, Fixado, Nota, Pessoa, Projeto, ReportMensal, Semana, Snapshots, StatusIntegracoes, Tarefa, Visao,
 } from "@/lib/tipos"
@@ -179,6 +180,8 @@ export const useCentral = create<Estado>((set, get) => {
           : novas.integracoes !== antigas.integracoes ? [...FONTES] : []
         if (colecoesMudadas.length) await carregarColecoes(colecoesMudadas)
         if (fontesMudadas.length) await carregarIntegracoes(fontesMudadas)
+        // as buscas avulsas das telas (useQuery com "fonte:<nome>" na chave) são refeitas também
+        for (const f of fontesMudadas) void invalidarFonte(f)
         // set só quando algo mudou: `set({ versoes })` a cada 10 s fazia a tela inteira re-renderizar sem motivo
         const mudouAlgo = Object.keys(novas).some(k => novas[k] !== antigas[k]) || Object.keys(antigas).length !== Object.keys(novas).length
         if (mudouAlgo || get().offline) set({ versoes: novas, offline: false })

@@ -3,7 +3,8 @@
 // (justificativa no padrão, descrições, datas, campos dos padrões) e validar no Zeev; abrir o formulário
 // preenchido no Chrome do PC do trabalho. A Central nunca envia: quem clica em Send Request é o usuário.
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Plus, ShoppingCart, Sparkles, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -11,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import * as api from "@/lib/api"
+import { useAcessoEu } from "@/lib/consultas"
 import { podeComprarZeev } from "@/lib/acesso"
 import { formatBRL } from "@/lib/format"
 import { FINAL_EQUIPAMENTO, pepAutomatico, pepsSugeridos, problemaDoPep, problemasDosItens, separarPorTipo, totalDaCompra, type ItemCompra, type TipoCompra } from "@/lib/novaCompra"
@@ -34,9 +36,9 @@ export function BotaoNovaCompra({ projetoId, tamanho = "sm", itensIniciais, rotu
   /** Itens já preenchidos (da aba Materiais: descrição e código SAP); a compra abre como equipamento. */
   itensIniciais?: ItemCompra[]; rotulo?: string
 }) {
-  const [pode, setPode] = useState(false)
+  const eu = useAcessoEu()
+  const pode = eu.data ? podeComprarZeev(eu.data) : false
   const [aberto, setAberto] = useState(false)
-  useEffect(() => { api.acessoEu().then(u => setPode(podeComprarZeev(u))).catch(() => setPode(false)) }, [])
   if (!pode) return null
   return (
     <>
@@ -54,10 +56,12 @@ function NovaCompra({ projetoIdInicial, itensIniciais, onFechar }: { projetoIdIn
   const projeto = ativos.find(p => p.id === projetoId)
   const [tipo, setTipo] = useState<TipoCompra>(itensIniciais?.length ? "equipamento" : "servico")
   // empresas (contratos) de serviço, dos Padrões da compra
-  const [empresas, setEmpresas] = useState<api.EmpresaServico[]>([])
-  const [contrato, setContrato] = useState("")
-  const carregarEmpresas = () => api.lerPadroesCompra().then(p => { setEmpresas(p.servicos); if (p.servicos.length === 1) setContrato(p.servicos[0].nome) }).catch(() => setEmpresas([]))
-  useEffect(() => { carregarEmpresas() }, [])
+  const qc = useQueryClient()
+  const padroesQ = useQuery({ queryKey: ["padroes-compra"], queryFn: api.lerPadroesCompra })
+  const empresas: api.EmpresaServico[] = padroesQ.data?.servicos ?? []
+  // com uma empresa só, ela já vem escolhida
+  const [contratoEsc, setContrato] = useState("")
+  const contrato = contratoEsc || (empresas.length === 1 ? empresas[0].nome : "")
   const empresa = empresas.find(e => e.nome === contrato)
   // o PEP inteiro sai sozinho: a área do projeto + o final do tipo (03 equipamento; no serviço, o da empresa)
   const listaSap = useMemo(() => (pepsSap ?? []).map(x => x.pep), [pepsSap])
@@ -310,7 +314,7 @@ function NovaCompra({ projetoIdInicial, itensIniciais, onFechar }: { projetoIdIn
           </div>
         )}
       </DialogContent>
-      {padroes && <PadroesCompra onFechar={() => { setPadroes(false); carregarEmpresas() }} />}
+      {padroes && <PadroesCompra onFechar={() => { setPadroes(false); void qc.invalidateQueries({ queryKey: ["padroes-compra"] }) }} />}
     </Dialog>
   )
 }

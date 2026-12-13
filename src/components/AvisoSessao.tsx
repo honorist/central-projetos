@@ -1,7 +1,7 @@
 // Faixa no topo quando a sessão do Zeev caiu (29/11/2026): o servidor confere de hora em hora; aqui só se lê
 // o resultado (a cada 5 min). "Entrar" abre a janela de login manual do Zeev. A Central nunca loga sozinha.
 
-import { useEffect, useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { AlertTriangle } from "lucide-react"
 import { toast } from "sonner"
 import * as api from "@/lib/api"
@@ -9,14 +9,7 @@ import * as api from "@/lib/api"
 type Sessao = Awaited<ReturnType<typeof api.sessoes>>[number]
 
 export function AvisoSessao() {
-  const [lista, setLista] = useState<Sessao[]>([])
-  useEffect(() => {
-    let vivo = true
-    const ler = () => api.sessoes().then(r => vivo && setLista(r)).catch(() => {})
-    void ler()
-    const t = setInterval(ler, 5 * 60000)
-    return () => { vivo = false; clearInterval(t) }
-  }, [])
+  const { data: lista = [] } = useQuery<Sessao[]>({ queryKey: ["sessoes"], queryFn: api.sessoes, refetchInterval: 5 * 60000, refetchOnWindowFocus: true })
   const caidas = lista.filter(s => s.estado === "vencida")
   if (!caidas.length) return null
   return (

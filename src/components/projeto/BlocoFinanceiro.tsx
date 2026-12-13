@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react"
+import { useMemo } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import * as api from "@/lib/api"
 import { data, dinheiroNaMoeda, emUsd, formatBRL, formatUSD, somaUsd, textoUsd } from "@/lib/format"
@@ -45,13 +46,8 @@ export function BlocoFinanceiro({ p, fin: finProp }: { p: Projeto; fin?: Finance
   const nPedidos = compras.filter(c => !c.semPedido).length
   const resumo = useMemo(() => resumoRcs(fin.rcs), [fin.rcs])
   // arquivos da pasta do projeto: a coluna "Arquivos" das compras liga cada pedido a contrato, proposta e medições
-  const [arquivos, setArquivos] = useState<api.ArquivoProjeto[] | null>(null)
-  useEffect(() => {
-    if (!p.pasta) return
-    let vivo = true
-    api.arquivosProjeto(p.id).then(r => { if (vivo) setArquivos(r.arquivos) }).catch(() => {})
-    return () => { vivo = false }
-  }, [p.id, p.pasta])
+  const arquivosQ = useQuery({ queryKey: ["arquivos-projeto", p.id, p.pasta], queryFn: () => api.arquivosProjeto(p.id), enabled: !!p.pasta })
+  const arquivos = arquivosQ.data?.arquivos ?? null
   if (!p.pep) return <Vazio acao={{ rotulo: "Preencher o PEP", onClick: () => irParaCampo("PEP") }}>Cadastre o PEP do projeto para ver budget, real, compromisso e RCs.</Vazio>
   if (!snaps.sap) return <Vazio acao={<BotaoAtualizar tarefa="sap" rotulo="Coletar o SAP agora" compacto />}>Ainda não há coleta do SAP.</Vazio>
   const emReal = fin.moeda === "BRL"
