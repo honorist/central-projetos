@@ -1,5 +1,13 @@
 [
   {
+    "versao": "0.20.1",
+    "data": "2026-12-13",
+    "titulo": "Publicação da base nova no servidor",
+    "itens": [
+      "A lista de pacotes do app passou a incluir os dois pacotes da base nova, o que destrava a publicação no servidor."
+    ]
+  },
+  {
     "versao": "0.20.0",
     "data": "2026-12-13",
     "titulo": "Base nova de navegação e de busca de dados",
