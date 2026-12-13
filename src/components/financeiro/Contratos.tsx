@@ -10,6 +10,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { ChevronDown, ChevronRight, Mail, Pencil, Plus, Search, X } from "lucide-react"
 import * as api from "@/lib/api"
+import { consultaContratosAcompanhados } from "@/lib/consultas"
 import { montarCobrancaMedicao, montarPedidoAditivo } from "@/lib/cobranca"
 import { alertaContrato } from "@/lib/contratos"
 import { curvaDoContrato } from "@/lib/sap-serie"
@@ -135,10 +136,7 @@ function colunasTabelaPedidos(moeda: string, usdBrl: number | undefined, statusP
 
 export function ContratosView({ contratos = [], rainbow }: { contratos?: SapContrato[]; rainbow?: SnapshotRainbow | null }) {
   const qc = useQueryClient()
-  const { data: lista } = useQuery({
-    queryKey: ["contratos-acompanhados"],
-    queryFn: () => api.contratosAcompanhados().then(r => r.lista).catch((e: Error) => { toast.error(`Contratos escolhidos não carregaram: ${e.message}`); return null }),
-  })
+  const { data: lista, error, isFetching, refetch } = useQuery(consultaContratosAcompanhados)
   const [escolher, setEscolher] = useState(false)
   const [busca, setBusca] = useState("")
   const [soComSaldo, setSoComSaldo] = useState(false)
@@ -146,8 +144,15 @@ export function ContratosView({ contratos = [], rainbow }: { contratos?: SapCont
   const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
 
   const salvar = async (nova: api.ContratoAcompanhado[]) => {
-    try { qc.setQueryData(["contratos-acompanhados"], (await api.salvarContratosAcompanhados(nova)).lista) } catch (e) { toast.error(`Não gravou: ${(e as Error).message}`) }
+    try { qc.setQueryData(consultaContratosAcompanhados.queryKey, (await api.salvarContratosAcompanhados(nova)).lista) } catch (e) { toast.error(`Não gravou: ${(e as Error).message}`) }
   }
+  // erro na busca aparece como erro e com o botão de tentar de novo (antes virava "sem escolha" e ficava assim)
+  if (lista === undefined && error && !isFetching) return (
+    <div className="space-y-2">
+      <p className="text-sm text-destructive">Os contratos escolhidos não carregaram: {error.message}</p>
+      <Button size="sm" variant="outline" onClick={() => void refetch()}>Tentar de novo</Button>
+    </div>
+  )
   if (lista === undefined) return <Carregando tipo="tabela" rotulo="Carregando os contratos" />
 
   const porNumero = new Map(contratos.map(c => [c.contrato, c]))

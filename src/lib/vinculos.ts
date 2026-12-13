@@ -5,6 +5,7 @@ import type {
   AlocadoProjeto, Compromisso, EmailImportante, Fast, GdItem, Projeto, SapPedido, SapPep, SapRc, Snapshots, Tarefa, TermoProjeto, ZeevItem,
 } from "./tipos"
 import { memoUltima } from "./memo"
+import type { ColunaTabela } from "./tabela"
 import { projetoAtivo } from "./projetoAtivo"
 import { DIAS_DOC_PARADO, docParado, etapaEncerrada } from "../regras/documentos.ts"
 
@@ -145,6 +146,22 @@ export function valorUsdDaRc(rc: Pick<SapRc, "valor" | "moeda" | "valorUsd">, ca
   const razao = rc.valorUsd ? rc.valor / rc.valorUsd : NaN
   if (rc.valorUsd !== undefined && (rc.moeda !== "BRL" || (razao >= FAIXA_CAMBIO.min && razao <= FAIXA_CAMBIO.max))) return rc.valorUsd
   return rc.moeda === "BRL" && cambio ? Math.round((rc.valor / cambio) * 100) / 100 : undefined
+}
+
+/**
+ * Colunas das RCs que vão só para o Excel: o valor na moeda em que o SAP mostrou (com a moeda; vazia quando a tela
+ * não mostrou) e o detalhe da liberação que a tela resume em selos. Só campos que a coleta já traz.
+ */
+export function colunasExcelRc<R extends SapRc>(): ColunaTabela<R>[] {
+  const lista = (l?: string[]) => (l?.length ? l.join(", ") : null)
+  return [
+    { id: "xValorOriginal", titulo: "Valor (moeda original)", valor: r => r.valor, soExcel: true },
+    { id: "xMoeda", titulo: "Moeda", valor: r => r.moeda || null, soExcel: true },
+    { id: "xLiberadas", titulo: "Liberações feitas", valor: r => lista(r.liberadas), soExcel: true },
+    { id: "xPendentes", titulo: "Liberações pendentes", valor: r => lista(r.pendentes), soExcel: true },
+    { id: "xAguardando", titulo: "Aguardando", valor: r => r.aguardando || null, soExcel: true },
+    { id: "xLiberadaHoje", titulo: "Liberada hoje", valor: r => (r.liberadaDesdeOntem ? "sim" : null), soExcel: true },
+  ]
 }
 
 export function rcAberta(rc: SapRc): boolean {

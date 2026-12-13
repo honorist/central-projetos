@@ -117,12 +117,15 @@ export function versoes() {
   return chamar<Record<string, number>>("/api/versoes")
 }
 
-export function snapshot<T>(fonte: Fonte, data = "ultimo") {
-  return chamar<T | null>(`/api/integracoes/${fonte}?data=${data}`)
+/** O cancelamento da tela (signal do TanStack Query) junto com o prazo de 60 s de toda chamada. */
+const comPrazo = (signal?: AbortSignal) => (signal ? { signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]) } : undefined)
+
+export function snapshot<T>(fonte: Fonte, data = "ultimo", signal?: AbortSignal) {
+  return chamar<T | null>(`/api/integracoes/${fonte}?data=${data}`, comPrazo(signal))
 }
 
-export function historico(fonte: Fonte) {
-  return chamar<string[]>(`/api/integracoes/${fonte}/historico`)
+export function historico(fonte: Fonte, signal?: AbortSignal) {
+  return chamar<string[]>(`/api/integracoes/${fonte}/historico`, comPrazo(signal))
 }
 
 export interface Execucao {

@@ -1,5 +1,17 @@
 [
   {
+    "versao": "0.20.3",
+    "data": "2026-12-13",
+    "titulo": "Ajustes pequenos das telas",
+    "itens": [
+      "Contratos: quando a lista de contratos escolhidos não carrega, a tela mostra o erro e o botão Tentar de novo, em vez de parecer vazia",
+      "Tabelas: ao buscar ou filtrar, só as linhas que aparecem ficam marcadas; limpar a busca não traz de volta marcas escondidas",
+      "Padrões de compra: mudanças seguidas no formulário não se perdem mais",
+      "Sino de novidades: ao fechar, a busca que estava em andamento é cancelada",
+      "Excel das RCs: sai também o valor na moeda original, a moeda e o detalhe das liberações feitas, pendentes e de quem se aguarda"
+    ]
+  },
+  {
     "versao": "0.20.2",
     "data": "2026-12-13",
     "titulo": "PC coleta só o que é dele",

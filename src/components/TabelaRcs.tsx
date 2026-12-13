@@ -8,7 +8,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { type SapRc, type SnapshotSap } from "@/lib/tipos"
-import { hojeISO, parDaRc, rcAberta, valorUsdDaRc } from "@/lib/vinculos"
+import { colunasExcelRc, hojeISO, parDaRc, rcAberta, valorUsdDaRc } from "@/lib/vinculos"
 import type { ColunaTabela } from "@/lib/tabela"
 import { LinkPedido, LinkProjetoDoPep, LinkRc } from "./Links"
 import { mensagemWhatsRc, montarCobrancaRc, type Cobranca } from "@/lib/cobranca"
@@ -164,6 +164,8 @@ function colunas(cambio: number | undefined, mostrarProjeto: boolean, projeto?: 
     },
     // só no Excel, como a planilha de antes
     { id: "xPep", titulo: "PEP", valor: r => r.pep ?? null, soExcel: true },
+    // valor na moeda do SAP e o detalhe da liberação, também só no Excel (a tela não muda)
+    ...colunasExcelRc<RcLinha>(),
   ]
 }
 

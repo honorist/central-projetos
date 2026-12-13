@@ -9,7 +9,7 @@ import {
 import { ChevronDown, ChevronRight } from "lucide-react"
 import { useLembrado } from "@/lib/lembrar"
 import { cn } from "@/lib/utils"
-import { colunasTanstack, juntarIds, limparPrefs, linhasParaExportar, opcoesTabela, podarSelecao, separarIds, visibilidade, type AcaoLote, type ColunaTabela, type PrefsTabela } from "@/lib/tabela"
+import { colunasTanstack, juntarIds, limparPrefs, linhasParaExportar, opcoesTabela, podarSelecao, selecaoDasVisiveis, separarIds, visibilidade, type AcaoLote, type ColunaTabela, type PrefsTabela } from "@/lib/tabela"
 import { Vazio } from "../comum"
 import { BarraTabela } from "./BarraTabela"
 
@@ -102,6 +102,13 @@ export function Tabela<L>({ id, nome, linhas, colunas: todasColunas, chave, orde
 
   const visiveis = linhasParaExportar(table, false)
   const chaveVisiveis = visiveis.map(chave).join("|")
+  // busca (da tela ou da tabela) ou filtro mudou: as marcas ficam só nas linhas que aparecem, senão a linha
+  // marcada que sumiu na busca voltava marcada ao limpar (ajuste no próprio desenho, sem efeito)
+  const [visiveisAntes, setVisiveisAntes] = useState(chaveVisiveis)
+  if (visiveisAntes !== chaveVisiveis) {
+    setVisiveisAntes(chaveVisiveis)
+    setSelecao(s => selecaoDasVisiveis(s, visiveis, chave))
+  }
   // avisa a tela quando o conjunto visível muda ou quando chegam dados novos (coleta, câmbio): a lista nova a
   // cada render não pode disparar de novo, por isso a chave e a lista de entrada, e não a lista calculada
   useEffect(() => { aoFiltrar?.(visiveis) }, [chaveVisiveis, linhas]) // eslint-disable-line react-hooks/exhaustive-deps

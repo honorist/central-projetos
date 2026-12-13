@@ -23,7 +23,11 @@ export function PadroesCompra({ onFechar }: { onFechar: () => void }) {
   // rascunho da edição: vale a partir da primeira mudança; antes disso vale o que veio do servidor
   const [rascunho, setRascunho] = useState<api.PadroesCompra | null>(null)
   const p = rascunho ?? q.data ?? null
-  const setP = (f: api.PadroesCompra | ((x: api.PadroesCompra | null) => api.PadroesCompra | null) | null) => setRascunho(typeof f === "function" ? f(p) : f)
+  // atualizador funcional: duas mudanças no mesmo instante (digitar rápido, colar) partem do rascunho mais novo, não
+  // do capturado no desenho, que perdia a primeira
+  const servidor = q.data ?? null
+  const setP = (f: api.PadroesCompra | ((x: api.PadroesCompra | null) => api.PadroesCompra | null) | null) =>
+    setRascunho(r => (typeof f === "function" ? f(r ?? servidor) : f))
   const [erroGravar, setErro] = useState("")
   const erro = erroGravar || (q.error ? (q.error as Error).message : "")
   const [ocupado, setOcupado] = useState(false)

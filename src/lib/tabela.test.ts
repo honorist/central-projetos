@@ -4,7 +4,7 @@ import {
   type TableOptionsResolved, type TableState,
 } from "@tanstack/react-table"
 import {
-  VAZIO_FILTRO, colunasTanstack, juntarIds, opcoesTabela, podarSelecao, separarIds, visibilidade, limparPrefs, linhasParaExportar, valoresDoFiltro, type ColunaTabela, type PrefsTabela,
+  VAZIO_FILTRO, colunasTanstack, juntarIds, opcoesTabela, podarSelecao, selecaoDasVisiveis, separarIds, visibilidade, limparPrefs, linhasParaExportar, valoresDoFiltro, type ColunaTabela, type PrefsTabela,
 } from "./tabela"
 
 interface Linha { id: string; cidade?: string; nome: string; valor?: number }
@@ -169,5 +169,18 @@ describe("tabela padrão", () => {
       .toEqual({ ordem: null, escondidas: ["nome"], agrupar: null })
     expect(limparPrefs({ ordem: { col: "valor", desc: true }, escondidas: [], agrupar: "cidade" }, COLUNAS))
       .toEqual({ ordem: { col: "valor", desc: true }, escondidas: [], agrupar: "cidade" })
+  })
+
+  it("marca de linha escondida pela busca não volta ao limpar a busca", () => {
+    const marcadas = { a: true, b: true, e: true }
+    // com a busca, só as de São Paulo aparecem: a marca da b (Osasco) sai
+    const comBusca = montar({ globalFilter: "paulo", rowSelection: marcadas })
+    const guardada = selecaoDasVisiveis(marcadas, linhasParaExportar(comBusca, false), l => l.id)
+    expect(guardada).toEqual({ a: true, e: true })
+    // busca limpa: a b aparece de novo, desmarcada
+    const semBusca = montar({ rowSelection: guardada })
+    expect(linhasParaExportar(semBusca, true).map(l => l.id).sort()).toEqual(["a", "e"])
+    // nada mudou: o mesmo objeto (a tabela não redesenha à toa)
+    expect(selecaoDasVisiveis(guardada, linhasParaExportar(semBusca, false), l => l.id)).toBe(guardada)
   })
 })

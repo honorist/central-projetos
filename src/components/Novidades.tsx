@@ -9,17 +9,15 @@ import { toast } from "sonner"
 import { ligarAvisos, useAvisosLigados } from "@/lib/useAvisosWindows"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import * as api from "@/lib/api"
 import { useLembrado } from "@/lib/lembrar"
 import { mudancas, type Mudanca } from "@/lib/mudancas"
 import { ir } from "@/lib/rota"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import type { Snapshots } from "@/lib/tipos"
+import { FONTES_NOVIDADES, lerBaseNovidades, type Vistas } from "@/lib/baseNovidades"
 
-const FONTES = ["zeev", "sap", "greendocs", "engv10"] as const
-type F = (typeof FONTES)[number]
-type Vistas = Partial<Record<F, string>>
+const FONTES = FONTES_NOVIDADES
 const ROTULO: Record<Mudanca["fonte"], string> = { zeev: "Zeev", sap: "SAP", greendocs: "GreenDocs", engv10: "EngV10" }
 const ROTULO_TIPO: Record<Mudanca["tipo"], string> = { novo: "novo", andou: "andou", saiu: "saiu", valor: "valor" }
 
@@ -31,19 +29,8 @@ function useBase(snaps: Snapshots, vistas: Vistas, ativo: boolean) {
     enabled: ativo,
     // com a chave nova, a base antiga fica na tela até a nova chegar
     placeholderData: anterior => anterior,
-    queryFn: async () => {
-      // espera a Central assentar: a base sai do disco e não pode atrasar a primeira tela
-      await new Promise(r => setTimeout(r, 3000))
-      const out: Partial<Snapshots> = {}
-      for (const f of FONTES) {
-        const atual = snaps[f]?.data
-        if (!atual) continue
-        if (vistas[f] === atual) { (out as Record<F, unknown>)[f] = snaps[f]; continue }
-        const d = vistas[f] ?? (await api.historico(f).catch(() => [])).filter(x => x < atual).at(-1)
-        if (d) (out as Record<F, unknown>)[f] = await api.snapshot(f, d).catch(() => null)
-      }
-      return out
-    },
+    // o signal cancela as buscas quando a pessoa sai (ou a chave muda antes de terminar)
+    queryFn: ({ signal }) => lerBaseNovidades(snaps, vistas, signal),
   })
   return ativo ? data ?? null : null
 }

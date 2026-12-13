@@ -142,3 +142,12 @@ export function linhasParaExportar<L>(table: Table<L>, soSelecionadas: boolean):
   descer(table.getSortedRowModel().rows)
   return out
 }
+
+/**
+ * Marcas só das linhas que a pessoa vê agora (busca da tela, busca da tabela, filtro por coluna). A tabela grava
+ * o resultado quando o conjunto visível muda: sem isso, quem estava marcado e sumiu na busca voltava marcado ao
+ * limpar a busca e entrava em "Exportar selecionadas" e nas ações em lote sem a pessoa ver.
+ */
+export function selecaoDasVisiveis<L>(sel: Record<string, boolean>, visiveis: L[], chave: (l: L) => string): Record<string, boolean> {
+  return podarSelecao(sel, visiveis.map(chave))
+}
