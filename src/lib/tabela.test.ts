@@ -4,7 +4,7 @@ import {
   type TableOptionsResolved, type TableState,
 } from "@tanstack/react-table"
 import {
-  VAZIO_FILTRO, colunasTanstack, opcoesTabela, visibilidade, limparPrefs, linhasParaExportar, valoresDoFiltro, type ColunaTabela,
+  VAZIO_FILTRO, colunasTanstack, juntarIds, opcoesTabela, podarSelecao, separarIds, visibilidade, limparPrefs, linhasParaExportar, valoresDoFiltro, type ColunaTabela, type PrefsTabela,
 } from "./tabela"
 
 interface Linha { id: string; cidade?: string; nome: string; valor?: number }
@@ -127,6 +127,41 @@ describe("tabela padrão", () => {
     } as TableOptionsResolved<Linha>)
     t.setOptions(o => ({ ...o, state: { ...t.initialState, globalFilter: "777b" } }))
     expect(t.getRowModel().rows.map(r => r.id)).toEqual(["b"])
+  })
+
+  it("vazios ficam no fim e na ordem original nos dois sentidos", () => {
+    const l = Array.from({ length: 16 }, (_, i) => ({ id: `r${i}`, nome: "a", valor: i % 2 ? i : undefined }))
+    const vaziosEmOrdem = l.filter(x => x.valor === undefined).map(x => x.id)
+    const cheios = l.filter(x => x.valor !== undefined).map(x => x.id)
+    expect(ids(montar({ sorting: [{ id: "valor", desc: false }] }, l))).toEqual([...cheios, ...vaziosEmOrdem])
+    expect(ids(montar({ sorting: [{ id: "valor", desc: true }] }, l))).toEqual([...[...cheios].reverse(), ...vaziosEmOrdem])
+  })
+
+  it("só uma coluna de ordem por vez (Shift+clique não acumula)", () => {
+    expect(opcoesTabela().enableMultiSort).toBe(false)
+  })
+
+  it("identificador com | continua inteiro depois de juntar e separar", () => {
+    expect(separarIds(juntarIds(["X|0", "a", "b|c|1"]))).toEqual(["X|0", "a", "b|c|1"])
+    expect(separarIds(juntarIds([]))).toEqual([])
+    expect(podarSelecao({ "X|0": true }, separarIds(juntarIds(["X|0"])))).toEqual({ "X|0": true })
+  })
+
+  it("coluna sem ordem não ordena ao clicar no título", () => {
+    const [c] = colunasTanstack<Linha>([{ id: "acoes", titulo: "Ações", valor: () => null, semOrdem: true }])
+    expect(c.enableSorting).toBe(false)
+  })
+
+  it("podarSelecao tira marcas de linhas que sumiram dos dados", () => {
+    expect(podarSelecao({ a: true, z: true, b: false }, ["a", "b", "c"])).toEqual({ a: true })
+    const igual = { a: true }
+    expect(podarSelecao(igual, ["a"])).toBe(igual)
+  })
+
+  it("limparPrefs aguenta preferência corrompida no navegador", () => {
+    const ruim = { ordem: "valor", escondidas: "nome", agrupar: 3 } as unknown as PrefsTabela
+    expect(limparPrefs(ruim, COLUNAS)).toEqual({ ordem: null, escondidas: [], agrupar: null })
+    expect(limparPrefs(null as unknown as PrefsTabela, COLUNAS)).toEqual({ ordem: null, escondidas: [], agrupar: null })
   })
 
   it("limparPrefs tira coluna que não existe mais de escondidas, ordem e agrupar", () => {

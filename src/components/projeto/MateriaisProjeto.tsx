@@ -20,11 +20,26 @@ import { BotaoNovaCompra } from "../zeev/NovaCompra"
 import { cn } from "@/lib/utils"
 import { hojeISO } from "@/lib/vinculos"
 import { Secao, Vazio } from "../comum"
+import { Tabela } from "../tabela/Tabela"
+import type { ColunaTabela } from "@/lib/tabela"
 
 const TIPOS: TipoMaterial[] = ["tag", "codigo", "reserva"]
 const SITUACAO = { "a-pedir": "a pedir", pedido: "pedido", criado: "criado" } as const
 const novoId = () => `m_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const limpaAba = (n: string) => n.replace(/^CRIAR\s+(TAG\.|CÓDIGO SKU)\s*/i, "").trim()
+
+type Chegada = ReturnType<typeof chegadasDoProjeto>[number]
+const COLUNAS_CHEGADA: ColunaTabela<Chegada>[] = [
+  { id: "pedido", titulo: "Pedido", valor: c => c.pedido, classe: "whitespace-nowrap font-mono text-xs", celula: c => <ListaLinks tipo="pedido" numeros={[c.pedido]} /> },
+  { id: "descricao", titulo: "Descrição", valor: c => c.descricao ?? null },
+  { id: "fornecedor", titulo: "Fornecedor", valor: c => c.fornecedor ?? null, filtro: true, agrupavel: true, classe: "text-xs" },
+  {
+    id: "situacao", titulo: "Situação", valor: c => ROTULO_CHEGADA[c.situacao], filtro: true, agrupavel: true,
+    classe: "whitespace-nowrap text-xs font-semibold",
+    celula: c => <span className={c.situacao === "entregue" || c.situacao === "encerrado" ? "text-[var(--marca-verde-escuro)]" : c.situacao === "sem-leitura" ? "text-muted-foreground" : "text-[var(--selo-aviso-texto)]"}>{ROTULO_CHEGADA[c.situacao]}</span>,
+  },
+  { id: "entregue", titulo: "Entregue", valor: c => c.pct ?? null, direita: true, descPrimeiro: true, celula: c => (c.pct !== undefined ? `${c.pct}%` : "-") },
+]
 
 function baixar(nome: string, base64: string) {
   const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0))
@@ -152,24 +167,7 @@ export function MateriaisProjeto({ p, muda, pedidos }: { p: Projeto; muda: (x: P
       </Secao>
 
       <Secao titulo={`Chegadas de material (${chegadas.length} pedidos do SAP)`}>
-        {!chegadas.length ? <Vazio>Nenhum pedido deste projeto na coleta do SAP.</Vazio> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="py-1">Pedido</th><th>Descrição</th><th>Fornecedor</th><th>Situação</th><th className="text-right">Entregue</th></tr></thead>
-              <tbody>
-                {chegadas.map(c => (
-                  <tr key={c.pedido} className="border-t align-top">
-                    <td className="whitespace-nowrap py-1.5 pr-3 font-mono text-xs"><ListaLinks tipo="pedido" numeros={[c.pedido]} /></td>
-                    <td className="pr-3">{c.descricao ?? "-"}</td>
-                    <td className="pr-3 text-xs">{c.fornecedor ?? "-"}</td>
-                    <td className={cn("whitespace-nowrap pr-3 text-xs font-semibold", c.situacao === "entregue" || c.situacao === "encerrado" ? "text-[var(--marca-verde-escuro)]" : c.situacao === "sem-leitura" ? "text-muted-foreground" : "text-[var(--selo-aviso-texto)]")}>{ROTULO_CHEGADA[c.situacao]}</td>
-                    <td className="text-right tabular-nums">{c.pct !== undefined ? `${c.pct}%` : "-"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <Tabela id="materiais-chegadas" nome="Chegadas de material" linhas={chegadas} colunas={COLUNAS_CHEGADA} chave={c => c.pedido} vazio="Nenhum pedido deste projeto na coleta do SAP." />
         <p className="mt-2 text-xs text-muted-foreground">Vem da entrada de mercadoria lida no SAP. A data prometida de entrega ainda não é coletada, por isso não há aviso de atraso.</p>
       </Secao>
 

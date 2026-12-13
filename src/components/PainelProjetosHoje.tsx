@@ -2,7 +2,7 @@
 // projetos ativos (clique abre o projeto). Físico do cronograma, orçamento em duas cores (Realizado e
 // Compromissado), termos TAP/TRP/TEP clicáveis e pendências. Contas em lib/projetosHoje.
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { AlarmClock, FileClock, Receipt, Workflow } from "lucide-react"
 import { useShallow } from "zustand/react/shallow"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -17,6 +17,8 @@ import { useCentral } from "@/store/useCentral"
 import { Contador } from "./comum"
 import { JanelaTermo } from "./JanelaTermo"
 import { Bolinha } from "./Semaforo"
+import { Tabela } from "./tabela/Tabela"
+import type { ColunaTabela } from "@/lib/tabela"
 import { dinheiroNaMoeda, formatBRL, textoUsd } from "@/lib/format"
 import { useSerieSap } from "@/lib/useSerieSap"
 import { saldoAcabaEm, saldoPerto } from "@/lib/projetosHoje"
@@ -77,7 +79,6 @@ export function PainelProjetosHoje() {
   const [filtro, setFiltro] = useState<Filtro>(null)
   const [termo, setTermo] = useState<{ id: string; sigla: SiglaJanela } | null>(null)
   const montado = useMontado()
-  const linhasRef = useRef<(HTMLTableRowElement | null)[]>([])
   const { dados: serieSap } = useSerieSap(snaps.sap?.coletadoEm ?? "")
 
   useEffect(() => {
@@ -99,11 +100,8 @@ export function PainelProjetosHoje() {
     { id: "docs", rotulo: "Docs parados", valor: ind.docsParados, ruim: true },
   ]
   const abrir = (l: LinhaProjeto) => ir(rotaProjeto(l.projeto.id))
-  const teclas = (e: React.KeyboardEvent, i: number, l: LinhaProjeto) => {
-    if (e.key === "Enter") { e.preventDefault(); abrir(l) }
-    const passo = e.key === "j" || e.key === "ArrowDown" ? 1 : e.key === "k" || e.key === "ArrowUp" ? -1 : 0
-    if (passo) { e.preventDefault(); e.stopPropagation(); linhasRef.current[Math.max(0, Math.min(linhas.length - 1, i + passo))]?.focus() }
-  }
+  const usdBrl = snaps.sap?.cambio?.usdBrl
+  const cols = useMemo(() => colunas({ lendoFisico, montado, usdBrl, abrirTermo: (id, sigla) => setTermo({ id, sigla }) }), [lendoFisico, montado, usdBrl])
 
   return (
     <div className="space-y-3">
@@ -134,67 +132,10 @@ export function PainelProjetosHoje() {
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <h2 className="titulo-secao text-xs">Projetos ({linhas.length})</h2>
           {filtro && <button type="button" onClick={() => setFiltro(null)} className="rounded-full bg-muted px-2 text-2xs font-semibold">filtro: {filtro === "rcs" ? "RCs abertas" : "docs parados"} ✕</button>}
-          <span className="ml-auto text-2xs text-muted-foreground">mais crítico primeiro · clique na linha (ou Enter) abre o projeto · J/K anda</span>
+          <span className="ml-auto text-2xs text-muted-foreground">mais crítico primeiro (até você ordenar por uma coluna) · clique na linha (ou Enter no nome) abre o projeto · J/K anda</span>
         </div>
-        {!linhas.length ? <p className="py-6 text-center text-sm text-muted-foreground">{filtro ? "Nenhum projeto com esse filtro." : "Nenhum projeto ativo."}</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-2xs uppercase text-muted-foreground">
-                <tr className="border-b"><th className="py-1.5 pr-2">Projeto</th><th className="pr-2">Físico</th><th className="pr-2">Orçamento</th><th className="pr-2">Termos</th><th>Pendências</th></tr>
-              </thead>
-              <tbody>
-                {linhas.map((l, i) => (
-                  <tr key={l.projeto.id} ref={el => { linhasRef.current[i] = el }} tabIndex={0} role="link" title={`Abrir ${l.projeto.nome}`}
-                    onClick={() => abrir(l)} onKeyDown={e => teclas(e, i, l)}
-                    className="cursor-pointer border-b border-border/60 whitespace-nowrap transition-colors last:border-0 hover:bg-[var(--marca-verde)]/5 focus-visible:bg-[var(--marca-verde)]/10 focus-visible:outline-none">
-                    <td className="py-1.5 pr-3">
-                      <span className="inline-flex items-center gap-2">
-                        <Dica conteudo={l.motivo}><span className="inline-flex"><Bolinha cor={l.cor} /></span></Dica>
-                        <b className="font-semibold">{l.projeto.nome}</b>
-                        {l.projeto.status && l.projeto.status !== "Em andamento" && <span className="rounded-full bg-[var(--selo-aviso-fundo)] px-2 text-2xs font-semibold text-[var(--selo-aviso-texto)]">{l.projeto.status}</span>}
-                      </span>
-                    </td>
-                    <td className="pr-3"><CelulaFisico f={l.fisico} lendo={lendoFisico && !!l.projeto.cronograma} montado={montado} /></td>
-                    <td className="pr-3">
-                      {!l.orcamento ? <span className="text-2xs text-muted-foreground">sem dado do SAP</span> : (
-                        <Dica conteudo={<>Realizado: {naMoeda(l.orcamento.realizado, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}<br />Compromissado: {naMoeda(l.orcamento.compromissado, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}<br />Saldo: {naMoeda(l.orcamento.saldo, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}<br />Orçamento: {naMoeda(l.orcamento.orcamento, l.orcamento.moeda, snaps.sap?.cambio?.usdBrl)}{l.orcamento.moeda !== "BRL" && <><br /><span className="opacity-80">{emReais(l.orcamento.orcamento, snaps.sap?.cambio?.usdBrl)} (orçamento)</span></>}</>}>
-                          <span className="inline-flex cursor-help items-center gap-2">
-                            <span className="flex h-2 w-16 overflow-hidden rounded-full bg-muted">
-                              <span className="h-full bg-[var(--marca-verde-escuro)] transition-[width] duration-1000 ease-out" style={{ width: montado ? `${l.orcamento.barraRealizado * 100}%` : 0 }} />
-                              <span className="h-full bg-[var(--marca-lima)] transition-[width] duration-1000 ease-out" style={{ width: montado ? `${l.orcamento.barraCompromissado * 100}%` : 0 }} />
-                            </span>
-                            <b className="tabular-nums">{Math.round(l.orcamento.pct * 100)}%</b>
-                            {l.orcamento.acima && <span className="rounded-full bg-[var(--selo-perigo-fundo)] px-2 text-2xs font-semibold text-[var(--selo-perigo-texto)]">acima</span>}
-                          </span>
-                        </Dica>
-                      )}
-                      {/* quando o saldo acaba no ritmo atual e quanto sobra depois das RCs sem pedido (29/11/2026) */}
-                      <SaldoFuturo acaba={saldoAcabaEm(l.previsao)} perto={saldoPerto(l.previsao, l.projeto.fim)} depoisRcs={l.saldoMenosRcs} usdBrl={snaps.sap?.cambio?.usdBrl} />
-                    </td>
-                    <td className="pr-3">
-                      <span className="inline-flex gap-1">
-                        {l.termos.map(t => (
-                          <button key={t.sigla} type="button" title={`${t.sigla} (${t.nome}): ${TXT_TERMO[t.situacao]}${t.situacao === "andamento" ? t.termos.filter(d => d.desde).map(d => `, com ${d.comQuem || "?"} há ${diasEntre(d.desde!, hoje)} d`).join("") : ""}. Clique para abrir`}
-                            onClick={e => { e.stopPropagation(); setTermo({ id: l.projeto.id, sigla: t.sigla }) }} onKeyDown={e => e.stopPropagation()}
-                            className="inline-flex h-[22px] items-center gap-1 rounded-full border bg-card px-2 text-2xs font-extrabold text-[var(--marca-carvao)] hover:border-[var(--marca-verde)] focus-visible:border-[var(--marca-verde)] focus-visible:outline-none">
-                            <span className={cn("size-2 rounded-full", COR_TERMO[t.situacao])} />{t.sigla}
-                          </button>
-                        ))}
-                        <span className="mx-0.5 w-px self-stretch bg-border" aria-hidden />
-                        <button type="button" title={`Solicitações de mudança: ${l.sms.length ? `${l.sms.length}, ${l.sms.filter(d => !termoAprovado(d)).length} em andamento` : "nenhuma"}. Clique para abrir`}
-                          onClick={e => { e.stopPropagation(); setTermo({ id: l.projeto.id, sigla: "SM" }) }} onKeyDown={e => e.stopPropagation()}
-                          className="inline-flex h-[22px] items-center gap-1 rounded-full border bg-card px-2 text-2xs font-extrabold text-[var(--marca-carvao)] hover:border-[var(--marca-verde)] focus-visible:border-[var(--marca-verde)] focus-visible:outline-none">
-                          <span className={cn("size-2 rounded-full", COR_TERMO[situacaoDasSms(l.sms)])} />SM{l.sms.length ? ` ${l.sms.length}` : ""}
-                        </button>
-                      </span>
-                    </td>
-                    <td><Pendencias l={l} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <Tabela id="hoje-projetos" nome="Projetos ativos" linhas={linhas} colunas={cols} chave={l => l.projeto.id} aoClicar={abrir}
+          vazio={filtro ? "Nenhum projeto com esse filtro." : "Nenhum projeto ativo."} />
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
           <span>Pendências:</span>
           <span className="inline-flex items-center gap-1"><Receipt className="size-3.5" />RCs abertas</span>
@@ -207,6 +148,78 @@ export function PainelProjetosHoje() {
       {termo && todas.some(x => x.projeto.id === termo.id) && <JanelaTermo linha={todas.find(x => x.projeto.id === termo.id)!} sigla={termo.sigla} onFechar={() => setTermo(null)} />}
     </div>
   )
+}
+
+interface CtxColunas { lendoFisico: boolean; montado: boolean; usdBrl?: number; abrirTermo: (id: string, sigla: SiglaJanela) => void }
+
+const botaoTermo = "inline-flex h-[22px] items-center gap-1 rounded-full border bg-card px-2 text-2xs font-extrabold text-[var(--marca-carvao)] hover:border-[var(--marca-verde)] focus-visible:border-[var(--marca-verde)] focus-visible:outline-none"
+
+/** Texto dos termos, para ordenar, buscar e ir ao Excel: "TAP aprovado, TEP em andamento, SM 2". */
+const textoTermos = (l: LinhaProjeto) => [...l.termos.map(t => `${t.sigla} ${TXT_TERMO[t.situacao]}`), `SM${l.sms.length ? ` ${l.sms.length}` : ""}`].join(", ")
+const totalPendencias = (l: LinhaProjeto) => l.rcsAbertas + l.docsParados + l.zeev + l.tarefasAtrasadas
+const textoPendencias = (l: LinhaProjeto) => [["RCs abertas", l.rcsAbertas], ["docs parados", l.docsParados], ["Zeev", l.zeev], ["tarefas atrasadas", l.tarefasAtrasadas]].filter(([, n]) => n).map(([r, n]) => `${r} ${n}`).join(", ")
+
+function colunas({ lendoFisico, montado, usdBrl, abrirTermo }: CtxColunas): ColunaTabela<LinhaProjeto>[] {
+  const hoje = hojeISO()
+  return [
+    {
+      id: "projeto", titulo: "Projeto", valor: l => l.projeto.nome, busca: l => `${l.projeto.nome} ${l.projeto.status ?? ""}`, classe: "pr-3",
+      celula: l => (
+        <span className="inline-flex items-center gap-2">
+          <Dica conteudo={l.motivo}><span className="inline-flex"><Bolinha cor={l.cor} /></span></Dica>
+          {/* link de verdade, sem data-linha: J, K, setas e Enter andam pela linha inteira (a tabela marca a linha) */}
+          <a href={`#${rotaProjeto(l.projeto.id)}`} title={`Abrir ${l.projeto.nome}`} className="font-semibold hover:text-primary hover:underline">{l.projeto.nome}</a>
+          {l.projeto.status && l.projeto.status !== "Em andamento" && <span className="rounded-full bg-[var(--selo-aviso-fundo)] px-2 text-2xs font-semibold text-[var(--selo-aviso-texto)]">{l.projeto.status}</span>}
+        </span>
+      ),
+    },
+    {
+      id: "fisico", titulo: "Físico", valor: l => (l.fisico && !("erro" in l.fisico) ? l.fisico.realizado ?? null : null), descPrimeiro: true, classe: "pr-3",
+      exportar: l => (l.fisico && !("erro" in l.fisico) ? l.fisico.realizado ?? null : null),
+      celula: l => <CelulaFisico f={l.fisico} lendo={lendoFisico && !!l.projeto.cronograma} montado={montado} />,
+    },
+    {
+      id: "orcamento", titulo: "Orçamento", valor: l => (l.orcamento ? Math.round(l.orcamento.pct * 100) : null), descPrimeiro: true, classe: "pr-3",
+      celula: l => (
+        <>
+          {!l.orcamento ? <span className="text-2xs text-muted-foreground">sem dado do SAP</span> : (
+            <Dica conteudo={<>Realizado: {naMoeda(l.orcamento.realizado, l.orcamento.moeda, usdBrl)}<br />Compromissado: {naMoeda(l.orcamento.compromissado, l.orcamento.moeda, usdBrl)}<br />Saldo: {naMoeda(l.orcamento.saldo, l.orcamento.moeda, usdBrl)}<br />Orçamento: {naMoeda(l.orcamento.orcamento, l.orcamento.moeda, usdBrl)}{l.orcamento.moeda !== "BRL" && <><br /><span className="opacity-80">{emReais(l.orcamento.orcamento, usdBrl)} (orçamento)</span></>}</>}>
+              <span className="inline-flex cursor-help items-center gap-2">
+                <span className="flex h-2 w-16 overflow-hidden rounded-full bg-muted">
+                  <span className="h-full bg-[var(--marca-verde-escuro)] transition-[width] duration-1000 ease-out" style={{ width: montado ? `${l.orcamento.barraRealizado * 100}%` : 0 }} />
+                  <span className="h-full bg-[var(--marca-lima)] transition-[width] duration-1000 ease-out" style={{ width: montado ? `${l.orcamento.barraCompromissado * 100}%` : 0 }} />
+                </span>
+                <b className="tabular-nums">{Math.round(l.orcamento.pct * 100)}%</b>
+                {l.orcamento.acima && <span className="rounded-full bg-[var(--selo-perigo-fundo)] px-2 text-2xs font-semibold text-[var(--selo-perigo-texto)]">acima</span>}
+              </span>
+            </Dica>
+          )}
+          {/* quando o saldo acaba no ritmo atual e quanto sobra depois das RCs sem pedido (29/11/2026) */}
+          <SaldoFuturo acaba={saldoAcabaEm(l.previsao)} perto={saldoPerto(l.previsao, l.projeto.fim)} depoisRcs={l.saldoMenosRcs} usdBrl={usdBrl} />
+        </>
+      ),
+    },
+    {
+      id: "termos", titulo: "Termos", valor: textoTermos, classe: "pr-3",
+      celula: l => (
+        <span className="inline-flex gap-1">
+          {l.termos.map(t => (
+            <button key={t.sigla} type="button" title={`${t.sigla} (${t.nome}): ${TXT_TERMO[t.situacao]}${t.situacao === "andamento" ? t.termos.filter(d => d.desde).map(d => `, com ${d.comQuem || "?"} há ${diasEntre(d.desde!, hoje)} d`).join("") : ""}. Clique para abrir`}
+              onClick={e => { e.stopPropagation(); abrirTermo(l.projeto.id, t.sigla) }} className={botaoTermo}>
+              <span className={cn("size-2 rounded-full", COR_TERMO[t.situacao])} />{t.sigla}
+            </button>
+          ))}
+          <span className="mx-0.5 w-px self-stretch bg-border" aria-hidden />
+          <button type="button" title={`Solicitações de mudança: ${l.sms.length ? `${l.sms.length}, ${l.sms.filter(d => !termoAprovado(d)).length} em andamento` : "nenhuma"}. Clique para abrir`}
+            onClick={e => { e.stopPropagation(); abrirTermo(l.projeto.id, "SM") }} className={botaoTermo}>
+            <span className={cn("size-2 rounded-full", COR_TERMO[situacaoDasSms(l.sms)])} />SM{l.sms.length ? ` ${l.sms.length}` : ""}
+          </button>
+        </span>
+      ),
+    },
+    // ordena pelo total de pendências; o Excel leva o que cada uma é
+    { id: "pendencias", titulo: "Pendências", valor: totalPendencias, descPrimeiro: true, exportar: textoPendencias, busca: textoPendencias, celula: l => <Pendencias l={l} /> },
+  ]
 }
 
 const CURVA_L = 96, CURVA_A = 28

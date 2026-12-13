@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.19.0",
+    "data": "2026-12-13",
+    "titulo": "Todas as listas na tabela padrão",
+    "itens": [
+      "As listas da Central passam a ter a mesma tabela: busca, filtro por coluna, ordem pelo título, colunas, agrupar, Excel e marcar linhas",
+      "Clicar na linha abre o item, como antes, e os totais ficam numa linha no fim",
+      "Excel com números no formato 1.234,56 e colunas na largura do conteúdo",
+      "A busca e os filtros continuam visíveis com linhas marcadas; listas longas mostram 200 linhas e o botão Mostrar mais",
+      "Pedido sem fornecedor aparece como (vazio) no filtro",
+      "J e K andam pelas linhas e Enter abre, em toda tabela que abre algo ao clicar"
+    ]
+  },
+  {
     "versao": "0.18.0",
     "data": "2026-12-13",
     "titulo": "Tabela padrão, começando por Pedidos abertos",

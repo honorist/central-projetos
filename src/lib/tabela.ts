@@ -30,6 +30,12 @@ export interface ColunaTabela<L> {
   /** Começa escondida. */
   escondida?: boolean
   classe?: string
+  /** Título não ordena (coluna só de botões). */
+  semOrdem?: boolean
+  /** Fica fora do Excel (coluna só de botões). */
+  semExcel?: boolean
+  /** Só vai para o Excel, nunca aparece na tela (link, CNPJ, PEP: o que a planilha de antes trazia). */
+  soExcel?: boolean
 }
 
 export interface AcaoLote<L> { rotulo: string; executar: (linhas: L[]) => void }
@@ -65,7 +71,7 @@ export const buscaGlobal: FilterFn<unknown> = (row: Row<unknown>, id: string, bu
  * "volta para a página 1" do TanStack só pedia um render a mais a cada render (laço na tela, 13/12/2026).
  */
 export function opcoesTabela<L>() {
-  return { globalFilterFn: buscaGlobal as FilterFn<L>, getColumnCanGlobalFilter: () => true, autoResetPageIndex: false, autoResetExpanded: false }
+  return { globalFilterFn: buscaGlobal as FilterFn<L>, getColumnCanGlobalFilter: () => true, autoResetPageIndex: false, autoResetExpanded: false, enableMultiSort: false }
 }
 
 export function colunasTanstack<L>(cols: ColunaTabela<L>[]): ColumnDef<L, ValorTabela>[] {
@@ -78,6 +84,7 @@ export function colunasTanstack<L>(cols: ColunaTabela<L>[]): ColumnDef<L, ValorT
     sortingFn: ordenar as SortingFn<L>,
     sortUndefined: "last",
     sortDescFirst: !!c.descPrimeiro,
+    enableSorting: !c.semOrdem,
     filterFn: filtroValores as FilterFn<L>,
     enableColumnFilter: !!c.filtro,
     enableGrouping: !!c.agrupavel,
@@ -96,11 +103,27 @@ export function valoresDoFiltro<L>(linhas: L[], col: ColunaTabela<L>): { valor: 
 /** Preferência guardada com coluna que não existe mais (renomeada ou tirada) é ignorada. */
 export function limparPrefs<L>(p: PrefsTabela, cols: ColunaTabela<L>[]): PrefsTabela {
   const existe = new Set(cols.map(c => c.id))
+  // o navegador guarda texto: qualquer coisa fora do formato (editada à mão, versão velha) vira o padrão
+  const ordem = p?.ordem
+  const ordemOk = !!ordem && typeof ordem === "object" && typeof ordem.col === "string" && existe.has(ordem.col)
   return {
-    ordem: p.ordem && existe.has(p.ordem.col) ? p.ordem : null,
-    escondidas: (p.escondidas ?? []).filter(id => existe.has(id)),
-    agrupar: p.agrupar && existe.has(p.agrupar) ? p.agrupar : null,
+    ordem: ordemOk ? { col: ordem.col, desc: !!ordem.desc } : null,
+    escondidas: Array.isArray(p?.escondidas) ? p.escondidas.filter(id => typeof id === "string" && existe.has(id)) : [],
+    agrupar: typeof p?.agrupar === "string" && existe.has(p.agrupar) ? p.agrupar : null,
   }
+}
+
+// identificadores juntos num texto só (para o useMemo comparar): separador que não aparece em chave nenhuma, porque
+// chaves como "contrato|0" e "item|rev|i" existem e o "|" partia cada uma em duas (13/12/2026)
+const SEP = "\u0001"
+export const juntarIds = (ids: string[]) => ids.join(SEP)
+export const separarIds = (txt: string) => (txt ? txt.split(SEP) : [])
+
+/** Marcas só das linhas que ainda existem; devolve o mesmo objeto quando nada muda (não redesenha à toa). */
+export function podarSelecao(sel: Record<string, boolean>, ids: string[]): Record<string, boolean> {
+  const existe = new Set(ids)
+  const fica = Object.entries(sel).filter(([id, m]) => m && existe.has(id))
+  return fica.length === Object.keys(sel).length ? sel : Object.fromEntries(fica)
 }
 
 /** Colunas escondidas no formato do TanStack; a coluna agrupada sempre aparece (é nela que fica o nome do grupo). */

@@ -30,4 +30,17 @@ describe("exportar para xlsx", () => {
     expect(ws.getRow(3).values).toEqual([undefined, "Beta", 2.5])
     expect(ws.rowCount).toBe(3)
   })
+  it("coluna com centavos sai com formato de milhar e duas casas; inteira fica sem", async () => {
+    const linhas = [{ v: 1234.5678, d: 4 }, { v: 2, d: 10 }]
+    const buf = await montarXlsx("T", [{ titulo: "Valor", valor: (l: typeof linhas[number]) => l.v }, { titulo: "Dias", valor: (l: typeof linhas[number]) => l.d }], linhas)
+    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf)
+    const ws = wb.worksheets[0]
+    expect(ws.getCell("A2").numFmt).toBe("#,##0.00")
+    expect(ws.getCell("A2").value).toBe(1234.5678)
+    expect(ws.getCell("B2").numFmt ?? "General").not.toBe("#,##0.00")
+  })
+  it("lista muito grande não estoura a conta da largura da coluna", async () => {
+    const linhas = Array.from({ length: 150000 }, (_, i) => ({ v: i }))
+    await expect(montarXlsx("T", [{ titulo: "V", valor: (l: { v: number }) => l.v }], linhas)).resolves.toBeTruthy()
+  }, 60000)
 })

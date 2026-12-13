@@ -44,7 +44,7 @@ function colunas(usdBrl: number | undefined, comProjeto: boolean): ColunaTabela<
         : (p.contrato ? `Contrato ${p.contrato}` : "-"),
     }] : []),
     {
-      id: "fornecedor", titulo: "Fornecedor / descrição", valor: v("fornecedor"), filtro: true, agrupavel: true, classe: "max-w-72 text-xs",
+      id: "fornecedor", titulo: "Fornecedor / descrição", valor: p => p.fornecedor ?? null, filtro: true, agrupavel: true, classe: "max-w-72 text-xs",
       exportar: p => [p.fornecedor, p.descricao].filter(Boolean).join(" / "),
       busca: p => [p.fornecedor, p.descricao].filter(Boolean).join(" "),
       celula: p => <>{p.fornecedor ?? "-"}{p.descricao && <span className="block truncate text-muted-foreground" title={p.descricao}>{p.descricao}</span>}</>,

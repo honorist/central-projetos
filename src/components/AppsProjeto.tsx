@@ -18,6 +18,8 @@ import { membrosComFuncao } from "@/lib/pessoas"
 import { paraBase64 } from "@/lib/soltar"
 import { CampoData, CampoTexto, Secao, Vazio } from "./comum"
 import { MelhorarRisco, SugerirRiscos } from "./AppIa"
+import { Tabela } from "./tabela/Tabela"
+import type { ColunaTabela } from "@/lib/tabela"
 
 const campo = "w-full rounded-md border border-input bg-background px-2 py-1 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 const COR_FAIXA = { B: "bg-[var(--marca-verde)] text-white", M: "bg-[#F2B705] text-black", A: "bg-destructive text-white" } as const
@@ -151,46 +153,43 @@ function Imprimir({ a, compacto }: { a: AnaliseApp; compacto?: boolean }) {
   )
 }
 
+/** "27/11/2026" (como a data da APP é gravada) vira "2026-11-27", que ordena certo e vira data no Excel; texto fora do padrão fica como está. */
+const dataIso = (t?: string) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((t ?? "").trim()); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : (t || null) }
+
 /** Tabela de APPs (a do projeto e a geral): uma linha por APP, clique abre para preencher. */
 function TabelaApps({ apps, projetos }: { apps: AnaliseApp[]; projetos?: Projeto[] }) {
   // dentro do projeto, na ordem do número (a sequência é por projeto); na lista geral, a mais nova primeiro
-  const ordenadas = [...apps].sort((x, y) => (projetos ? (y.criadoEm ?? "").localeCompare(x.criadoEm ?? "") : (x.numero ?? "").localeCompare(y.numero ?? "", "pt-BR", { numeric: true })))
+  // (ordem que não é uma coluna: a lista entra já ordenada e a tabela só reordena se o usuário clicar num título)
+  const ordenadas = useMemo(() => [...apps].sort((x, y) => (projetos ? (y.criadoEm ?? "").localeCompare(x.criadoEm ?? "") : (x.numero ?? "").localeCompare(y.numero ?? "", "pt-BR", { numeric: true }))), [apps, projetos])
+  const cols = useMemo<ColunaTabela<AnaliseApp>[]>(() => {
+    const rota = (a: AnaliseApp) => `#/projeto/${a.projetoId}/app/${a.id}`
+    const nomeProjeto = (a: AnaliseApp) => projetos?.find(p => p.id === a.projetoId)?.nome ?? "Projeto excluído"
+    const falta = (a: AnaliseApp) => semPrevencao(a).length
+    return [
+      ...(projetos ? [{ id: "projeto", titulo: "Projeto", valor: nomeProjeto, filtro: true, agrupavel: true, classe: "font-semibold" } satisfies ColunaTabela<AnaliseApp>] : []),
+      // o número é um link de verdade; J, K e Enter andam pela linha (a tabela marca a linha, não o link)
+      { id: "numero", titulo: "Nº", valor: a => a.numero || null, classe: "tabular-nums", celula: a => <a href={rota(a)} className="hover:text-primary hover:underline">{a.numero || "-"}</a> },
+      { id: "servico", titulo: "Serviço", valor: a => a.servico || null, classe: "max-w-[46ch]", celula: a => a.servico || <span className="text-muted-foreground">sem serviço</span> },
+      { id: "local", titulo: "Local", valor: a => a.local || null },
+      { id: "quando", titulo: "Quando", valor: a => a.quando || null },
+      { id: "data", titulo: "Data", valor: a => dataIso(a.data), descPrimeiro: true, classe: "whitespace-nowrap", celula: a => a.data || "-" },
+      { id: "risco", titulo: "Total do risco", valor: totalRisco, direita: true, descPrimeiro: true, classe: "font-semibold" },
+      {
+        id: "tratar", titulo: "Itens a tratar", valor: a => itensATratar(a).length, direita: true, descPrimeiro: true, total: ls => ls.reduce((n, a) => n + itensATratar(a).length, 0),
+        celula: a => <>
+          {itensATratar(a).length}
+          {falta(a) > 0 && <span className="ml-1.5 rounded-full bg-[var(--selo-aviso-fundo)] px-1.5 py-0.5 text-xs font-semibold text-[var(--selo-aviso-texto)]" title="Itens de 40 para cima que ainda não estão na Prevenção">{falta(a)} sem prevenção</span>}
+        </>,
+        // o título da coluna explicava o corte; agora vai no Excel e nas dicas da própria célula
+        exportar: a => itensATratar(a).length,
+      },
+      { id: "prevencao", titulo: "Na prevenção", valor: a => naPrevencao(a).length, direita: true, descPrimeiro: true, total: ls => ls.reduce((n, a) => n + naPrevencao(a).length, 0) },
+      { id: "imprimir", titulo: "Imprimir", valor: () => null, exportar: () => "", classe: "text-right", celula: a => <Imprimir a={a} compacto /> },
+    ]
+  }, [projetos])
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-            {projetos && <th className="px-3 py-2">Projeto</th>}
-            <th className="px-3 py-2">Nº</th><th className="px-3 py-2">Serviço</th><th className="px-3 py-2">Local</th><th className="px-3 py-2">Quando</th>
-            <th className="px-3 py-2">Data</th><th className="px-3 py-2 text-right">Total do risco</th><th className="px-3 py-2 text-right" title={`Problemas com PxG de ${LIMITE_TRATAR} para cima`}>Itens a tratar</th>
-            <th className="px-3 py-2 text-right">Na prevenção</th><th className="px-3 py-2" />
-          </tr>
-        </thead>
-        <tbody>
-          {ordenadas.map(a => {
-            const abrir = () => ir(`/projeto/${a.projetoId}/app/${a.id}`)
-            const falta = semPrevencao(a).length
-            return (
-              <tr key={a.id} data-linha tabIndex={0} className="cursor-pointer border-b last:border-b-0 hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none" onClick={abrir} onKeyDown={e => { if (e.key === "Enter") abrir() }}>
-                {projetos && <td className="px-3 py-2 font-semibold">{projetos.find(p => p.id === a.projetoId)?.nome ?? "Projeto excluído"}</td>}
-                <td className="px-3 py-2 tabular-nums">{a.numero || "-"}</td>
-                <td className="max-w-[46ch] px-3 py-2">{a.servico || <span className="text-muted-foreground">sem serviço</span>}</td>
-                <td className="px-3 py-2">{a.local || "-"}</td>
-                <td className="px-3 py-2">{a.quando || "-"}</td>
-                <td className="px-3 py-2 whitespace-nowrap">{a.data || "-"}</td>
-                <td className="px-3 py-2 text-right font-semibold tabular-nums">{totalRisco(a)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">
-                  {itensATratar(a).length}
-                  {falta > 0 && <span className="ml-1.5 rounded-full bg-[var(--selo-aviso-fundo)] px-1.5 py-0.5 text-xs font-semibold text-[var(--selo-aviso-texto)]" title="Itens de 40 para cima que ainda não estão na Prevenção">{falta} sem prevenção</span>}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">{naPrevencao(a).length}</td>
-                <td className="px-3 py-1.5 text-right"><Imprimir a={a} compacto /></td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+    <Tabela id={projetos ? "apps-todas" : "apps-projeto"} nome="APPs" linhas={ordenadas} colunas={cols} chave={a => a.id}
+      aoClicar={a => ir(`/projeto/${a.projetoId}/app/${a.id}`)} />
   )
 }
 
@@ -247,6 +246,34 @@ export function AppsView() {
       {lista.length ? <TabelaApps apps={lista} projetos={projetos} /> : <Vazio acao={{ rotulo: "Ir para Projetos", onClick: () => ir("/projetos") }}>Nenhuma APP cadastrada ainda.</Vazio>}
     </div>
   )
+}
+
+/** Colunas do plano de prevenção: cada campo grava ao sair dele (a tabela só ordena, filtra e exporta pelo texto). */
+function colunasPrevencao(appId: string, mudaLinha: (uid: string, parcial: Partial<LinhaApp>) => void): ColunaTabela<LinhaApp>[] {
+  return [
+    { id: "id", titulo: "ID", valor: l => l.idTexto || null, classe: "font-semibold tabular-nums", celula: l => l.idTexto || "-" },
+    {
+      id: "problema", titulo: "Problema potencial crítico", valor: l => l.problema || null, classe: "min-w-44",
+      celula: l => <>{l.problema || <span className="text-muted-foreground">sem problema escrito</span>} <SeloPxg valor={pxg(l)} /></>,
+    },
+    { id: "causa", titulo: "Causas potenciais", valor: l => l.causa || null, classe: "min-w-48", celula: l => <CampoArea valor={l.causa} aoSalvar={x => mudaLinha(l.uid, { causa: x })} /> },
+    { id: "acao", titulo: "Prevenção (o que fazer para evitar?)", valor: l => l.acao || null, classe: "min-w-56", celula: l => <CampoArea valor={l.acao} aoSalvar={x => mudaLinha(l.uid, { acao: x })} /> },
+    { id: "responsavel", titulo: "Responsável", valor: l => l.responsavel || null, filtro: true, agrupavel: true, classe: "w-40 min-w-40", celula: l => <CampoArea valor={l.responsavel} aoSalvar={x => mudaLinha(l.uid, { responsavel: x })} /> },
+    {
+      id: "prazo", titulo: "Prazo", valor: l => (/^\d{4}-\d{2}-\d{2}$/.test(l.prazo ?? "") ? l.prazo : null), descPrimeiro: true, classe: "w-40 min-w-40",
+      celula: l => <CampoData className={campo} valor={/^\d{4}-\d{2}-\d{2}$/.test(l.prazo ?? "") ? l.prazo : undefined} aoSalvar={x => mudaLinha(l.uid, { prazo: x })} />,
+    },
+    { id: "status", titulo: "Status", valor: l => l.status || null, filtro: true, agrupavel: true, classe: "w-32 min-w-32", celula: l => <CampoTexto className={campo} valor={l.status} aoSalvar={x => mudaLinha(l.uid, { status: x })} /> },
+    {
+      // no Excel da APP a evidência sai só no FR-PC-0309 (o texto e os nomes dos anexos)
+      id: "evidencia", titulo: "Evidência", valor: l => l.evidencia || null, busca: l => [l.evidencia, ...(l.anexos ?? [])].filter(Boolean).join(" "), classe: "w-56 min-w-56",
+      exportar: l => [l.evidencia, ...(l.anexos ?? [])].filter(Boolean).join(" | "),
+      celula: l => <>
+        <CampoArea valor={l.evidencia} aoSalvar={x => mudaLinha(l.uid, { evidencia: x })} placeholder="Descreva ou anexe" />
+        <Anexos appId={appId} nomes={l.anexos ?? []} aoMudar={nomes => mudaLinha(l.uid, { anexos: nomes })} />
+      </>,
+    },
+  ]
 }
 
 /** Preenchimento de uma APP: cabeçalho, análise (etapas e problemas com P x G), prevenção e assinaturas. Grava ao sair de cada campo. */
@@ -381,35 +408,8 @@ function EditorApp({ a }: { a: AnaliseApp }) {
       </Secao>
 
       <Secao titulo={`Prevenção (${prevencao.length})`}>
-        {prevencao.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="w-16 px-1 pb-1">ID</th><th className="w-[18%] px-1 pb-1">Problema potencial crítico</th><th className="px-1 pb-1">Causas potenciais</th><th className="px-1 pb-1">Prevenção (o que fazer para evitar?)</th>
-                  <th className="w-40 px-1 pb-1">Responsável</th><th className="w-40 px-1 pb-1">Prazo</th><th className="w-32 px-1 pb-1">Status</th><th className="w-56 px-1 pb-1" title="Texto e arquivos; no Excel sai só no FR-PC-0309 (o texto e os nomes dos anexos)">Evidência</th>
-                </tr>
-              </thead>
-              <tbody>
-                {prevencao.map(l => (
-                  <tr key={l.uid} className="align-top">
-                    <td className="p-1 pt-2 font-semibold tabular-nums">{l.idTexto || "-"}</td>
-                    <td className="p-1 pt-2">{l.problema || <span className="text-muted-foreground">sem problema escrito</span>} <SeloPxg valor={pxg(l)} /></td>
-                    <td className="p-1"><CampoArea valor={l.causa} aoSalvar={x => mudaLinha(l.uid, { causa: x })} /></td>
-                    <td className="p-1"><CampoArea valor={l.acao} aoSalvar={x => mudaLinha(l.uid, { acao: x })} /></td>
-                    <td className="p-1"><CampoArea valor={l.responsavel} aoSalvar={x => mudaLinha(l.uid, { responsavel: x })} /></td>
-                    <td className="p-1"><CampoData className={campo} valor={/^\d{4}-\d{2}-\d{2}$/.test(l.prazo ?? "") ? l.prazo : undefined} aoSalvar={x => mudaLinha(l.uid, { prazo: x })} /></td>
-                    <td className="p-1"><CampoTexto className={campo} valor={l.status} aoSalvar={x => mudaLinha(l.uid, { status: x })} /></td>
-                    <td className="p-1">
-                      <CampoArea valor={l.evidencia} aoSalvar={x => mudaLinha(l.uid, { evidencia: x })} placeholder="Descreva ou anexe" />
-                      <Anexos appId={a.id} nomes={l.anexos ?? []} aoMudar={nomes => mudaLinha(l.uid, { anexos: nomes })} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <Vazio>Marque "Prevenção" na linha do problema, na Análise, para ele aparecer aqui.</Vazio>}
+        <Tabela id="app-prevencao" nome="Prevenção da APP" linhas={prevencao} colunas={colunasPrevencao(a.id, mudaLinha)} chave={l => l.uid}
+          vazio='Marque "Prevenção" na linha do problema, na Análise, para ele aparecer aqui.' />
       </Secao>
 
       <Secao titulo={`Assinaturas (${assinaturas.length})`} acao={<span className="text-xs text-muted-foreground">Modelo da pasta App: duas por linha, na ordem (esquerda, direita). FR-PC-0309: lista de participantes.</span>}>

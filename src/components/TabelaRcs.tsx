@@ -1,4 +1,4 @@
-// Tabela de RCs do SAP (ordenável, com liberação, pedido e o botão de cobrar pelo WhatsApp).
+// Tabela de RCs do SAP (na tabela padrão, com liberação, pedido e o botão de cobrar pelo WhatsApp).
 // Usada no Financeiro do projeto e no Financeiro geral; fica fora da página do projeto para a tela
 // que só precisa da tabela não carregar a página inteira.
 
@@ -9,8 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { type SapRc, type SnapshotSap } from "@/lib/tipos"
 import { hojeISO, parDaRc, rcAberta, valorUsdDaRc } from "@/lib/vinculos"
-import { useLembrado } from "@/lib/lembrar"
-import { alternar, ordenarPor, type Ordem } from "@/lib/ordenar"
+import type { ColunaTabela } from "@/lib/tabela"
 import { LinkPedido, LinkProjetoDoPep, LinkRc } from "./Links"
 import { mensagemWhatsRc, montarCobrancaRc, type Cobranca } from "@/lib/cobranca"
 import { chaveRc } from "@/lib/cobrados"
@@ -20,7 +19,8 @@ import { DialogEmail } from "./Cobranca"
 import { HistoricoCobranca } from "./HistoricoCobranca"
 import { data } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { ThOrdenavel, ValorUsd, Vazio } from "./comum"
+import { ValorUsd } from "./comum"
+import { Tabela } from "./tabela/Tabela"
 import { BotaoAtualizar, EstadoExecucao } from "./Atualizar"
 
 /** Status de processamento da RC na ME5A (coluna S). */
@@ -86,67 +86,98 @@ function BotaoEmailRc({ rc, projeto }: { rc: SapRc; projeto?: string }) {
 }
 
 type RcLinha = SnapshotSap["rcs"][number] & { projeto?: string }
-type ColunaRc = "rc" | "projeto" | "descricao" | "valorUsd" | "valor" | "statusMe5a" | "liberacao" | "pedido" | "fornecedor" | "criadaEm"
 
-/** RCs com ordenação por coluna (lembrada); as eliminadas ficam sempre no fim. */
-export function TabelaRcs({ rcs, mostrarProjeto, projeto }: { rcs: RcLinha[]; mostrarProjeto?: boolean; projeto?: string }) {
-  const [ordem, setOrdem] = useLembrado<Ordem<ColunaRc>>("rcs-ordem", { col: "rc", desc: false })
+/** Texto da liberação para ordenar e filtrar: o que falta liberar ou "liberada" (mesma regra da ordem de antes). */
+const liberacaoTxt = (r: RcLinha) => (r.pendentes?.length ? `falta ${r.pendentes.join(", ")}` : "liberada")
+const statusTxt = (r: RcLinha) => (r.eliminada ? "eliminada" : (STATUS_RC[r.statusMe5a ?? ""] ?? r.statusMe5a ?? null))
+
+/** Colunas das RCs; o projeto só aparece no Financeiro geral. Eliminadas ficam riscadas, como antes. */
+function colunas(cambio: number | undefined, mostrarProjeto: boolean, projeto?: string): ColunaTabela<RcLinha>[] {
+  return [
+    {
+      id: "rc", titulo: "RC", valor: r => (r.item ? `${r.rc}/${r.item}` : r.rc), classe: "font-mono text-xs font-semibold whitespace-nowrap",
+      celula: r => (
+        <span className={cn(r.eliminada && "line-through")}>
+          <LinkRc rc={r.rc} />
+          {r.item && <span className="font-normal text-muted-foreground">/{r.item}</span>}
+        </span>
+      ),
+    },
+    ...(mostrarProjeto ? [{
+      id: "projeto", titulo: "Projeto", valor: (r: RcLinha) => r.projeto ?? null, filtro: true, agrupavel: true, classe: "max-w-44 truncate text-xs font-semibold",
+      celula: (r: RcLinha) => <span title={r.projeto}><LinkProjetoDoPep pep={r.pep} sub="financeiro">{r.projeto}</LinkProjetoDoPep></span>,
+    }] : []),
+    {
+      id: "descricao", titulo: "Descrição", valor: r => r.descricao, classe: "max-w-72 truncate",
+      celula: r => <span className={cn(r.eliminada && "line-through")} title={r.descricao}>{r.descricao}</span>,
+    },
+    {
+      id: "valorUsd", titulo: "Valor US$", valor: r => valorUsdDaRc(r, cambio) ?? null, direita: true, descPrimeiro: true, classe: "font-semibold",
+      celula: r => (
+        <>
+          <ValorUsd {...parDaRc(r, cambio)} usdBrl={cambio} />
+          {r.valorUsdObs && <span className="ml-0.5 text-[#B98900]" title={r.valorUsdObs}>*</span>}
+        </>
+      ),
+      total: l => <ValorUsd usd={l.reduce((s, r) => s + (valorUsdDaRc(r, cambio) ?? 0), 0)} usdBrl={cambio} />,
+    },
+    {
+      id: "status", titulo: "Status", valor: statusTxt, filtro: true, agrupavel: true, classe: "whitespace-nowrap text-xs",
+      celula: r => r.eliminada
+        ? <span className="rounded bg-[var(--selo-perigo-fundo)] px-1.5 py-0.5 font-bold text-[var(--selo-perigo-texto)]" title="Item marcado para eliminação na ME53N">eliminada</span>
+        : (STATUS_RC[r.statusMe5a ?? ""] ?? r.statusMe5a ?? "-"),
+    },
+    {
+      id: "liberacao", titulo: "Liberação", valor: liberacaoTxt, filtro: true, agrupavel: true, classe: "whitespace-nowrap",
+      busca: r => [liberacaoTxt(r), ...(r.liberadas ?? []), r.aguardando].filter(Boolean).join(" "),
+      celula: r => (
+        <>
+          {r.liberadas?.map(e => <span key={e} className="mr-1 rounded bg-[var(--green-100)] px-1 text-xs font-bold text-[var(--green-900)]">{e}</span>)}
+          {r.pendentes?.map(e => <span key={e} className="mr-1 rounded bg-[var(--selo-aviso-fundo)] px-1 text-xs font-bold text-[var(--selo-aviso-texto)]" title="Falta liberar">{e}</span>)}
+          {r.liberadaDesdeOntem && <span className="text-xs font-bold text-[var(--marca-verde-escuro)]">liberada hoje</span>}
+          {r.aguardando && <span className="block text-xs text-muted-foreground">{r.aguardando}</span>}
+        </>
+      ),
+    },
+    {
+      id: "criadaEm", titulo: "Criada", valor: r => r.criadaEm ?? null, descPrimeiro: true, classe: "whitespace-nowrap text-xs text-muted-foreground",
+      celula: r => <span title={r.criadaEm ? `Criada em ${data(r.criadaEm)}` : "Data de criação não veio na coleta"}>{data(r.criadaEm) || "-"}</span>,
+    },
+    {
+      id: "pedido", titulo: "Pedido", valor: r => r.pedido ?? null, classe: "font-mono text-xs",
+      celula: r => (r.pedido ? <LinkPedido pedido={r.pedido} /> : "-"),
+    },
+    {
+      id: "fornecedor", titulo: "Fornecedor", valor: r => r.fornecedor ?? null, filtro: true, agrupavel: true, classe: "max-w-48 truncate text-xs",
+      celula: r => <span title={r.fornecedor}>{r.fornecedor ?? "-"}</span>,
+    },
+    {
+      // só botões: sem dado para ordenar, buscar ou exportar
+      id: "conferir", titulo: "Conferir", valor: () => null, semOrdem: true, semExcel: true, direita: true, classe: "w-28 align-middle",
+      celula: r => !r.eliminada && (
+        <span className="inline-flex items-center justify-end gap-1.5">
+          {rcAberta(r) && <><BotaoWhatsRc rc={r} projeto={r.projeto ?? projeto} /><BotaoEmailRc rc={r} projeto={r.projeto ?? projeto} /></>}
+          <EstadoExecucao tarefa={`rc:${r.rc}`} curto />
+          <BotaoAtualizar tarefa={`rc:${r.rc}`} variante="ghost" compacto titulo={`Conferir a liberação da RC ${r.rc} no SAP (ME53N, via Claude)`} />
+        </span>
+      ),
+    },
+    // só no Excel, como a planilha de antes
+    { id: "xPep", titulo: "PEP", valor: r => r.pep ?? null, soExcel: true },
+  ]
+}
+
+/**
+ * RCs na tabela padrão (13/12/2026): busca, filtro, agrupar, Excel e lote vêm da Tabela. Eliminadas e liberadas
+ * hoje ganham a cor da linha; id e nome mudam quando a mesma tabela aparece em outro lugar (RCs eliminadas).
+ */
+export function TabelaRcs({ rcs, mostrarProjeto, projeto, id, nome = "RCs" }: { rcs: RcLinha[]; mostrarProjeto?: boolean; projeto?: string; id?: string; nome?: string }) {
   // valor em US$ com o R$ da ME5A no mouse (30/11/2026); RC só em R$ converte pela PTAX do dia
   const cambio = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
-  const ordenadas = useMemo(() => {
-    const chave = (r: RcLinha, col: ColunaRc) =>
-      col === "liberacao" ? (r.pendentes?.length ? `1 ${r.pendentes.join(",")}` : "2 liberada") : col === "valorUsd" ? valorUsdDaRc(r, cambio) ?? null : r[col] ?? null
-    const vivas = ordenarPor(rcs.filter(r => !r.eliminada), ordem, chave)
-    return [...vivas, ...ordenarPor(rcs.filter(r => r.eliminada), ordem, chave)]
-  }, [rcs, ordem, cambio])
-  if (!rcs.length) return <Vazio>Nenhuma RC neste PEP.</Vazio>
-  const th = (col: ColunaRc, rotulo: string, classe = "", desc = false) => <ThOrdenavel className={classe} ativo={ordem.col === col} desc={ordem.desc} onClick={() => setOrdem(alternar(ordem, col, desc))}>{rotulo}</ThOrdenavel>
+  const cols = useMemo(() => colunas(cambio, !!mostrarProjeto, projeto), [cambio, mostrarProjeto, projeto])
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs uppercase text-muted-foreground">
-          <tr>{th("rc", "RC", "py-1")}{mostrarProjeto && th("projeto", "Projeto")}{th("descricao", "Descrição")}{th("valorUsd", "Valor US$", "text-right", true)}{th("statusMe5a", "Status")}{th("liberacao", "Liberação")}{th("criadaEm", "Criada", "", true)}{th("pedido", "Pedido")}{th("fornecedor", "Fornecedor")}<th className="w-28 text-right">Conferir</th></tr>
-        </thead>
-        <tbody className="cp-cascata">
-          {ordenadas.map(rc => (
-            <tr key={`${rc.rc}-${rc.item ?? ""}`} className={cn("border-t", rc.liberadaDesdeOntem && "bg-accent", rc.eliminada && "text-muted-foreground")}>
-              <td className={cn("py-1 font-mono text-xs font-semibold whitespace-nowrap", rc.eliminada && "line-through")}>
-                <LinkRc rc={rc.rc} />
-                {rc.item && <span className="font-normal text-muted-foreground">/{rc.item}</span>}
-              </td>
-              {mostrarProjeto && <td className="max-w-44 truncate text-xs font-semibold" title={rc.projeto}><LinkProjetoDoPep pep={rc.pep} sub="financeiro">{rc.projeto}</LinkProjetoDoPep></td>}
-              <td className={cn("max-w-72 truncate", rc.eliminada && "line-through")} title={rc.descricao}>{rc.descricao}</td>
-              <td className="text-right tabular-nums font-semibold whitespace-nowrap">
-                <ValorUsd {...parDaRc(rc, cambio)} usdBrl={cambio} />
-                {rc.valorUsdObs && <span className="ml-0.5 text-[#B98900]" title={rc.valorUsdObs}>*</span>}
-              </td>
-              <td className="whitespace-nowrap text-xs">
-                {rc.eliminada
-                  ? <span className="rounded bg-[var(--selo-perigo-fundo)] px-1.5 py-0.5 font-bold text-[var(--selo-perigo-texto)]" title="Item marcado para eliminação na ME53N">eliminada</span>
-                  : (STATUS_RC[rc.statusMe5a ?? ""] ?? rc.statusMe5a ?? "-")}
-              </td>
-              <td className="whitespace-nowrap">
-                {rc.liberadas?.map(e => <span key={e} className="mr-1 rounded bg-[var(--green-100)] px-1 text-xs font-bold text-[var(--green-900)]">{e}</span>)}
-                {rc.pendentes?.map(e => <span key={e} className="mr-1 rounded bg-[var(--selo-aviso-fundo)] px-1 text-xs font-bold text-[var(--selo-aviso-texto)]" title="Falta liberar">{e}</span>)}
-                {rc.liberadaDesdeOntem && <span className="text-xs font-bold text-[var(--marca-verde-escuro)]">liberada hoje</span>}
-                {rc.aguardando && <span className="block text-xs text-muted-foreground">{rc.aguardando}</span>}
-              </td>
-              <td className="whitespace-nowrap text-xs text-muted-foreground" title={rc.criadaEm ? `Criada em ${data(rc.criadaEm)}` : "Data de criação não veio na coleta"}>{data(rc.criadaEm) || "-"}</td>
-              <td className="font-mono text-xs">{rc.pedido ? <LinkPedido pedido={rc.pedido} /> : "-"}</td>
-              <td className="max-w-48 truncate text-xs" title={rc.fornecedor}>{rc.fornecedor ?? "-"}</td>
-              <td className="py-1 text-right align-middle">
-                {!rc.eliminada && (
-                  <span className="inline-flex items-center justify-end gap-1.5">
-                    {rcAberta(rc) && <><BotaoWhatsRc rc={rc} projeto={rc.projeto ?? projeto} /><BotaoEmailRc rc={rc} projeto={rc.projeto ?? projeto} /></>}
-                    <EstadoExecucao tarefa={`rc:${rc.rc}`} curto />
-                    <BotaoAtualizar tarefa={`rc:${rc.rc}`} variante="ghost" compacto titulo={`Conferir a liberação da RC ${rc.rc} no SAP (ME53N, via Claude)`} />
-                  </span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Tabela id={id ?? (mostrarProjeto ? "rcs-abertas" : "rcs-projeto")} nome={nome} linhas={rcs} colunas={cols}
+      chave={r => `${r.rc}-${r.item ?? ""}`} ordemPadrao={{ col: "rc", desc: false }} vazio="Nenhuma RC neste PEP."
+      classeLinha={r => cn(r.liberadaDesdeOntem && "bg-accent", r.eliminada && "text-muted-foreground")} />
   )
 }

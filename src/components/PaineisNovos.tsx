@@ -1,7 +1,7 @@
 // Painéis que se somam às telas existentes: os fixados (Hoje), as RCs paradas por
 // liberador (Financeiro), os PCs, o diagnóstico, a saúde das coletas e a auditoria (Integrações).
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { AlertTriangle, CheckCircle2, HelpCircle, Loader2, Pin, Stethoscope, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useCentral } from "@/store/useCentral"
@@ -16,6 +16,8 @@ import { rotaRc } from "@/lib/links"
 import { cn } from "@/lib/utils"
 import { usePolling } from "@/lib/usePolling"
 import { Carregando, Vazio } from "./comum"
+import { Tabela } from "./tabela/Tabela"
+import type { ColunaTabela } from "@/lib/tabela"
 import { NomePessoa } from "./NomePessoa"
 import { nomesFonte } from "@/lib/configPublica"
 
@@ -132,29 +134,32 @@ export function PainelFixados() {
 
 // --- RCs paradas na liberação ----------------------------------------------------------
 
+type Liberador = ReturnType<typeof paradasPorLiberador>[number]
+const COLUNAS_LIBERADOR: ColunaTabela<Liberador>[] = [
+  { id: "com", titulo: "Com quem", valor: g => g.com, classe: "font-semibold", celula: g => <NomePessoa nome={g.com} /> },
+  { id: "rcs", titulo: "RCs", valor: g => g.rcs, direita: true, descPrimeiro: true, classe: "tabular-nums", total: l => l.reduce((s, g) => s + g.rcs, 0) },
+  {
+    id: "dias", titulo: "Mais antiga", valor: g => g.maxDias, direita: true, descPrimeiro: true,
+    celula: g => <span className={cn("font-semibold", g.maxDias >= 15 ? "text-destructive" : g.maxDias >= 7 && "text-[#B98900]")}>{g.maxDias} dias</span>,
+    exportar: g => g.maxDias,
+  },
+  {
+    id: "valor", titulo: "Valor US$", valor: g => g.valorUsd, direita: true, descPrimeiro: true,
+    celula: g => (g.valorUsd ? formatValor(g.valorUsd, "USD") : "-"), total: l => formatValor(l.reduce((s, g) => s + g.valorUsd, 0), "USD"),
+  },
+]
+
 export function RcsParadasPorLiberador() {
   const { dados: serie, erro } = useSerieSap(useCentral(s => s.snaps.sap?.coletadoEm) ?? "")
-  const paradas = rcsParadas(serie, hojeISO())
-  const porQuem = paradasPorLiberador(paradas)
+  const paradas = useMemo(() => rcsParadas(serie, hojeISO()), [serie])
+  const porQuem = useMemo(() => paradasPorLiberador(paradas), [paradas])
   if (erro) return <Vazio>O histórico das coletas do SAP não carregou ({erro}).</Vazio>
   if (serie.length < 2) return <Vazio>Precisa de duas coletas do SAP para saber há quanto tempo cada RC está parada.</Vazio>
   if (!porQuem.length) return <Vazio>Nenhuma RC aguardando liberação.</Vazio>
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="py-1">Com quem</th><th className="text-right">RCs</th><th className="text-right">Mais antiga</th><th className="text-right">Valor US$</th></tr></thead>
-        <tbody>
-          {porQuem.map(g => (
-            <tr key={g.com} className="border-t">
-              <td className="py-1 font-semibold"><NomePessoa nome={g.com} /></td>
-              <td className="text-right tabular-nums">{g.rcs}</td>
-              <td className={cn("text-right font-semibold tabular-nums", g.maxDias >= 15 ? "text-destructive" : g.maxDias >= 7 && "text-[#B98900]")}>{g.maxDias} dias</td>
-              <td className="text-right tabular-nums">{g.valorUsd ? formatValor(g.valorUsd, "USD") : "-"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="min-w-0">
+        <Tabela id="rcs-paradas-liberador" nome="RCs paradas por liberador" linhas={porQuem} colunas={COLUNAS_LIBERADOR} chave={g => g.com} ordemPadrao={{ col: "dias", desc: true }} />
       </div>
       <ul className="space-y-1 text-sm">
         {paradas.slice(0, 10).map(p => (
@@ -175,30 +180,27 @@ export function RcsParadasPorLiberador() {
 const tempo = (ms: number | null) => (ms === null ? "-" : ms < 60000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60000)} min`)
 const tamanho = (b: number) => (b > 1e6 ? `${(b / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB` : `${Math.round(b / 1e3)} KB`)
 
+const dataHora = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "-")
+type LinhaSaude = api.SaudeFonte & { fonte: string }
+const COLUNAS_SAUDE: ColunaTabela<LinhaSaude>[] = [
+  { id: "sistema", titulo: "Sistema", valor: x => (nomesFonte() as Record<string, string>)[x.fonte] ?? x.fonte, classe: "font-semibold" },
+  { id: "ok", titulo: "Última coleta boa", valor: x => x.ultimaOk, descPrimeiro: true, classe: "text-xs", celula: x => dataHora(x.ultimaOk), exportar: x => x.ultimaOk },
+  { id: "falha", titulo: "Última falha", valor: x => x.ultimaFalha, descPrimeiro: true, classe: "text-xs text-muted-foreground", celula: x => dataHora(x.ultimaFalha) },
+  {
+    id: "taxa", titulo: "Falhas (últimas)", valor: x => x.taxaFalha, direita: true, descPrimeiro: true,
+    celula: x => <span className={cn((x.taxaFalha ?? 0) >= 0.3 && "font-semibold text-destructive")}>{x.taxaFalha === null ? "-" : `${Math.round(x.taxaFalha * 100)}% de ${x.execucoes}`}</span>,
+  },
+  { id: "duracao", titulo: "Leva em média", valor: x => x.duracaoMediaMs, direita: true, descPrimeiro: true, celula: x => tempo(x.duracaoMediaMs) },
+  { id: "bytes", titulo: "Dados guardados", valor: x => x.bytes, direita: true, descPrimeiro: true, classe: "text-xs", celula: x => `${tamanho(x.bytes)} · ${x.dias} dias` },
+]
+
 export function SaudeIntegracoes() {
   const [s, setS] = useState<Record<string, api.SaudeFonte> | null>(null)
   useEffect(() => { api.saude().then(setS).catch(() => setS({})) }, [])
+  const linhas = useMemo(() => Object.entries(s ?? {}).map(([fonte, x]) => ({ fonte, ...x })), [s])
   if (!s) return <Carregando />
   return (
-    <div className="overflow-x-auto">
-    <table className="w-full text-sm">
-      <thead className="text-left text-xs uppercase text-muted-foreground">
-        <tr><th className="py-1">Sistema</th><th>Última coleta boa</th><th>Última falha</th><th className="text-right">Falhas (últimas)</th><th className="text-right">Leva em média</th><th className="text-right">Dados guardados</th></tr>
-      </thead>
-      <tbody>
-        {Object.entries(s).map(([f, x]) => (
-          <tr key={f} className="border-t">
-            <td className="py-1.5 font-semibold">{(nomesFonte() as Record<string, string>)[f] ?? f}</td>
-            <td className="text-xs">{x.ultimaOk ? new Date(x.ultimaOk).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "-"}</td>
-            <td className="text-xs text-muted-foreground">{x.ultimaFalha ? new Date(x.ultimaFalha).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "-"}</td>
-            <td className={cn("text-right tabular-nums", (x.taxaFalha ?? 0) >= 0.3 && "font-semibold text-destructive")}>{x.taxaFalha === null ? "-" : `${Math.round(x.taxaFalha * 100)}% de ${x.execucoes}`}</td>
-            <td className="text-right tabular-nums">{tempo(x.duracaoMediaMs)}</td>
-            <td className="text-right tabular-nums text-xs">{tamanho(x.bytes)} · {x.dias} dias</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-    </div>
+    <Tabela id="saude-coletas" nome="Saúde das coletas" linhas={linhas} colunas={COLUNAS_SAUDE} chave={x => x.fonte} />
   )
 }
 

@@ -3,8 +3,8 @@
 // dos 147 de um fornecedor). Topo: números e o seletor empresa/fornecedores; quem segura mais (com Cobrar);
 // idade por projeto em faixas; uma tabela só com filtros; os termos que criei numa linha.
 
-import { useDeferredValue, useMemo, useState } from "react"
-import { Mail, Search, X } from "lucide-react"
+import { useMemo, useState, type ReactNode } from "react"
+import { Mail, X } from "lucide-react"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import { DIAS_DOC_PARADO, docParado, documentosDoUsuario, hojeISO } from "@/lib/vinculos"
@@ -16,7 +16,9 @@ import { useLembrado } from "@/lib/lembrar"
 import { ir } from "@/lib/rota"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import type { ColunaTabela } from "@/lib/tabela"
 import { Kpi, Secao, Vazio } from "./comum"
+import { Tabela } from "./tabela/Tabela"
 import { BotaoAtualizar } from "./Atualizar"
 import { DialogCobranca, DialogCobrancaProjeto } from "./Cobranca"
 import { rotulo } from "@/lib/configPublica"
@@ -38,8 +40,6 @@ export function PainelCobrancaDocs() {
   // valores antigos lembrados neste PC: "forn" era fornecedor (criando); "empresa" e o resto, verificando
   const lado: Lado = ladoLembrado === "criando" || ladoLembrado === "forn" ? "criando" : ladoLembrado === "todos" ? "todos" : "verificando"
   const [filtro, setFiltro] = useState<{ quem?: string; projeto?: string; faixa?: Faixa; etapa?: string }>({})
-  const [busca, setBusca] = useState("")
-  const buscaAdiada = useDeferredValue(busca)
   const [cobrar, setCobrar] = useState<{ quem: string; papel: Papel } | null>(null)
   const [cobrarProjeto, setCobrarProjeto] = useState<string | null>(null)
   const { historicoDeVarios } = useHistoricoCobranca()
@@ -48,21 +48,32 @@ export function PainelCobrancaDocs() {
 
   const doLado = linhas.filter(l => lado === "todos" || l.papel === lado)
   const semGrupo = linhas.filter(l => l.papel === "outras")
-  const sem = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
-  const palavras = sem(buscaAdiada).split(/\s+/).filter(Boolean)
   const mostradas = doLado
     .filter(l => (!filtro.quem || l.quens.includes(filtro.quem)) && (!filtro.projeto || l.projeto === filtro.projeto) && (!filtro.faixa || l.faixa === filtro.faixa) && (!filtro.etapa || l.d.etapa === filtro.etapa))
-    .filter(l => palavras.every(w => sem([l.d.item, l.d.titulo, l.d.etapa, l.d.comQuem, l.d.empresa, l.projeto].filter(Boolean).join(" ")).includes(w)))
     .sort((a, b) => (b.d.diasParado ?? 0) - (a.d.diasParado ?? 0))
   const ranking = rankingSegura(doLado)
   const maxN = ranking[0]?.n ?? 1
   const idades = idadePorProjeto(doLado)
-  const etapas = [...new Set(doLado.map(l => l.d.etapa).filter(Boolean) as string[])].sort()
   const maisAntigo = Math.max(0, ...linhas.map(l => l.d.diasParado ?? 0))
-  const algumFiltro = Object.values(filtro).some(Boolean) || !!busca
+  const algumFiltro = Object.values(filtro).some(Boolean)
+  // chave de cada linha na tabela (a mesma lista pode repetir o item): a posição na lista completa do lado
+  const chaves = new Map(linhas.map((l, i) => [l, `${l.d.item}|${l.d.rev ?? ""}|${i}`]))
   const docsDe = (quem: string) => linhas.filter(l => l.quens.includes(quem))
   const parados = (papel: Papel) => linhas.filter(l => l.papel === papel && docParado(l.d)).length
   const paradosDe = (quem: string) => doLado.filter(l => l.quens.includes(quem) && docParado(l.d)).length
+
+  // quem e idade vêm dos cliques no ranking e nas barras acima (projeto e etapa também); a tabela cuida da busca e do resto
+  const filtrosDaTela = (
+    <>
+      <select className="h-8 rounded-md border bg-background px-2 text-xs" value={filtro.quem ?? ""} onChange={e => setFiltro(f => ({ ...f, quem: e.target.value || undefined }))} aria-label="Com quem">
+        <option value="">Com qualquer um</option>{ranking.map(r => <option key={r.quem} value={r.quem}>{r.quem} ({r.n})</option>)}
+      </select>
+      <select className="h-8 rounded-md border bg-background px-2 text-xs" value={filtro.faixa ?? ""} onChange={e => setFiltro(f => ({ ...f, faixa: (e.target.value || undefined) as Faixa | undefined }))} aria-label="Idade">
+        <option value="">Qualquer idade</option>{FAIXAS.map(f => <option key={f} value={f}>{ROTULO_FAIXA[f]}</option>)}
+      </select>
+      {algumFiltro && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setFiltro({})}><X className="size-3.5" />Limpar filtros</Button>}
+    </>
+  )
 
   return (
     <div className="space-y-4">
@@ -145,26 +156,12 @@ export function PainelCobrancaDocs() {
       </div>
 
       <Secao titulo={`Documentos (${mostradas.length})`}>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <label className="flex h-8 min-w-64 flex-1 items-center gap-2 rounded-md border bg-background px-2">
-            <Search className="size-4 text-muted-foreground" />
-            <input className="h-full flex-1 bg-transparent text-sm outline-none" placeholder="Buscar documento, código, pessoa, empresa, projeto…" value={busca} onChange={e => setBusca(e.target.value)} />
-          </label>
-          <select className="h-8 rounded-md border bg-background px-2" value={filtro.projeto ?? ""} onChange={e => setFiltro(f => ({ ...f, projeto: e.target.value || undefined }))} aria-label="Projeto">
-            <option value="">Todos os projetos</option>{[...new Set(doLado.map(l => l.projeto).filter(Boolean) as string[])].map(p => <option key={p}>{p}</option>)}
-          </select>
-          <select className="h-8 rounded-md border bg-background px-2" value={filtro.quem ?? ""} onChange={e => setFiltro(f => ({ ...f, quem: e.target.value || undefined }))} aria-label="Com quem">
-            <option value="">Com qualquer um</option>{ranking.map(r => <option key={r.quem} value={r.quem}>{r.quem} ({r.n})</option>)}
-          </select>
-          <select className="h-8 max-w-56 rounded-md border bg-background px-2" value={filtro.etapa ?? ""} onChange={e => setFiltro(f => ({ ...f, etapa: e.target.value || undefined }))} aria-label="Etapa">
-            <option value="">Qualquer etapa</option>{etapas.map(e => <option key={e}>{e}</option>)}
-          </select>
-          <select className="h-8 rounded-md border bg-background px-2" value={filtro.faixa ?? ""} onChange={e => setFiltro(f => ({ ...f, faixa: (e.target.value || undefined) as Faixa | undefined }))} aria-label="Idade">
-            <option value="">Qualquer idade</option>{FAIXAS.map(f => <option key={f} value={f}>{ROTULO_FAIXA[f]}</option>)}
-          </select>
-          {algumFiltro && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { setFiltro({}); setBusca("") }}><X className="size-3.5" />Limpar filtros</Button>}
-        </div>
-        {mostradas.length ? <TabelaParados linhas={mostradas} comPapel={lado === "todos"} /> : <p className="mt-2 text-sm text-muted-foreground">Nenhum documento com esses filtros.</p>}
+        {mostradas.length ? <TabelaParados linhas={mostradas} chaves={chaves} comPapel={lado === "todos"} extras={filtrosDaTela} /> : (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">{filtrosDaTela}</div>
+            <p className="mt-2 text-sm text-muted-foreground">Nenhum documento com esses filtros.</p>
+          </div>
+        )}
       </Secao>
 
       {termos.length > 0 && (
@@ -195,32 +192,42 @@ export function PainelCobrancaDocs() {
   )
 }
 
-const LIMITE = 200
+/** Colunas da lista de documentos parados; "Papel" só aparece na aba Todos. */
+function colunasParados(comPapel: boolean): ColunaTabela<LinhaDoc>[] {
+  const selo = (cor: string, texto?: string) => <span className={cn("rounded px-1.5 text-3xs font-bold", cor)}>{texto}</span>
+  return [
+    {
+      id: "idade", titulo: "Idade", valor: l => l.d.diasParado ?? 0, descPrimeiro: true, classe: "text-xs font-bold tabular-nums",
+      celula: l => <span className={corDias(l.d.diasParado)}>{l.d.diasParado ?? 0} d</span>,
+    },
+    ...(comPapel ? [{
+      id: "papel", titulo: "Papel", valor: (l: LinhaDoc) => ROTULO_PAPEL[l.papel], filtro: true, agrupavel: true, classe: "text-xs",
+      celula: (l: LinhaDoc) => selo(l.papel === "criando" ? "bg-[var(--selo-info-fundo)] text-[var(--selo-info-texto)]" : l.papel === "verificando" ? "bg-[var(--green-100)] text-[var(--green-900)]" : "bg-[#FFF3CD] text-[#8A6100]", ROTULO_PAPEL[l.papel]),
+    }] : []),
+    {
+      id: "documento", titulo: "Documento", valor: l => l.d.item, busca: l => [l.d.item, l.d.rev, l.d.titulo].filter(Boolean).join(" "), classe: "text-xs",
+      celula: l => <><span className="font-mono">{l.d.item}</span>{l.d.rev && <span className="text-muted-foreground"> rev {l.d.rev}</span>} <span className="font-medium">{l.d.titulo}</span></>,
+    },
+    { id: "etapa", titulo: "Etapa", valor: l => l.d.etapa ?? null, filtro: true, agrupavel: true, classe: "text-xs text-muted-foreground" },
+    {
+      id: "comQuem", titulo: "Com quem", valor: l => (l.papel === "criando" ? l.equipe : l.quens).join(", "), busca: l => [l.d.comQuem, ...l.quens].filter(Boolean).join(" "), classe: "text-xs",
+    },
+    {
+      id: "empresa", titulo: "Empresa", valor: l => (l.comEmpresa ? rotulo("sigla") : l.d.empresa ?? null), filtro: true, agrupavel: true, classe: "text-xs",
+      celula: l => selo(l.comEmpresa ? "bg-[var(--marca-verde)] text-white" : "bg-[var(--selo-info-fundo)] text-[var(--selo-info-texto)]", l.comEmpresa ? rotulo("sigla") : l.d.empresa),
+    },
+    { id: "projeto", titulo: "Projeto", valor: l => l.projeto ?? "comigo", filtro: true, agrupavel: true, classe: "text-xs text-muted-foreground" },
+  ]
+}
 
-function TabelaParados({ linhas, comPapel }: { linhas: LinhaDoc[]; comPapel: boolean }) {
-  const [todos, setTodos] = useState(false)
-  const mostrar = todos ? linhas : linhas.slice(0, LIMITE)
+function TabelaParados({ linhas, chaves, comPapel, extras }: { linhas: LinhaDoc[]; chaves: Map<LinhaDoc, string>; comPapel: boolean; extras: ReactNode }) {
+  const colunas = useMemo(() => colunasParados(comPapel), [comPapel])
+  // a lista já chega dos mais parados para os menos (a ordem de antes); clicar na linha abre o documento
   return (
-    <div className="mt-2 overflow-x-auto">
-      <table className="w-full text-xs">
-        <thead className="text-left text-3xs uppercase text-muted-foreground">
-          <tr><th className="w-14 py-1">Idade</th>{comPapel && <th>Papel</th>}<th>Documento</th><th>Etapa</th><th>Com quem</th><th>Empresa</th><th>Projeto</th></tr>
-        </thead>
-        <tbody>
-          {mostrar.map((l, i) => (
-            <tr key={`${l.d.item}|${l.d.rev}|${i}`} className={cn("border-t align-top", l.d.docId && "cursor-pointer hover:bg-accent/50")} onClick={() => l.d.docId && ir(`/documentos/${l.d.docId}`)}>
-              <td className={cn("py-1 font-bold tabular-nums", corDias(l.d.diasParado))}>{l.d.diasParado ?? 0} d</td>
-              {comPapel && <td className="pr-2"><span className={cn("rounded px-1.5 text-3xs font-bold", l.papel === "criando" ? "bg-[var(--selo-info-fundo)] text-[var(--selo-info-texto)]" : l.papel === "verificando" ? "bg-[var(--green-100)] text-[var(--green-900)]" : "bg-[#FFF3CD] text-[#8A6100]")}>{ROTULO_PAPEL[l.papel]}</span></td>}
-              <td className="pr-2"><span className="font-mono">{l.d.item}</span>{l.d.rev && <span className="text-muted-foreground"> rev {l.d.rev}</span>} <span className="font-medium">{l.d.titulo}</span></td>
-              <td className="pr-2 text-muted-foreground">{l.d.etapa}</td>
-              <td className="pr-2">{(l.papel === "criando" ? l.equipe : l.quens).join(", ")}</td>
-              <td className="pr-2"><span className={cn("rounded px-1.5 text-3xs font-bold", l.comEmpresa ? "bg-[var(--marca-verde)] text-white" : "bg-[var(--selo-info-fundo)] text-[var(--selo-info-texto)]")}>{l.comEmpresa ? rotulo("sigla") : l.d.empresa}</span></td>
-              <td className="text-muted-foreground">{l.projeto ?? "comigo"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {linhas.length > LIMITE && !todos && <button type="button" className="mt-2 text-xs text-primary hover:underline" onClick={() => setTodos(true)}>mostrar os outros {linhas.length - LIMITE}</button>}
+    <div className="mt-2">
+      <Tabela id="documentos-parados" nome="Documentos parados" linhas={linhas} colunas={colunas} chave={l => chaves.get(l) ?? ""}
+        ordemPadrao={{ col: "idade", desc: true }} extras={extras} vazio="Nenhum documento com esses filtros."
+        aoClicar={l => { if (l.d.docId) ir(`/documentos/${l.d.docId}`) }} />
     </div>
   )
 }

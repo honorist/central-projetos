@@ -15,9 +15,10 @@ import { linhasParaExportar, valoresDoFiltro, type AcaoLote, type ColunaTabela }
 
 const BOTAO = "h-7 gap-1 text-xs"
 
-export function BarraTabela<L>({ table, colunas, linhas, nome, acoes, extras, agrupar, limpar }: {
+export function BarraTabela<L>({ table, colunas, soExcel, linhas, nome, acoes, extras, agrupar, limpar }: {
   table: Table<L>
   colunas: ColunaTabela<L>[]
+  soExcel: ColunaTabela<L>[]
   linhas: L[]
   nome: string
   acoes: AcaoLote<L>[]
@@ -27,7 +28,8 @@ export function BarraTabela<L>({ table, colunas, linhas, nome, acoes, extras, ag
 }) {
   const [montando, setMontando] = useState(false)
   const visiveis = new Set(table.getVisibleLeafColumns().map(c => c.id))
-  const exportaveis: ColunaExport<L>[] = colunas.filter(c => visiveis.has(c.id)).map(c => ({ titulo: c.titulo, valor: c.exportar ?? c.valor }))
+  const exportaveis: ColunaExport<L>[] = [...colunas.filter(c => visiveis.has(c.id) && !c.semExcel), ...soExcel]
+    .map(c => ({ titulo: c.titulo, valor: c.exportar ?? c.valor }))
   const excel = async (lista: L[], sufixo = "") => {
     setMontando(true)
     try { await baixarXlsx(nome + sufixo, exportaveis, lista) } finally { setMontando(false) }
@@ -36,7 +38,7 @@ export function BarraTabela<L>({ table, colunas, linhas, nome, acoes, extras, ag
   const filtros = table.getState().columnFilters
   const busca = String(table.getState().globalFilter ?? "")
 
-  if (marcadas.length) return (
+  const barraLote = marcadas.length > 0 && (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-accent/40 px-2 py-1 text-xs">
       <span className="font-semibold">{marcadas.length} selecionada(s)</span>
       <Button size="sm" variant="outline" className={BOTAO} disabled={montando} onClick={() => excel(marcadas, " selecionadas")}>
@@ -51,6 +53,7 @@ export function BarraTabela<L>({ table, colunas, linhas, nome, acoes, extras, ag
 
   return (
     <div className="space-y-1.5">
+      {barraLote}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <label className="relative">
           <Search className="pointer-events-none absolute left-2 top-1.5 size-3.5 text-muted-foreground" aria-hidden />

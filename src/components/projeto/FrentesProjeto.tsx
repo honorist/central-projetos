@@ -1,14 +1,16 @@
 // Situação por frente no Resumo (04/12/2026): uma linha por frente, com a cor e o que dizer dela.
 // A frente dos documentos abre aqui mesmo a lista das pastas da norma; as outras levam à aba onde se resolve.
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { ChevronDown, ChevronRight } from "lucide-react"
 import type { Frente, IdFrente, NormaLida, TomFrente } from "@/lib/frentesProjeto"
 import { ETAPAS_NORMA, type LinhaNorma, type SituacaoPasta } from "@/lib/normaProjeto"
 import { data } from "@/lib/format"
+import type { ColunaTabela } from "@/lib/tabela"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Secao } from "../comum"
+import { Tabela } from "../tabela/Tabela"
 
 const COR: Record<TomFrente, string> = { ok: "bg-[var(--marca-verde)]", aviso: "bg-[var(--status-warning)]", perigo: "bg-[var(--status-danger)]", vazio: "bg-[var(--neutral-300)]" }
 const DIZ: Record<TomFrente, string> = { ok: "em dia", aviso: "atenção", perigo: "precisa de ação", vazio: "sem dados" }
@@ -57,33 +59,31 @@ export function FrentesProjeto({ frentes, norma, naoSeAplica, aoMarcar, aoAbrir 
 
 function PastasDaNorma({ linhas, naoSeAplica, aoMarcar, aoAbrirPastas }: { linhas: LinhaNorma[]; naoSeAplica: string[]; aoMarcar: (c: string[]) => void; aoAbrirPastas: () => void }) {
   const alternar = (chave: string) => aoMarcar(naoSeAplica.includes(chave) ? naoSeAplica.filter(c => c !== chave) : [...naoSeAplica, chave])
+  // na ordem das etapas da norma (a ordem de antes); a etapa agora aparece em toda linha para a tabela poder filtrar e agrupar
+  const ordenadas = useMemo(() => ETAPAS_NORMA.flatMap(etapa => linhas.filter(l => l.etapa === etapa)), [linhas])
+  const textoSituacao = (l: LinhaNorma) => (l.origem ? "feito no EngV10" : SITUACAO[l.situacao].texto)
+  const cols: ColunaTabela<LinhaNorma>[] = [
+    { id: "etapa", titulo: "Etapa", valor: l => l.etapa, filtro: true, agrupavel: true, classe: "text-xs font-semibold text-muted-foreground" },
+    {
+      id: "pasta", titulo: "Pasta", valor: l => `${l.chave.replace("/", ".")} ${l.rotulo}`,
+      celula: l => <><span className="font-mono text-xs">{l.chave.replace("/", ".")}</span> {l.rotulo}</>,
+    },
+    { id: "situacao", titulo: "Situação", valor: textoSituacao, filtro: true, agrupavel: true, classe: "text-xs", celula: l => <span className={SITUACAO[l.situacao].classe}>{textoSituacao(l)}</span> },
+    { id: "arquivos", titulo: "Arquivos", valor: l => l.arquivos, direita: true, descPrimeiro: true, total: ls => ls.reduce((n, l) => n + l.arquivos, 0), celula: l => l.arquivos || "-" },
+    { id: "ultimo", titulo: "Mais recente", valor: l => l.ultimo ?? null, descPrimeiro: true, classe: "whitespace-nowrap text-xs text-muted-foreground", celula: l => (l.ultimo ? data(l.ultimo) : "") },
+    {
+      id: "acao", titulo: "Ação", valor: l => ((l.situacao === "nsa" || !l.arquivos) && !l.origem ? (l.situacao === "nsa" ? "voltar a contar" : "não se aplica") : null), exportar: () => "",
+      classe: "text-right",
+      celula: l => (l.situacao === "nsa" || !l.arquivos) && !l.origem && (
+        <button type="button" className="text-xs underline hover:text-primary" onClick={() => alternar(l.chave)}>
+          {l.situacao === "nsa" ? "voltar a contar" : "não se aplica"}
+        </button>
+      ),
+    },
+  ]
   return (
     <div className="mb-3 ml-6 rounded-lg border bg-muted/40 p-3">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="py-1">Etapa</th><th>Pasta</th><th>Situação</th><th className="text-right">Arquivos</th><th>Mais recente</th><th /></tr>
-          </thead>
-          <tbody>
-            {ETAPAS_NORMA.flatMap(etapa => linhas.filter(l => l.etapa === etapa).map((l, i) => (
-              <tr key={l.chave} className="border-t align-top">
-                <td className="py-1.5 pr-2 text-xs font-semibold text-muted-foreground">{i === 0 ? etapa : ""}</td>
-                <td className="pr-2"><span className="font-mono text-xs">{l.chave.replace("/", ".")}</span> {l.rotulo}</td>
-                <td className={cn("pr-2 text-xs", SITUACAO[l.situacao].classe)}>{l.origem ? "feito no EngV10" : SITUACAO[l.situacao].texto}</td>
-                <td className="text-right tabular-nums">{l.arquivos || "-"}</td>
-                <td className="whitespace-nowrap pl-3 text-xs text-muted-foreground">{l.ultimo ? data(l.ultimo) : ""}</td>
-                <td className="text-right">
-                  {(l.situacao === "nsa" || !l.arquivos) && !l.origem && (
-                    <button type="button" className="text-xs underline hover:text-primary" onClick={() => alternar(l.chave)}>
-                      {l.situacao === "nsa" ? "voltar a contar" : "não se aplica"}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            )))}
-          </tbody>
-        </table>
-      </div>
+      <Tabela id="pastas-norma" nome="Pastas da norma" linhas={ordenadas} colunas={cols} chave={l => l.chave} />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">A Central confere se há arquivo em cada pasta do projeto. O conteúdo do arquivo não é lido.</p>
         <Button variant="ghost" size="sm" onClick={aoAbrirPastas}>abrir as pastas</Button>

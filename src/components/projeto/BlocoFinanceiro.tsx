@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from "react"
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import * as api from "@/lib/api"
-import { data, dinheiroNaMoeda, formatBRL, formatUSD, textoUsd } from "@/lib/format"
-import { useLembrado } from "@/lib/lembrar"
-import { alternar, ordenarPor, type Ordem } from "@/lib/ordenar"
+import { data, dinheiroNaMoeda, emUsd, formatBRL, formatUSD, somaUsd, textoUsd } from "@/lib/format"
+import type { ColunaTabela } from "@/lib/tabela"
+import { Tabela } from "../tabela/Tabela"
 import { curvaDoProjeto, curvaEmUsd, previsaoEstouro } from "@/lib/sap-serie"
-import type { Projeto, SapPedido, SapRc } from "@/lib/tipos"
+import type { LiberacaoPedido, Projeto, SapPedido, SapRc, StatusPedido } from "@/lib/tipos"
 import { useSerieSap } from "@/lib/useSerieSap"
 import { cn } from "@/lib/utils"
 import { financeiroDoProjeto, realSemPedido, valorUsdDaRc, type Financeiro } from "@/lib/vinculos"
 import { useCentral } from "@/store/useCentral"
 import { ArquivosPedido } from "../ArquivosPedido"
 import { BotaoAtualizar } from "../Atualizar"
-import { Barra, KpiUsd, Secao, ThOrdenavel, ValorUsd, Vazio } from "../comum"
+import { Barra, KpiUsd, Secao, ValorUsd, Vazio } from "../comum"
 import { LinkPedido, ListaLinks } from "../Links"
 import { PedidosAbertos } from "../financeiro/PedidosAbertos"
 import { SeloColeta } from "../SeloColeta"
@@ -123,29 +123,18 @@ export function BlocoFinanceiro({ p, fin: finProp }: { p: Projeto; fin?: Finance
           {` · em cotação ${resumo.emCotacao} · com pedido ${resumo.comPedido} de ${resumo.total}`}
         </span>
       }>
-        {aguardando.length ? <TabelaRcs rcs={aguardando} projeto={p.nome} /> : <Vazio>Nenhuma RC aguardando: todas já viraram pedido.</Vazio>}
+        {aguardando.length ? <TabelaRcs rcs={aguardando} projeto={p.nome} id="rcs-aguardando" nome="RCs aguardando pedido" /> : <Vazio>Nenhuma RC aguardando: todas já viraram pedido.</Vazio>}
       </Secao>
       {eliminadas.length > 0 && (
         <details className="rounded-xl border bg-card p-4">
           <summary className="titulo-secao cursor-pointer text-xs">RCs eliminadas ({eliminadas.length})</summary>
-          <div className="mt-3"><TabelaRcs rcs={eliminadas} /></div>
+          <div className="mt-3"><TabelaRcs rcs={eliminadas} id="rcs-eliminadas" nome="RCs eliminadas" /></div>
         </details>
       )}
       {fin.peps.length > 0 && (
         <details className="rounded-xl border bg-card p-4">
           <summary className="titulo-secao cursor-pointer text-xs">Por elemento PEP ({fin.peps.length})</summary>
-          <div className="overflow-x-auto">
-            <table className="mt-3 w-full text-sm">
-              <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="py-1">PEP</th><th>Descrição</th><th className="text-right">Orçamento</th><th className="text-right">Realizado</th><th className="text-right">Compromissado</th><th className="text-right" title="Coluna Disponível da S_ALR (orçamento menos disposto) de cada elemento">Disponível</th></tr></thead>
-              <tbody>{fin.peps.map(x => {
-                const v = (n?: number) => (n === undefined ? "-" : <ValorUsd valor={n} moeda={moeda} usdBrl={cambio} />)
-                const disponivel = x.disponivel ?? x.saldo
-                return (
-                  <tr key={x.pep} className="border-t"><td className="py-1 font-mono text-xs">{x.pep}</td><td>{x.descricao}</td><td className="text-right tabular-nums">{v(x.budget)}</td><td className="text-right tabular-nums">{v(x.real)}</td><td className="text-right tabular-nums">{v(x.compromisso)}</td><td className={cn("text-right tabular-nums", disponivel !== undefined && disponivel < 0 && "font-semibold text-destructive")}>{v(disponivel)}</td></tr>
-                )
-              })}</tbody>
-            </table>
-          </div>
+          <div className="mt-3"><TabelaPeps peps={fin.peps} moeda={moeda} cambio={cambio} /></div>
         </details>
       )}
     </div>
@@ -201,54 +190,88 @@ function montarCompras(pedidos: SapPedido[], rcs: SapRc[], cambio?: number, semP
   return [...m.values()].sort((a, b) => ((b.realUsd ?? 0) + (b.compromissoUsd ?? 0)) - ((a.realUsd ?? 0) + (a.compromissoUsd ?? 0)))
 }
 
-type ColunaCompra = "pedido" | "descricao" | "fornecedor" | "valorRcUsd" | "realUsd" | "compromissoUsd"
+/** Compras do projeto em US$ com o R$ no mouse (as partidas da S_ALR vêm em US$; RC só em R$ vai pela PTAX). */
+function colunasCompras(cambio: number | undefined, p: Projeto, arquivos: api.ArquivoProjeto[] | null,
+  statusPedidos: Record<string, StatusPedido> | undefined, liberacao: Record<string, LiberacaoPedido> | undefined): ColunaTabela<Compra>[] {
+  // zero é zero (não "-"): "-" fica só para o que o SAP não informou
+  const v = (usd?: number, brl?: number) => (usd === undefined && brl === undefined ? "-" : <ValorUsd usd={usd} brl={brl} usdBrl={cambio} />)
+  // o número do valor: o US$ do SAP ou o R$ pela PTAX; sem câmbio e sem US$ fica vazio
+  const usdDe = (usd?: number, brl?: number) => usd ?? (brl !== undefined && cambio && cambio > 0 ? brl / cambio : null)
+  const dinheiro = (id: string, titulo: string, usd: (c: Compra) => number | undefined, brl: (c: Compra) => number | undefined, classe: string): ColunaTabela<Compra> => ({
+    id, titulo, valor: c => usdDe(usd(c), brl(c)), direita: true, descPrimeiro: true, classe,
+    celula: c => v(usd(c), brl(c)),
+    total: l => v(l.reduce((s, c) => s + (usd(c) ?? 0), 0)),
+  })
+  return [
+    {
+      id: "rc", titulo: "RC", valor: c => (c.semPedido ? null : c.rcs.join(", ") || "sem RC"), classe: "py-1 font-mono text-xs",
+      celula: c => (c.semPedido ? "-" : c.rcs.length ? <ListaLinks tipo="rc" numeros={c.rcs} /> : <span className="text-muted-foreground" title="Pedido sem RC (compra direta)">sem RC</span>),
+    },
+    {
+      id: "pedido", titulo: "Documento de compra", valor: c => c.pedido, classe: "font-mono text-xs font-semibold",
+      celula: c => (c.semPedido
+        ? <span className="text-muted-foreground" title="O SAP mostra este valor no Realizado do PEP, mas sem pedido de compra e sem partida individual na S_ALR (lançamento direto: reserva de material, ordem, rateio)">sem pedido</span>
+        : <LinkPedido pedido={c.pedido} />),
+    },
+    {
+      id: "situacao", titulo: "Situação", valor: c => (c.semPedido ? null : statusPedidos?.[c.pedido]?.situacao ?? "não conferido"), filtro: true, agrupavel: true, classe: "text-xs",
+      celula: c => (c.semPedido ? "-" : <><SituacaoPedido pedido={c.pedido} status={statusPedidos?.[c.pedido]} /><LiberacaoDoPedido lib={liberacao?.[c.pedido]} /></>),
+    },
+    { id: "descricao", titulo: "Descrição", valor: c => c.descricao ?? null, classe: "max-w-72 truncate", celula: c => <span title={c.descricao}>{c.descricao ?? "-"}</span> },
+    {
+      id: "fornecedor", titulo: "Fornecedor", valor: c => c.fornecedor ?? (c.fornecedorCodigo ? `Fornecedor ${c.fornecedorCodigo}` : null), filtro: true, agrupavel: true, classe: "max-w-52 truncate text-xs",
+      celula: c => (
+        <span title={[c.fornecedor, c.fornecedorCodigo && `código ${c.fornecedorCodigo}`].filter(Boolean).join(" · ")}>
+          {c.fornecedor ?? (c.fornecedorCodigo ? `Fornecedor ${c.fornecedorCodigo}` : "-")}
+        </span>
+      ),
+    },
+    // a pasta do projeto só existe em alguns projetos; sem ela a coluna não aparece
+    ...(p.pasta ? [{
+      id: "arquivos", titulo: "Arquivos", valor: () => null,
+      celula: (c: Compra) => (c.semPedido ? null : arquivos ? <ArquivosPedido p={p} pedido={c.pedido} fornecedor={c.fornecedor} arquivos={arquivos} /> : <span className="text-xs text-muted-foreground">...</span>),
+    }] : []),
+    dinheiro("valorRcUsd", "Valor da RC (US$)", c => c.valorRcUsd, c => c.valorRcBrl, "text-xs text-muted-foreground whitespace-nowrap"),
+    dinheiro("realUsd", "Realizado (US$)", c => c.realUsd, c => c.realBrl, "whitespace-nowrap"),
+    dinheiro("compromissoUsd", "Compromissado (US$)", c => c.compromissoUsd, c => c.compromissoBrl, "font-semibold whitespace-nowrap"),
+  ]
+}
 
-/** Compras do projeto em US$ com o R$ no mouse (as partidas da S_ALR vêm em US$; RC só em R$ vai pela PTAX), com ordenação por coluna. */
+/** Compras do projeto na tabela padrão; o total vem do rodapé e a ordem de antes (maior compromisso) é a inicial. */
 function TabelaCompras({ compras, cambio, p, arquivos }: { compras: Compra[]; cambio?: number; p: Projeto; arquivos: api.ArquivoProjeto[] | null }) {
-  const [ordem, setOrdem] = useLembrado<Ordem<ColunaCompra>>("compras-ordem", { col: "compromissoUsd", desc: true })
-  const ordenadas = useMemo(() => ordenarPor(compras, ordem, (c, col) => (col === "pedido" ? c.pedido : col === "descricao" ? c.descricao : col === "fornecedor" ? c.fornecedor : c[col] ?? null)), [compras, ordem])
   // situação na ME23N: o SAP já tira do compromisso o não entregue do pedido encerrado com saldo
   const statusPedidos = useCentral(s => s.snaps.sap?.statusPedidos)
   const liberacao = useCentral(s => s.snaps.sap?.liberacaoPedidos)
-  if (!compras.length) return <Vazio>Nenhum pedido neste PEP ainda.</Vazio>
-  // zero é zero (não "-"): "-" fica só para o que o SAP não informou
-  const v = (usd?: number, brl?: number) => (usd === undefined && brl === undefined ? "-" : <ValorUsd usd={usd} brl={brl} usdBrl={cambio} />)
-  const soma = (k: "valorRcUsd" | "realUsd" | "compromissoUsd") => compras.reduce((s, c) => s + (c[k] ?? 0), 0)
-  const th = (col: ColunaCompra, rotulo: string, classe = "", desc = false) => <ThOrdenavel className={classe} ativo={ordem.col === col} desc={ordem.desc} onClick={() => setOrdem(alternar(ordem, col, desc))}>{rotulo}</ThOrdenavel>
+  const cols = useMemo(() => colunasCompras(cambio, p, arquivos, statusPedidos, liberacao), [cambio, p, arquivos, statusPedidos, liberacao])
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs uppercase text-muted-foreground">
-          <tr><th className="py-1" title="Requisição de compra: onde a compra começa">RC</th>{th("pedido", "Documento de compra")}<th><span className="inline-flex items-center gap-1">Situação <VerificarTodosPedidos /></span></th>{th("descricao", "Descrição")}{th("fornecedor", "Fornecedor")}{p.pasta && <th title="Arquivos da pasta ligados ao pedido">Arquivos</th>}{th("valorRcUsd", "Valor da RC (US$)", "text-right", true)}{th("realUsd", "Realizado (US$)", "text-right", true)}{th("compromissoUsd", "Compromissado (US$)", "text-right", true)}</tr>
-        </thead>
-        <tbody className="cp-cascata">
-          {ordenadas.map(c => (
-            <tr key={c.pedido} className="border-t">
-              <td className="py-1 font-mono text-xs">{c.semPedido ? "-" : c.rcs.length ? <ListaLinks tipo="rc" numeros={c.rcs} /> : <span className="text-muted-foreground" title="Pedido sem RC (compra direta)">sem RC</span>}</td>
-              <td className="font-mono text-xs font-semibold">{c.semPedido ? <span className="text-muted-foreground" title="O SAP mostra este valor no Realizado do PEP, mas sem pedido de compra e sem partida individual na S_ALR (lançamento direto: reserva de material, ordem, rateio)">sem pedido</span> : <LinkPedido pedido={c.pedido} />}</td>
-              <td className="text-xs">{c.semPedido ? "-" : <><SituacaoPedido pedido={c.pedido} status={statusPedidos?.[c.pedido]} /><LiberacaoDoPedido lib={liberacao?.[c.pedido]} /></>}</td>
-              <td className="max-w-72 truncate" title={c.descricao}>{c.descricao ?? "-"}</td>
-              <td className="max-w-52 truncate text-xs" title={[c.fornecedor, c.fornecedorCodigo && `código ${c.fornecedorCodigo}`].filter(Boolean).join(" · ")}>
-                {c.fornecedor ?? (c.fornecedorCodigo ? `Fornecedor ${c.fornecedorCodigo}` : "-")}
-              </td>
-              {p.pasta && <td>{c.semPedido ? null : arquivos ?<ArquivosPedido p={p} pedido={c.pedido} fornecedor={c.fornecedor} arquivos={arquivos} /> : <span className="text-xs text-muted-foreground">...</span>}</td>}
-              <td className="text-right tabular-nums text-xs text-muted-foreground whitespace-nowrap">{v(c.valorRcUsd, c.valorRcBrl)}</td>
-              <td className="text-right tabular-nums whitespace-nowrap">{v(c.realUsd, c.realBrl)}</td>
-              <td className="text-right tabular-nums font-semibold whitespace-nowrap">{v(c.compromissoUsd, c.compromissoBrl)}</td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr className="border-t-2 font-bold">
-            <td className="py-1.5" colSpan={p.pasta ? 6 : 5}>Total</td>
-            <td className="text-right tabular-nums text-xs">{v(soma("valorRcUsd"))}</td>
-            <td className="text-right tabular-nums">{v(soma("realUsd"))}</td>
-            <td className="text-right tabular-nums">{v(soma("compromissoUsd"))}</td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+    <Tabela id="compras-projeto" nome="Compras do projeto" linhas={compras} colunas={cols} chave={c => c.pedido}
+      ordemPadrao={{ col: "compromissoUsd", desc: true }} rodape extras={<VerificarTodosPedidos />} vazio="Nenhum pedido neste PEP ainda." />
   )
+}
+
+type LinhaPep = Financeiro["peps"][number]
+
+/** Por elemento PEP: o Disponível é a coluna da S_ALR (orçamento menos disposto) de cada elemento. */
+function TabelaPeps({ peps, moeda, cambio }: { peps: LinhaPep[]; moeda: string; cambio?: number }) {
+  const cols = useMemo<ColunaTabela<LinhaPep>[]>(() => {
+    const v = (n?: number) => (n === undefined ? "-" : <ValorUsd valor={n} moeda={moeda} usdBrl={cambio} />)
+    const usd = (n?: number) => (n === undefined ? null : emUsd(n, moeda, cambio) ?? n)
+    const soma = (l: LinhaPep[], campo: (x: LinhaPep) => number | undefined) => <ValorUsd valor={somaUsd(l.map(x => ({ valor: campo(x) ?? 0, moeda })), cambio).usd} moeda="USD" usdBrl={cambio} />
+    const disp = (x: LinhaPep) => x.disponivel ?? x.saldo
+    const dinheiro = (id: string, titulo: string, campo: (x: LinhaPep) => number | undefined, classe?: (x: LinhaPep) => string | undefined): ColunaTabela<LinhaPep> => ({
+      id, titulo, valor: x => usd(campo(x)), direita: true, descPrimeiro: true, total: l => soma(l, campo),
+      celula: x => <span className={classe?.(x)}>{v(campo(x))}</span>,
+    })
+    return [
+      { id: "pep", titulo: "PEP", valor: x => x.pep, classe: "py-1 font-mono text-xs" },
+      { id: "descricao", titulo: "Descrição", valor: x => x.descricao ?? null },
+      dinheiro("orcamento", "Orçamento", x => x.budget),
+      dinheiro("realizado", "Realizado", x => x.real),
+      dinheiro("compromissado", "Compromissado", x => x.compromisso),
+      dinheiro("disponivel", "Disponível", disp, x => (disp(x) !== undefined && disp(x)! < 0 ? "font-semibold text-destructive" : undefined)),
+    ]
+  }, [moeda, cambio])
+  return <Tabela id="peps-projeto" nome="Por elemento PEP" linhas={peps} colunas={cols} chave={x => x.pep} />
 }
 
 /** Texto do mouse na curva: US$ com o R$ da PTAX do ponto; curva em R$ (sem câmbio) avisa. */

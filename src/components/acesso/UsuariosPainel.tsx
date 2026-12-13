@@ -1,7 +1,7 @@
 // Tela Usuários em Integrações (29/11/2026), só para o master: criar, redefinir senha, desativar e reativar.
 // 03/12/2026: papel (Edita tudo ou Só lê), telas liberadas e "Pode montar compras no Zeev".
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { Loader2, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -10,7 +10,9 @@ import { Secao } from "@/components/comum"
 import { acessoEu, alterarUsuario, criarUsuario, listarUsuarios } from "@/lib/api"
 import { confirmar } from "@/lib/confirmar"
 import { eMaster, problemaDaSenha, ROTULO_PAPEL, TELAS_MENU, type Usuario } from "@/lib/acesso"
+import type { ColunaTabela } from "@/lib/tabela"
 import { cn } from "@/lib/utils"
+import { Tabela } from "@/components/tabela/Tabela"
 import { CampoAcesso, ErroAcesso } from "./TelaLogin"
 
 const AVISO_SENHA = "Passe a senha inicial para a pessoa. No primeiro acesso ela troca."
@@ -179,43 +181,42 @@ function ListaUsuarios() {
     listarUsuarios().then(l => { setLista(l); setErro("") }).catch(e => setErro((e as Error).message))
   }, [])
   useEffect(() => { recarregar() }, [recarregar])
-  const mudarAtivo = async (u: Usuario, ativo: boolean) => {
+  const mudarAtivo = useCallback(async (u: Usuario, ativo: boolean) => {
     if (!ativo && !await confirmar({ titulo: `Desativar ${u.nome}?`, texto: "A pessoa sai na hora de todos os aparelhos e não entra mais até ser reativada.", acao: "Desativar", perigo: true })) return
     try { await alterarUsuario(u.id, { ativo }); toast.success(ativo ? "Usuário reativado." : "Usuário desativado."); recarregar() } catch (e) { toast.error((e as Error).message) }
-  }
+  }, [recarregar])
+  // as ações da linha dependem das janelas e do recarregar desta tela
+  const colunas = useMemo<ColunaTabela<Usuario>[]>(() => [
+    { id: "nome", titulo: "Nome", valor: u => u.nome, classe: "font-semibold" },
+    { id: "email", titulo: "E-mail", valor: u => u.email },
+    {
+      id: "papel", titulo: "Papel", valor: u => ROTULO_PAPEL[u.papel], filtro: true, agrupavel: true,
+      busca: u => `${ROTULO_PAPEL[u.papel]}${u.podeComprarZeev && !eMaster(u) ? " compra no Zeev" : ""}`,
+      exportar: u => [ROTULO_PAPEL[u.papel], u.abas && `${u.abas.length} ${u.abas.length === 1 ? "tela" : "telas"}`, u.podeComprarZeev && !eMaster(u) && "compra no Zeev"].filter(Boolean).join(" · "),
+      celula: u => <>{ROTULO_PAPEL[u.papel]}{u.abas && <span className="text-xs text-muted-foreground"> · {u.abas.length} {u.abas.length === 1 ? "tela" : "telas"}</span>}{u.podeComprarZeev && !eMaster(u) && <span className="text-xs text-muted-foreground"> · compra no Zeev</span>}</>,
+    },
+    { id: "acesso", titulo: "Último acesso", valor: u => u.ultimoAcesso, descPrimeiro: true, classe: "whitespace-nowrap text-xs text-muted-foreground", celula: u => quando(u.ultimoAcesso), exportar: u => quando(u.ultimoAcesso) },
+    { id: "situacao", titulo: "Situação", valor: u => (u.ativo ? "Ativo" : "Desativado"), filtro: true, agrupavel: true, celula: u => <Situacao ativo={u.ativo} /> },
+    {
+      // o master troca a própria senha pelo menu do topo e não pode ser desativado
+      id: "acoes", titulo: "Ações", valor: () => null, semOrdem: true, semExcel: true,
+      celula: u => !eMaster(u) && (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="sm" onClick={() => setPermissoes(u)}>Permissões</Button>
+          <Button variant="outline" size="sm" onClick={() => setAlvo({ tipo: "redefinir", usuario: u })}>Redefinir senha</Button>
+          {u.ativo
+            ? <Button variant="outline" size="sm" onClick={() => mudarAtivo(u, false)}>Desativar</Button>
+            : <Button variant="outline" size="sm" onClick={() => mudarAtivo(u, true)}>Reativar</Button>}
+        </div>
+      ),
+    },
+  ], [mudarAtivo])
   return (
     <Secao titulo="Usuários" acao={<Button size="sm" onClick={() => setAlvo({ tipo: "novo" })}><UserPlus className="size-4" />Novo usuário</Button>}>
       {erro && <ErroAcesso texto={erro} />}
       {!lista && !erro && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Carregando...</p>}
       {lista && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="py-1">Nome</th><th>E-mail</th><th>Papel</th><th>Último acesso</th><th>Situação</th><th /></tr></thead>
-            <tbody>
-              {lista.map(u => (
-                <tr key={u.id} className="border-t">
-                  <td className="py-1.5 pr-3 font-semibold">{u.nome}</td>
-                  <td className="pr-3">{u.email}</td>
-                  <td className="pr-3">{ROTULO_PAPEL[u.papel]}{u.abas && <span className="text-xs text-muted-foreground"> · {u.abas.length} {u.abas.length === 1 ? "tela" : "telas"}</span>}{u.podeComprarZeev && !eMaster(u) && <span className="text-xs text-muted-foreground"> · compra no Zeev</span>}</td>
-                  <td className="whitespace-nowrap pr-3 text-xs text-muted-foreground">{quando(u.ultimoAcesso)}</td>
-                  <td className="pr-3"><Situacao ativo={u.ativo} /></td>
-                  <td className="py-1.5">
-                    {/* o master troca a própria senha pelo menu do topo e não pode ser desativado */}
-                    {!eMaster(u) && (
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <Button variant="outline" size="sm" onClick={() => setPermissoes(u)}>Permissões</Button>
-                        <Button variant="outline" size="sm" onClick={() => setAlvo({ tipo: "redefinir", usuario: u })}>Redefinir senha</Button>
-                        {u.ativo
-                          ? <Button variant="outline" size="sm" onClick={() => mudarAtivo(u, false)}>Desativar</Button>
-                          : <Button variant="outline" size="sm" onClick={() => mudarAtivo(u, true)}>Reativar</Button>}
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Tabela id="usuarios" nome="Usuários" linhas={lista} colunas={colunas} chave={u => u.id} />
       )}
       <DialogoSenhaInicial alvo={alvo} onFechar={() => setAlvo(null)} aoGravar={recarregar} />
       <DialogoPermissoes usuario={permissoes} onFechar={() => setPermissoes(null)} aoGravar={recarregar} />

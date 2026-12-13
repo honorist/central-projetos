@@ -24,7 +24,15 @@ export async function montarXlsx<L>(titulo: string, colunas: ColunaExport<L>[], 
   const ws = wb.addWorksheet(nomeAba(titulo))
   ws.addRow(colunas.map(c => c.titulo)).font = { bold: true }
   for (const l of linhas) ws.addRow(colunas.map(c => celulaXlsx(c.valor(l))))
-  ws.columns.forEach((col, i) => { col.width = Math.min(60, Math.max(10, colunas[i].titulo.length + 2)) })
+  ws.columns.forEach((col, i) => {
+    const valores = linhas.map(l => celulaXlsx(colunas[i].valor(l)))
+    // coluna com centavos sai como 1.234,56 no Excel; inteira (dias, quantidade) fica como está
+    if (valores.some(v => typeof v === "number" && !Number.isInteger(v))) col.numFmt = "#,##0.00"
+    // reduce e não Math.max(...): com centenas de milhares de linhas o espalhamento estoura a pilha
+    const maior = valores.reduce<number>((m, v) => Math.max(m, v instanceof Date ? 10 : String(v ?? "").length), colunas[i].titulo.length)
+    col.width = Math.min(60, Math.max(10, maior + 2))
+  })
+  ws.getRow(1).numFmt = "General"
   ws.views = [{ state: "frozen", ySplit: 1 }]
   return (await wb.xlsx.writeBuffer()) as ArrayBuffer
 }

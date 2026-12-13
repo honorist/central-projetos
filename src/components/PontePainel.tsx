@@ -3,7 +3,7 @@
 // foi visto e os pedidos recentes. No PC: a campainha e a conversa com a nuvem; url, chave e tópico se
 // colam em Senhas dos sistemas.
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { AlertTriangle, CheckCircle2, Clock, Copy, KeyRound, Loader2 } from "lucide-react"
 import * as api from "@/lib/api"
@@ -12,7 +12,9 @@ import { confirmar } from "@/lib/confirmar"
 import { eMaster } from "@/lib/acesso"
 import { haQuanto, textoPcVisto } from "@/lib/ponte"
 import { cn } from "@/lib/utils"
+import type { ColunaTabela } from "@/lib/tabela"
 import { Secao } from "./comum"
+import { Tabela } from "./tabela/Tabela"
 
 const agoraMs = () => Date.now()
 
@@ -62,6 +64,23 @@ function PonteNuvem({ estado, agora, aoMudar }: { estado: Extract<api.EstadoPont
       aoMudar()
     } catch (e) { toast.error((e as Error).message) } finally { setOcupado(false) }
   }
+  // as colunas de tempo mudam com o relógio da tela (agora), por isso refazem a cada leitura
+  const colunasPedidos = useMemo<ColunaTabela<api.PedidoPonte>[]>(() => [
+    { id: "tarefa", titulo: "Pedido", valor: p => p.rotulo ?? p.tarefa, classe: "font-semibold" },
+    {
+      id: "situacao", titulo: "Situação", valor: p => SITUACAO_PEDIDO[p.situacao], busca: p => `${SITUACAO_PEDIDO[p.situacao]} ${p.erro ?? ""}`, filtro: true, agrupavel: true,
+      exportar: p => `${SITUACAO_PEDIDO[p.situacao]}${p.erro ? `: ${p.erro}` : ""}`,
+      celula: p => (
+        <span className={cn(p.situacao === "erro" && "text-destructive", p.situacao === "ok" && "text-[var(--marca-verde-escuro)]")}>
+          {p.situacao === "pendente" ? <Clock className="mr-1 inline size-3.5" /> : p.situacao === "rodando" ? <Loader2 className="mr-1 inline size-3.5 animate-spin" /> : null}
+          {SITUACAO_PEDIDO[p.situacao]}{p.erro && `: ${p.erro}`}
+        </span>
+      ),
+    },
+    // o título era "Pedido" duas vezes; "Pedido em" distingue a coluna do nome e do Excel
+    { id: "pedido", titulo: "Pedido em", valor: p => p.pedidoEm, descPrimeiro: true, classe: "text-xs text-muted-foreground", celula: p => haQuanto(p.pedidoEm, agora) },
+    { id: "fim", titulo: "Fim", valor: p => p.fimEm, descPrimeiro: true, classe: "text-xs text-muted-foreground", celula: p => (p.fimEm ? haQuanto(p.fimEm, agora) : "-") },
+  ], [agora])
   const copiar = (texto: string, nome: string) => navigator.clipboard.writeText(texto).then(() => toast.success(`${nome} copiado`), () => toast.error("Não deu para copiar; selecione e copie à mão"))
   return (
     <div className="space-y-3 text-sm">
@@ -91,24 +110,7 @@ function PonteNuvem({ estado, agora, aoMudar }: { estado: Extract<api.EstadoPont
         </div>
       )}
       {estado.pedidos.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="py-1">Pedido</th><th>Situação</th><th>Pedido</th><th>Fim</th></tr></thead>
-            <tbody>
-              {estado.pedidos.map(p => (
-                <tr key={p.id} className="border-t">
-                  <td className="py-1.5 font-semibold">{p.rotulo ?? p.tarefa}</td>
-                  <td className={cn(p.situacao === "erro" && "text-destructive", p.situacao === "ok" && "text-[var(--marca-verde-escuro)]")}>
-                    {p.situacao === "pendente" ? <Clock className="mr-1 inline size-3.5" /> : p.situacao === "rodando" ? <Loader2 className="mr-1 inline size-3.5 animate-spin" /> : null}
-                    {SITUACAO_PEDIDO[p.situacao]}{p.erro && `: ${p.erro}`}
-                  </td>
-                  <td className="text-xs text-muted-foreground">{haQuanto(p.pedidoEm, agora)}</td>
-                  <td className="text-xs text-muted-foreground">{p.fimEm ? haQuanto(p.fimEm, agora) : "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Tabela id="ponte-pedidos" nome="Pedidos da ponte" linhas={estado.pedidos} colunas={colunasPedidos} chave={p => p.id} ordemPadrao={{ col: "pedido", desc: true }} />
       ) : <p className="text-xs text-muted-foreground">Nenhum pedido ainda.</p>}
       <p className="text-xs text-muted-foreground">
         Sem clique, a nuvem e o PC não conversam (o PC só manda o resultado das coletas dele). O clique toca a campainha;

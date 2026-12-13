@@ -1,5 +1,6 @@
 // Painéis transversais: Hoje e Integrações (o Financeiro geral está em FinanceiroView.tsx).
 
+import { useMemo } from "react"
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useCentral } from "@/store/useCentral"
@@ -26,6 +27,8 @@ import { ParadasGerais } from "./ParadasGerais"
 import { TendenciaCarteira } from "./TendenciaCarteira"
 import { nomesFonte } from "@/lib/configPublica"
 import { AlertasColeta } from "./AvisosColeta"
+import { Tabela } from "./tabela/Tabela"
+import type { ColunaTabela } from "@/lib/tabela"
 
 
 // --- Hoje -------------------------------------------------------------------
@@ -72,21 +75,10 @@ export function ConteudoMeusDocs() {
 // --- Integrações --------------------------------------------------------------
 
 export function IntegracoesView({ sub }: { sub?: string }) {
-  const { status, snaps, conflitosArquivo, carregar } = useCentral(useShallow(s => ({ status: s.status, snaps: s.snaps, conflitosArquivo: s.conflitosArquivo, carregar: s.carregar })))
+  const { status, conflitosArquivo, carregar } = useCentral(useShallow(s => ({ status: s.status, conflitosArquivo: s.conflitosArquivo, carregar: s.carregar })))
   // 4 abas (02/12/2026): a página tinha 12 seções empilhadas; cada aba tem a rota /integracoes/<aba>
   const aba = abaIntegracoes(sub)
   const falhas = (Object.keys(nomesFonte()) as Fonte[]).filter(f => status?.fontes[f] && !status.fontes[f]!.ok).length
-  const contagem: Record<Fonte, string> = {
-    sap: snaps.sap ? `${snaps.sap.peps.length} PEPs, ${snaps.sap.rcs.length} RCs` : "",
-    zeev: snaps.zeev ? `${snaps.zeev.solicitacoes.length} solicitações, ${snaps.zeev.tarefas.length} tarefas` : "",
-    greendocs: snaps.greendocs ? `${snaps.greendocs.itens.length} itens pendentes` : "",
-    alocados: snaps.alocados ? `${snaps.alocados.projetos.length} atividades, ${snaps.alocados.backlog.length} no backlog` : "",
-    engv10: snaps.engv10 ? `${snaps.engv10.fasts.length} FASTs` : "",
-    outlook: snaps.outlook ? `${snaps.outlook.emails.length} emails importantes, ${snaps.outlook.agenda.length} compromissos` : "",
-    rainbow: snaps.rainbow ? `${snaps.rainbow.contratos.length} contratos, ${snaps.rainbow.contratos.flatMap(c => c.empresas).flatMap(e => e.pendencias).length} documentos pendentes` : "",
-    demandas: snaps.demandas ? `${snaps.demandas.demandas.length} demandas e notas` : "",
-    cronogramas: snaps.cronogramas ? `${snaps.cronogramas.arquivos.length} cronogramas na pasta, ${Object.keys(snaps.cronogramas.resumos).length} lidos${snaps.cronogramas.pc ? ` no ${snaps.cronogramas.pc}` : ""}` : "",
-  }
   return (
     <div className="space-y-4">
       <AbasIntegracoes ativa={aba} falhas={falhas} />
@@ -101,33 +93,7 @@ export function IntegracoesView({ sub }: { sub?: string }) {
         </p>
       </Secao>
       <Secao titulo="Fontes" acao={<Button variant="outline" size="sm" onClick={carregar}><RefreshCw className="size-4" />Recarregar</Button>}>
-        <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase text-muted-foreground"><tr><th className="py-1">Fonte</th><th>Situação</th><th>Dado de</th><th>Coletado em</th><th>Conteúdo</th><th>Atualizar</th></tr></thead>
-          <tbody>
-            {(Object.keys(nomesFonte()) as Fonte[]).map(f => {
-              const s = status?.fontes[f]
-              return (
-                <tr key={f} className="border-t">
-                  <td className="py-1.5 font-semibold">{nomesFonte()[f]}</td>
-                  <td>{!s ? <span className="text-muted-foreground">nunca coletado</span> : s.ok
-                    ? <span className="inline-flex items-center gap-1 text-[var(--marca-verde-escuro)]"><CheckCircle2 className="size-4" />ok</span>
-                    : <span className="inline-flex items-center gap-1 text-destructive"><AlertTriangle className="size-4" />{s.erro ?? "falhou"}</span>}</td>
-                  <td>{s ? <>{data(s.data)} {s.data < hojeISO() && <Dias dias={diasEntre(s.data, hojeISO())} />}</> : "-"}</td>
-                  <td className="text-xs text-muted-foreground">{s?.coletadoEm ? new Date(s.coletadoEm).toLocaleString("pt-BR") : "-"}</td>
-                  <td className="text-xs">{contagem[f]}</td>
-                  <td className="py-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <BotaoAtualizar tarefa={f} compacto titulo="Direto, sem o Claude: o serviço inteiro do sistema" />
-                      <EstadoExecucao tarefa={f} />
-                    </div>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-        </div>
+        <TabelaFontes />
       </Secao>
       <Secao titulo="Saúde das coletas" acao={<span className="text-xs text-muted-foreground">coleta automática às 8h e às 13h; falha que não é de senha tenta de novo em 10 min</span>}>
         <SaudeIntegracoes />
@@ -168,6 +134,54 @@ export function IntegracoesView({ sub }: { sub?: string }) {
       </>)}
     </div>
   )
+}
+
+/** Uma linha por sistema: situação da última coleta, de quando é o dado, o que tem e o botão de atualizar. */
+interface LinhaFonte { f: Fonte; s?: NonNullable<ReturnType<typeof useCentral.getState>["status"]>["fontes"][Fonte] }
+
+function TabelaFontes() {
+  const { status, snaps } = useCentral(useShallow(s => ({ status: s.status, snaps: s.snaps })))
+  const linhas = useMemo<LinhaFonte[]>(() => (Object.keys(nomesFonte()) as Fonte[]).map(f => ({ f, s: status?.fontes[f] })), [status])
+  const colunas = useMemo<ColunaTabela<LinhaFonte>[]>(() => {
+    const contagem: Record<Fonte, string> = {
+      sap: snaps.sap ? `${snaps.sap.peps.length} PEPs, ${snaps.sap.rcs.length} RCs` : "",
+      zeev: snaps.zeev ? `${snaps.zeev.solicitacoes.length} solicitações, ${snaps.zeev.tarefas.length} tarefas` : "",
+      greendocs: snaps.greendocs ? `${snaps.greendocs.itens.length} itens pendentes` : "",
+      alocados: snaps.alocados ? `${snaps.alocados.projetos.length} atividades, ${snaps.alocados.backlog.length} no backlog` : "",
+      engv10: snaps.engv10 ? `${snaps.engv10.fasts.length} FASTs` : "",
+      outlook: snaps.outlook ? `${snaps.outlook.emails.length} emails importantes, ${snaps.outlook.agenda.length} compromissos` : "",
+      rainbow: snaps.rainbow ? `${snaps.rainbow.contratos.length} contratos, ${snaps.rainbow.contratos.flatMap(c => c.empresas).flatMap(e => e.pendencias).length} documentos pendentes` : "",
+      demandas: snaps.demandas ? `${snaps.demandas.demandas.length} demandas e notas` : "",
+      cronogramas: snaps.cronogramas ? `${snaps.cronogramas.arquivos.length} cronogramas na pasta, ${Object.keys(snaps.cronogramas.resumos).length} lidos${snaps.cronogramas.pc ? ` no ${snaps.cronogramas.pc}` : ""}` : "",
+    }
+    const situacao = ({ s }: LinhaFonte) => (!s ? "nunca coletado" : s.ok ? "ok" : "falhou")
+    return [
+      { id: "fonte", titulo: "Fonte", valor: l => nomesFonte()[l.f], classe: "font-semibold" },
+      {
+        id: "situacao", titulo: "Situação", valor: situacao, busca: l => `${situacao(l)} ${l.s?.erro ?? ""}`, filtro: true, agrupavel: true,
+        exportar: l => (l.s && !l.s.ok ? l.s.erro ?? "falhou" : situacao(l)),
+        celula: ({ s }) => !s ? <span className="text-muted-foreground">nunca coletado</span> : s.ok
+          ? <span className="inline-flex items-center gap-1 text-[var(--marca-verde-escuro)]"><CheckCircle2 className="size-4" />ok</span>
+          : <span className="inline-flex items-center gap-1 text-destructive"><AlertTriangle className="size-4" />{s.erro ?? "falhou"}</span>,
+      },
+      {
+        id: "dado", titulo: "Dado de", valor: l => l.s?.data, descPrimeiro: true,
+        celula: ({ s }) => s ? <>{data(s.data)} {s.data < hojeISO() && <Dias dias={diasEntre(s.data, hojeISO())} />}</> : "-",
+      },
+      { id: "coletado", titulo: "Coletado em", valor: l => l.s?.coletadoEm, descPrimeiro: true, classe: "text-xs text-muted-foreground", celula: ({ s }) => (s?.coletadoEm ? new Date(s.coletadoEm).toLocaleString("pt-BR") : "-") },
+      { id: "conteudo", titulo: "Conteúdo", valor: l => contagem[l.f], classe: "text-xs" },
+      {
+        id: "atualizar", titulo: "Atualizar", valor: () => null,
+        celula: ({ f }) => (
+          <div className="flex flex-wrap items-center gap-2">
+            <BotaoAtualizar tarefa={f} compacto titulo="Direto, sem o Claude: o serviço inteiro do sistema" />
+            <EstadoExecucao tarefa={f} />
+          </div>
+        ),
+      },
+    ]
+  }, [snaps])
+  return <Tabela id="integracoes-fontes" nome="Fontes" linhas={linhas} colunas={colunas} chave={l => l.f} />
 }
 
 /** Barra das abas da Integrações: mesmo visual das abas do projeto; rola de lado no celular; setas ← → andam. */

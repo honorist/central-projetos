@@ -113,6 +113,10 @@ export function seloSituacao(z: ZeevItem): { texto: string; tom: "andamento" | "
   return { texto: z.situacao || "Finalizada", tom: /cancel|reprov|falta/i.test(z.situacao ?? "") ? "perigo" : "ok" }
 }
 
+/** Tudo o que a busca da aba Zeev procura numa solicitação (a tabela padrão usa o mesmo texto na coluna Nº). */
+export const textoDaBusca = (z: ZeevItem) => [z.id, z.processo, z.titulo, z.etapa, z.comQuem, z.rc, z.pep, z.descritivo, z.empresa, ...Object.values(z.dados ?? {}),
+  ...(z.formulario ?? []).flatMap(b => b.campos.map(c => c.valor))].map(x => String(x ?? "")).join(" ")
+
 export function filtrar(lista: ZeevItem[], { texto = "", processo = "", situacao = "todas" as FiltroSituacao, soCompras = false, grupo = undefined as GrupoZeev | undefined } = {}) {
   const t = texto.trim().toLowerCase()
   return lista
@@ -120,8 +124,7 @@ export function filtrar(lista: ZeevItem[], { texto = "", processo = "", situacao
     .filter(z => !grupo || grupoDe(z) === grupo)
     .filter(z => situacao === "todas" || (situacao === "andamento" ? z.aberta !== false : finalizada(z)))
     .filter(z => !soCompras || ehCompra(z))
-    .filter(z => !t || [z.id, z.processo, z.titulo, z.etapa, z.comQuem, z.rc, z.pep, z.descritivo, z.empresa, ...Object.values(z.dados ?? {}),
-      ...(z.formulario ?? []).flatMap(b => b.campos.map(c => c.valor))].some(x => String(x ?? "").toLowerCase().includes(t)))
+    .filter(z => !t || textoDaBusca(z).toLowerCase().includes(t))
     .sort((a, b) => Number(b.id) - Number(a.id))
 }
 

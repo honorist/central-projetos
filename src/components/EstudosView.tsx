@@ -1,8 +1,8 @@
 // Estudos do EngV10 em que o usuário é consultor de engenharia: lista com
 // filtro por status e painel com os dados do site e atalho para o FAST.
 
-import { Fragment, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react"
-import { ArrowLeft, Copy, ExternalLink, Layers, Loader2, Search, Sparkles } from "lucide-react"
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react"
+import { ArrowLeft, Copy, ExternalLink, Layers, Loader2, Sparkles } from "lucide-react"
 import * as api from "@/lib/api"
 import { useLembrado } from "@/lib/lembrar"
 import { BotaoFixar } from "./PainelLateral"
@@ -17,6 +17,8 @@ import { abrirGestaoFel } from "@/lib/gestaoFel"
 import { cn } from "@/lib/utils"
 import { semEntidades } from "@/lib/texto"
 import { Pilula, Secao, ValorUsd, Vazio } from "./comum"
+import { Tabela } from "./tabela/Tabela"
+import type { ColunaTabela } from "@/lib/tabela"
 import { TextoLegivel } from "./TextoLegivel"
 import { LinkProjeto } from "./Links"
 import { Trilha } from "./Trilha"
@@ -44,42 +46,21 @@ async function abrirNoSite(f: Fast) {
   window.open(urlEngv10(), "_blank", "noreferrer")
 }
 
-type Coluna = "numero" | "titulo" | "status" | "area" | "responsavel" | "nota" | "atualizadoEm"
-
-function ordenar(lista: Fast[], { col, desc }: { col: Coluna; desc: boolean }) {
-  const valor = (f: Fast) => f[col] ?? (col === "nota" || col === "numero" ? -1 : "")
-  return [...lista].sort((a, b) => {
-    const x = valor(a), y = valor(b)
-    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "pt-BR")
-    return (desc ? -c : c) || b.numero - a.numero
-  })
-}
-
 export function EstudosView({ numero }: { numero?: string }) {
   const { snaps, projetos } = useCentral(useShallow(s => ({ snaps: s.snaps, projetos: s.projetos })))
-  const [texto, setTexto] = useLembrado("estudos-texto", "")
+  // os cartões por status continuam filtrando a lista; busca, ordem, agrupar e filtro por coluna agora são da tabela padrão
   const [status, setStatus] = useLembrado("estudos-status", "")
-  const [ordem, setOrdemGuardada] = useLembrado<{ col: Coluna; desc: boolean }>("estudos-ordem", { col: "nota", desc: true })
-  const setOrdem = (f: (o: { col: Coluna; desc: boolean }) => { col: Coluna; desc: boolean }) => setOrdemGuardada(f(ordem))
-  const [agrupar, setAgrupar] = useLembrado("estudos-agrupar", false)
   // coletas antigas gravaram o texto com entidades HTML (opera&ccedil;&atilde;o): limpa na leitura
   const fasts = useMemo(() => (snaps.engv10?.fasts ?? []).map(f => ({
     ...f, titulo: semEntidades(f.titulo), descricao: f.descricao && semEntidades(f.descricao), area: f.area && semEntidades(f.area),
     campos: f.campos && Object.fromEntries(Object.entries(f.campos).map(([k, v]) => [semEntidades(k), semEntidades(v)])),
     businessCase: f.businessCase && { ...f.businessCase, secoes: f.businessCase.secoes.map(s => ({ ...s, titulo: semEntidades(s.titulo), texto: semEntidades(s.texto) })) },
   })), [snaps.engv10])
-  const statusLista = useMemo(() => [...new Set(fasts.map(f => f.status).filter(Boolean) as string[])].sort(), [fasts])
-  // filtro e ordenação só quando algo muda; a busca espera a digitação assentar
-  const textoAdiado = useDeferredValue(texto)
-  const lista = useMemo(() => {
-    const t = textoAdiado.toLowerCase().trim()
-    return ordenar(
-      fasts
-        .filter(f => !status || f.status === status)
-        .filter(f => !t || [String(f.numero), f.titulo, f.area, f.responsavel, f.descricao].some(x => x?.toLowerCase().includes(t))),
-      ordem,
-    )
-  }, [fasts, status, textoAdiado, ordem])
+  // a mais nova (maior número) primeiro: é o desempate da ordem por GUT, porque a tabela mantém a ordem de entrada nos empates
+  const lista = useMemo(() => fasts.filter(f => !status || f.status === status).sort((a, b) => b.numero - a.numero), [fasts, status])
+  // FAST -> projeto ativo da Central ligado a ele (o mesmo vínculo do detalhe)
+  const projetoDoFast = useMemo(() => new Map(projetos.filter(p => p.fast !== undefined).map(p => [p.fast as number, p.id])), [projetos])
+  const cols = useMemo(() => colunasEstudos(projetoDoFast), [projetoDoFast])
 
   if (!snaps.engv10) return <Vazio>Ainda não há coleta do EngV10. Use Atualizar em Configurar.</Vazio>
 
@@ -89,18 +70,8 @@ export function EstudosView({ numero }: { numero?: string }) {
     return <DetalheFast f={aberto} projetoId={projetos.find(p => p.fast === aberto.numero)?.id} />
   }
 
-  // FAST -> projeto ativo da Central ligado a ele (o mesmo vínculo do detalhe)
-  const projetoDoFast = new Map(projetos.filter(p => p.fast !== undefined).map(p => [p.fast as (typeof fasts)[number]["numero"], p.id]))
   const porStatus = new Map<string, number>()
   fasts.forEach(f => porStatus.set(f.status ?? "-", (porStatus.get(f.status ?? "-") ?? 0) + 1))
-  const grupos = agrupar
-    ? statusLista.concat(lista.some(f => !f.status) ? ["-"] : []).map(s => ({ s, itens: lista.filter(f => (f.status ?? "-") === s) })).filter(g => g.itens.length)
-    : [{ s: "", itens: lista }]
-  const cab = (col: Coluna, rotulo: string, extra = "") => (
-    <th className={cn("cursor-pointer select-none py-2 hover:text-foreground", extra)} onClick={() => setOrdem(o => ({ col, desc: o.col === col ? !o.desc : col === "nota" || col === "atualizadoEm" }))}>
-      {rotulo}{ordem.col === col && <span className="ml-0.5">{ordem.desc ? "▼" : "▲"}</span>}
-    </th>
-  )
 
   return (
     <div className="space-y-4">
@@ -113,54 +84,35 @@ export function EstudosView({ numero }: { numero?: string }) {
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
-          <Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" />
-          <input className="h-8 w-72 rounded-md border bg-card pl-8 pr-2 text-sm" placeholder="Buscar número, título, área" value={texto} onChange={e => setTexto(e.target.value)} />
-        </div>
-        <select aria-label="Filtrar por status" className="h-8 rounded-md border bg-card px-2 text-sm" value={status} onChange={e => setStatus(e.target.value)}>
-          <option value="">Todos os status</option>
-          {statusLista.map(s => <option key={s} value={s}>{s}</option>)}
-        </select>
-        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
-          <input type="checkbox" checked={agrupar} onChange={e => setAgrupar(e.target.checked)} /> agrupar por status
-        </label>
-        <p className="ml-auto text-xs text-muted-foreground">{lista.length} de {fasts.length} estudos · EngV10 de {data(snaps.engv10.data)} · clique no título da coluna para ordenar</p>
-      </div>
-      {!lista.length ? <Vazio>Nenhum estudo com esses filtros.</Vazio> : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full text-sm">
-            <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <tr>{cab("numero", "FAST", "px-3")}{cab("titulo", "Título")}{cab("status", "Status")}{cab("area", "Área")}{cab("responsavel", "Gerente / responsável")}{cab("nota", "GUT", "text-center")}{cab("atualizadoEm", "Atualizado")}<th /></tr>
-            </thead>
-            {grupos.map(g => (
-            <tbody key={g.s || "_todos"} className="cp-cascata">
-              {agrupar && (
-                <tr className="bg-muted/60"><td colSpan={8} className="px-3 py-1.5">
-                  <Pilula texto={g.s} className={COR_STATUS[g.s]} /><span className="ml-2 text-xs text-muted-foreground">{g.itens.length}</span>
-                </td></tr>
-              )}
-              {g.itens.map(f => (
-                <tr key={f.numero} data-linha tabIndex={0} className="cursor-pointer border-t hover:bg-muted/60 focus:bg-muted/60 focus:outline-none" onClick={() => ir(`/estudos/${f.numero}`)} onKeyDown={e => e.key === "Enter" && ir(`/estudos/${f.numero}`)}>
-                  <td className="px-3 py-1.5 font-mono text-xs font-bold">#{f.numero}</td>
-                  <td className="max-w-md font-semibold">{f.titulo}{projetoDoFast.get(f.numero) && <LinkProjeto id={projetoDoFast.get(f.numero)!} className="ml-2 whitespace-nowrap rounded bg-secondary px-1.5 py-0.5 text-2xs font-semibold text-[var(--marca-verde-escuro)]" />}</td>
-                  <td><Pilula texto={f.status} className={COR_STATUS[f.status ?? ""]} /></td>
-                  <td className="text-xs">{f.area ?? "-"}</td>
-                  <td className="text-xs">{f.responsavel ?? "-"}</td>
-                  <td className="text-center font-bold tabular-nums">{f.nota ?? "-"}</td>
-                  <td className="whitespace-nowrap text-xs">{data(f.atualizadoEm)}</td>
-                  <td className="pr-2 text-right" onClick={e => e.stopPropagation()}>
-                    <Button variant="ghost" size="sm" className="h-7" title="Abrir no EngV10" onClick={() => abrirNoSite(f)}><ExternalLink className="size-4" /></Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            ))}
-          </table>
-        </div>
-      )}
+      <p className="text-xs text-muted-foreground">{lista.length} de {fasts.length} estudos · EngV10 de {data(snaps.engv10.data)}</p>
+      <Tabela id="estudos" nome="Estudos (FASTs)" linhas={lista} colunas={cols} chave={f => String(f.numero)} ordemPadrao={{ col: "nota", desc: true }}
+        aoClicar={f => ir(`/estudos/${f.numero}`)} vazio="Nenhum estudo com esses filtros." />
     </div>
   )
+}
+
+/** Colunas da lista de estudos; projetoDoFast liga o FAST ao projeto da Central (selo ao lado do título). */
+function colunasEstudos(projetoDoFast: Map<number, string>): ColunaTabela<Fast>[] {
+  return [
+    {
+      // o número é um link de verdade; J, K e Enter andam pela linha (a tabela marca a linha, não o link)
+      id: "numero", titulo: "FAST", valor: f => f.numero, classe: "font-mono text-xs font-bold",
+      celula: f => <a href={`#/estudos/${f.numero}`} className="hover:text-primary hover:underline">#{f.numero}</a>,
+    },
+    {
+      id: "titulo", titulo: "Título", valor: f => f.titulo, busca: f => `${f.titulo} ${f.descricao ?? ""}`, classe: "max-w-md font-semibold",
+      celula: f => <>{f.titulo}{projetoDoFast.get(f.numero) && <LinkProjeto id={projetoDoFast.get(f.numero)!} className="ml-2 whitespace-nowrap rounded bg-secondary px-1.5 py-0.5 text-2xs font-semibold text-[var(--marca-verde-escuro)]" />}</>,
+    },
+    { id: "status", titulo: "Status", valor: f => f.status ?? null, filtro: true, agrupavel: true, celula: f => <Pilula texto={f.status} className={COR_STATUS[f.status ?? ""]} /> },
+    { id: "area", titulo: "Área", valor: f => f.area ?? null, filtro: true, agrupavel: true, classe: "text-xs" },
+    { id: "responsavel", titulo: "Gerente / responsável", valor: f => f.responsavel ?? null, filtro: true, agrupavel: true, classe: "text-xs" },
+    { id: "nota", titulo: "GUT", valor: f => f.nota ?? null, direita: true, descPrimeiro: true, classe: "font-bold" },
+    { id: "atualizadoEm", titulo: "Atualizado", valor: f => f.atualizadoEm?.slice(0, 10) ?? null, descPrimeiro: true, classe: "whitespace-nowrap text-xs", celula: f => data(f.atualizadoEm) },
+    {
+      id: "site", titulo: "EngV10", valor: () => null, semOrdem: true, semExcel: true, classe: "pr-2 text-right",
+      celula: f => <Button variant="ghost" size="sm" className="h-7" title="Abrir no EngV10" onClick={() => abrirNoSite(f)}><ExternalLink className="size-4" /></Button>,
+    },
+  ]
 }
 
 /**

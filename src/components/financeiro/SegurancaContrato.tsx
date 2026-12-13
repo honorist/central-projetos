@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { DialogEmail } from "../Cobranca"
 import { BotaoAtualizar } from "../Atualizar"
-import { BotaoExportar } from "../BotaoExportar"
+import type { ColunaTabela } from "@/lib/tabela"
+import { Tabela } from "../tabela/Tabela"
 
 const contar = (ps: RainbowPendencia[]) => ({
   vencido: ps.filter(p => p.nivel === "vencido").length,
@@ -92,17 +93,47 @@ export function SegurancaContrato({ contrato, rc, dias = 60, coletadoEm }: { con
   )
 }
 
+type LinhaColab = { chave: string; empresa: RainbowEmpresa; nome: string; funcao?: string; pendencias: RainbowPendencia[]; daEmpresa?: boolean }
+
+const docsTxt = (l: { pendencias: RainbowPendencia[] }) => (l.pendencias.length ? `${l.pendencias.length} pendente(s)` : "em dia")
+const docsBusca = (l: { pendencias: RainbowPendencia[] }) => l.pendencias.map(p => p.documento).join(" ")
+const celulaDocs = (l: { pendencias: RainbowPendencia[] }) => (l.pendencias.length
+  ? <ul className="space-y-0.5">{l.pendencias.map((p, i) => <LinhaDoc key={i} p={p} />)}</ul>
+  : <span className="text-[var(--marca-verde-escuro)]">em dia</span>)
+const docsExcel = (l: { pendencias: RainbowPendencia[] }) => l.pendencias.map(p => p.documento).join("; ")
+
+const COLUNAS_COLAB: ColunaTabela<LinhaColab>[] = [
+  {
+    id: "empresa", titulo: "Empresa", valor: l => l.empresa.nome, filtro: true, agrupavel: true, classe: "py-1 pr-2",
+    celula: l => (
+      <>
+        <span className="font-medium">{l.empresa.nome}</span>
+        <span className={cn("ml-1 rounded px-1 text-[9px] font-bold uppercase", l.empresa.papel === "principal" ? "bg-[var(--green-100)] text-[var(--green-900)]" : "bg-secondary text-muted-foreground")}>
+          {l.empresa.papel === "principal" ? "contratada" : "sub"}
+        </span>
+      </>
+    ),
+  },
+  {
+    id: "colaborador", titulo: "Colaborador", valor: l => l.nome, classe: "pr-2",
+    celula: l => <span className={cn(l.daEmpresa ? "italic text-muted-foreground" : "font-medium")}>{l.nome}</span>,
+  },
+  { id: "funcao", titulo: "Função", valor: l => l.funcao ?? null, filtro: true, agrupavel: true, classe: "pr-2 text-muted-foreground" },
+  {
+    id: "vinculo", titulo: "Vínculo", valor: l => (l.daEmpresa ? null : l.empresa.papel === "principal" ? "próprio" : "terceirizado"), filtro: true, classe: "pr-2 text-muted-foreground",
+  },
+  { id: "documentos", titulo: "Documentos", valor: docsTxt, busca: docsBusca, exportar: docsExcel, filtro: true, celula: celulaDocs },
+  { id: "xCnpj", titulo: "CNPJ", valor: l => l.empresa.cnpj ?? null, soExcel: true },
+  { id: "xPendencias", titulo: "Pendências", valor: l => l.pendencias.length, soExcel: true },
+]
+
 /**
  * Todos os colaboradores do contrato numa tabela só (contratada e subcontratadas), com os
  * documentos pendentes de cada um e os da própria empresa: tudo à vista, sem abrir empresa por empresa.
  */
 function TodosColaboradores({ empresas }: { empresas: RainbowEmpresa[] }) {
-  const [busca, setBusca] = useState("")
   const [soPendentes, setSoPendentes] = useState(false)
-  const sem = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
-  const palavras = sem(busca).split(/\s+/).filter(Boolean)
-  type Linha = { chave: string; empresa: RainbowEmpresa; nome: string; funcao?: string; pendencias: RainbowPendencia[]; daEmpresa?: boolean }
-  const linhas: Linha[] = empresas.flatMap(e => {
+  const linhas: LinhaColab[] = empresas.flatMap(e => {
     const docsEmpresa = e.pendencias.filter(p => p.tipo === "Empresa")
     const porNome = (nome: string) => e.pendencias.filter(p => p.prestador === nome)
     const fora = [...new Set(e.pendencias.flatMap(p => (p.prestador && !e.prestadores.some(f => f.nome === p.prestador) ? [p.prestador] : [])))]
@@ -112,50 +143,24 @@ function TodosColaboradores({ empresas }: { empresas: RainbowEmpresa[] }) {
       ...fora.map(nome => ({ chave: `${e.cnpj}|${nome}`, empresa: e, nome, pendencias: porNome(nome) })),
     ]
   })
-  const mostradas = linhas.filter(l => (!soPendentes || l.pendencias.length) &&
-    palavras.every(w => sem([l.nome, l.funcao, l.empresa.nome, ...l.pendencias.map(p => p.documento)].filter(Boolean).join(" ")).includes(w)))
+  const mostradas = linhas.filter(l => !soPendentes || l.pendencias.length)
   const semNinguem = empresas.filter(e => !e.prestadores.length && !e.pendencias.length && !e.listaParcial)
   const parciais = empresas.filter(e => e.listaParcial)
+  // este controle muda quais linhas entram; fora da tabela também, para não sumir quando a lista fica vazia
+  const controles = (
+    <>
+      <label className="flex cursor-pointer items-center gap-1.5 text-xs">
+        <input type="checkbox" className="size-3.5 accent-[var(--marca-verde-escuro)]" checked={soPendentes} onChange={e => setSoPendentes(e.target.checked)} />Só com pendência
+      </label>
+      <span className="text-xs text-muted-foreground">{mostradas.filter(l => !l.daEmpresa).length} colaborador(es)</span>
+    </>
+  )
   return (
     <div className="text-xs">
-      <div className="flex flex-wrap items-center gap-3">
-        <input className="h-7 min-w-56 flex-1 rounded-md border bg-background px-2" placeholder="Buscar colaborador, função, empresa ou documento…" value={busca} onChange={e => setBusca(e.target.value)} />
-        <label className="flex cursor-pointer items-center gap-1.5">
-          <input type="checkbox" className="size-3.5 accent-[var(--marca-verde-escuro)]" checked={soPendentes} onChange={e => setSoPendentes(e.target.checked)} />Só com pendência
-        </label>
-        <span className="text-muted-foreground">{mostradas.filter(l => !l.daEmpresa).length} colaborador(es)</span>
-        <BotaoExportar nome="Colaboradores do contrato" className="ml-auto h-6 text-xs" linhas={mostradas} colunas={[
-          { titulo: "Empresa", valor: l => l.empresa.nome }, { titulo: "CNPJ", valor: l => l.empresa.cnpj }, { titulo: "Colaborador", valor: l => l.nome },
-          { titulo: "Função", valor: l => l.funcao }, { titulo: "Pendências", valor: l => l.pendencias.length }, { titulo: "Documentos pendentes", valor: l => l.pendencias.map(p => p.documento) },
-        ]} />
-      </div>
-      {mostradas.length ? (
-        <div className="overflow-x-auto">
-        <table className="mt-2 w-full">
-          <thead className="text-left text-3xs uppercase text-muted-foreground">
-            <tr><th className="py-0.5">Empresa</th><th>Colaborador</th><th>Função</th><th>Vínculo</th><th>Documentos</th></tr>
-          </thead>
-          <tbody>
-            {mostradas.map(l => (
-              <tr key={l.chave} className={cn("border-t align-top", l.pendencias.some(p => p.nivel !== "avencer") && "bg-[var(--selo-perigo-fundo)]/40")}>
-                <td className="py-1 pr-2">
-                  <span className="font-medium">{l.empresa.nome}</span>
-                  <span className={cn("ml-1 rounded px-1 text-[9px] font-bold uppercase", l.empresa.papel === "principal" ? "bg-[var(--green-100)] text-[var(--green-900)]" : "bg-secondary text-muted-foreground")}>
-                    {l.empresa.papel === "principal" ? "contratada" : "sub"}
-                  </span>
-                </td>
-                <td className={cn("pr-2", l.daEmpresa ? "italic text-muted-foreground" : "font-medium")}>{l.nome}</td>
-                <td className="pr-2 text-muted-foreground">{l.funcao ?? "-"}</td>
-                <td className="pr-2 text-muted-foreground">{l.daEmpresa ? "-" : l.empresa.papel === "principal" ? "próprio" : "terceirizado"}</td>
-                <td>{l.pendencias.length
-                  ? <ul className="space-y-0.5">{l.pendencias.map((p, i) => <LinhaDoc key={i} p={p} />)}</ul>
-                  : <span className="text-[var(--marca-verde-escuro)]">em dia</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-      ) : <p className="mt-2 text-muted-foreground">Nenhum colaborador{soPendentes ? " com pendência" : ""}{busca ? ` com "${busca}"` : ""}.</p>}
+      {mostradas.length
+        ? <Tabela id="seguranca-colaboradores" nome="Colaboradores do contrato" linhas={mostradas} colunas={COLUNAS_COLAB} chave={l => l.chave}
+            classeLinha={l => (l.pendencias.some(p => p.nivel !== "avencer") ? "bg-[var(--selo-perigo-fundo)]/40" : undefined)} extras={controles} />
+        : <div className="flex flex-wrap items-center gap-3">{controles}<span className="text-muted-foreground">Nenhum colaborador{soPendentes ? " com pendência" : ""}.</span></div>}
       {semNinguem.length > 0 && <p className="mt-1 text-2xs text-muted-foreground">Sem colaborador cadastrado: {semNinguem.map(e => e.nome).join(", ")}.</p>}
       {parciais.map(e => (
         <p key={e.cnpj} className="mt-1 text-2xs text-[#8A6100]">
@@ -165,6 +170,15 @@ function TodosColaboradores({ empresas }: { empresas: RainbowEmpresa[] }) {
     </div>
   )
 }
+
+type LinhaPrestador = { nome: string; funcao?: string; papel: RainbowEmpresa["papel"]; pendencias: RainbowPendencia[] }
+
+const COLUNAS_PRESTADOR: ColunaTabela<LinhaPrestador>[] = [
+  { id: "nome", titulo: "Nome", valor: l => l.nome, classe: "py-1 font-medium" },
+  { id: "funcao", titulo: "Função", valor: l => l.funcao ?? null, filtro: true, classe: "text-muted-foreground" },
+  { id: "vinculo", titulo: "Vínculo", valor: l => (l.papel === "principal" ? "próprio" : "terceirizado"), filtro: true, classe: "text-muted-foreground" },
+  { id: "pendentes", titulo: "Documentos pendentes", valor: docsTxt, busca: docsBusca, exportar: docsExcel, filtro: true, celula: celulaDocs },
+]
 
 function Empresa({ e }: { e: RainbowEmpresa }) {
   const [aberto, setAberto] = useState(e.pendencias.length > 0)
@@ -176,7 +190,8 @@ function Empresa({ e }: { e: RainbowEmpresa }) {
   const prestadores = verTodos ? e.prestadores : e.prestadores.filter(f => f.pendente)
   // pendência de prestador que não veio na lista (ex.: desligado com documento pendente) também aparece
   const fora = [...porPrestador.keys()].filter(nome => !e.prestadores.some(f => f.nome === nome))
-  const linhas = [...prestadores.map(f => ({ nome: f.nome, funcao: f.funcao })), ...fora.map(nome => ({ nome, funcao: undefined }))]
+  const linhas: LinhaPrestador[] = [...prestadores.map(f => ({ nome: f.nome, funcao: f.funcao })), ...fora.map(nome => ({ nome, funcao: undefined }))]
+    .map(f => ({ ...f, papel: e.papel, pendencias: porPrestador.get(f.nome) ?? [] }))
   return (
     <div className={cn("rounded-md border bg-background p-2", e.pendencias.some(p => p.nivel !== "avencer") && "border-[#E8A1A4]")}>
       <div className="flex flex-wrap items-center gap-2">
@@ -214,22 +229,8 @@ function Empresa({ e }: { e: RainbowEmpresa }) {
               )}
             </div>
             {linhas.length ? (
-              <div className="overflow-x-auto">
-              <table className="mt-1 w-full">
-                <thead className="text-left text-3xs uppercase text-muted-foreground"><tr><th className="py-0.5">Nome</th><th>Função</th><th>Vínculo</th><th>Documentos pendentes</th></tr></thead>
-                <tbody>
-                  {linhas.map(f => (
-                    <tr key={f.nome} className="border-t align-top">
-                      <td className="py-1 font-medium">{f.nome}</td>
-                      <td className="text-muted-foreground">{f.funcao ?? "-"}</td>
-                      <td className="text-muted-foreground">{e.papel === "principal" ? "próprio" : "terceirizado"}</td>
-                      <td>{porPrestador.get(f.nome)?.length
-                        ? <ul className="space-y-0.5">{porPrestador.get(f.nome)!.map((p, i) => <LinhaDoc key={i} p={p} />)}</ul>
-                        : <span className="text-[var(--marca-verde-escuro)]">em dia</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="mt-1">
+                <Tabela id="seguranca-prestadores" nome={`Prestadores ${e.nome}`} linhas={linhas} colunas={COLUNAS_PRESTADOR} chave={f => f.nome} />
               </div>
             ) : <p className="mt-1 text-muted-foreground">Nenhum prestador com documento pendente.</p>}
           </div>

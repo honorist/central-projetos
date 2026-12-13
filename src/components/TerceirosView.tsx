@@ -3,7 +3,7 @@
 // Topo: os números; depois um cartão por contrato e o que vence primeiro; embaixo a busca em todos
 // os contratos. Clicar num contrato abre o detalhe dele (empresas, cobrança da contratada).
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { ArrowLeft, HardHat, Trash2 } from "lucide-react"
 import { Trilha } from "./Trilha"
 import { apagarConsultaRainbow, consultarRainbow, consultasRainbow, rainbowAvulsos, rainbowExcluidos, salvarRainbowAvulsos, salvarRainbowExcluidos, type ConsultaRainbow, type ContratoAcompanhado, type DocPessoaRainbow, type PessoaRainbow } from "@/lib/api"
@@ -13,11 +13,12 @@ import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
 import { ir } from "@/lib/rota"
 import { cn } from "@/lib/utils"
-import { linhasPessoas, proximosVencimentos, resumoContrato, resumoTerceiros } from "@/lib/terceiros"
+import { linhasPessoas, proximosVencimentos, resumoContrato, resumoTerceiros, type LinhaPessoa, type Vencimento } from "@/lib/terceiros"
+import type { ColunaTabela } from "@/lib/tabela"
 import type { RainbowContrato, SnapshotRainbow, SnapshotSap } from "@/lib/tipos"
 import { Kpi, Secao, Vazio } from "./comum"
 import { BotaoAtualizar, EstadoExecucao } from "./Atualizar"
-import { BotaoExportar } from "./BotaoExportar"
+import { Tabela } from "./tabela/Tabela"
 import { LinhaDoc, SegurancaContrato, Selo } from "./financeiro/SegurancaContrato"
 
 const nomeDoContrato = (rc: RainbowContrato, sap?: SnapshotSap | null) =>
@@ -122,44 +123,38 @@ function CartaoContrato({ rc, nome, ativo }: { rc: RainbowContrato; nome: string
   )
 }
 
+type LinhaVenc = Vencimento & { k: string }
+const quandoVence = (d?: number) => (d === undefined ? "-" : d < 0 ? `há ${-d} d` : d === 0 ? "hoje" : `em ${d} d`)
+
+const COLUNAS_VENCE: ColunaTabela<LinhaVenc>[] = [
+  {
+    id: "quando", titulo: "Quando", valor: v => v.pendencia.dias ?? null, classe: "whitespace-nowrap text-xs font-semibold tabular-nums",
+    celula: v => <span className={v.pendencia.nivel === "vencido" ? "text-[var(--selo-perigo-texto)]" : "text-[#8A6100]"} title={v.pendencia.validade ? `validade ${v.pendencia.validade}` : undefined}>{quandoVence(v.pendencia.dias)}</span>,
+  },
+  { id: "documento", titulo: "Documento", valor: v => v.pendencia.documento ?? null, filtro: true, classe: "text-xs" },
+  {
+    id: "quem", titulo: "Quem", valor: v => (v.quem !== v.empresa.nome ? `${v.quem} (${v.empresa.nome})` : v.quem), classe: "text-xs text-muted-foreground",
+  },
+  {
+    id: "contrato", titulo: "Contrato", valor: v => v.contrato, filtro: true, agrupavel: true, classe: "text-xs",
+    celula: v => <button type="button" className="font-mono hover:underline" onClick={() => ir(`/terceiros/${v.contrato}`)}>{v.contrato}</button>,
+  },
+]
+
 /**
- * O que vence primeiro, compacto (pedido do usuário: o quadro estava grande demais): uma linha por
- * documento, com quando, documento, quem e contrato; o texto cortado aparece inteiro ao passar o mouse.
- * Mostra 6; "ver mais" abre o resto ali mesmo.
+ * O que vence primeiro (pedido do usuário: o quadro estava grande demais): uma linha por documento, com quando,
+ * documento, quem e contrato. Mostra 6; "ver mais" abre o resto ali mesmo (a tabela padrão vale sobre as que entram).
  */
 function VencePrimeiro({ snap }: { snap: SnapshotRainbow }) {
   const [todos, setTodos] = useState(false)
-  const lista = proximosVencimentos(snap, 1000)
+  const lista = useMemo<LinhaVenc[]>(() => proximosVencimentos(snap, 1000).map((v, i) => ({ ...v, k: `${v.contrato}|${i}` })), [snap])
   const mostradas = todos ? lista : lista.slice(0, 6)
-  const quando = (d?: number) => (d === undefined ? "-" : d < 0 ? `há ${-d} d` : d === 0 ? "hoje" : `em ${d} d`)
   return (
     <Secao titulo="O que vence primeiro" acao={lista.length > 6 ? (
       <button type="button" className="text-xs text-primary hover:underline" onClick={() => setTodos(v => !v)}>{todos ? "mostrar menos" : `ver mais (${lista.length - 6})`}</button>
     ) : undefined}>
-      {lista.length ? (
-        <div className="overflow-x-auto">
-        <table className="w-full table-fixed text-xs">
-          <thead className="text-left text-3xs uppercase text-muted-foreground">
-            <tr><th className="w-16 py-0.5">Quando</th><th>Documento</th><th className="w-[30%]">Quem</th><th className="w-24">Contrato</th></tr>
-          </thead>
-          <tbody>
-            {mostradas.map((v, i) => {
-              const vencido = v.pendencia.nivel === "vencido"
-              const quem = v.quem !== v.empresa.nome ? `${v.quem} (${v.empresa.nome})` : v.quem
-              return (
-                <tr key={i} className="border-t">
-                  <td className={cn("whitespace-nowrap py-1 font-semibold tabular-nums", vencido ? "text-[var(--selo-perigo-texto)]" : "text-[#8A6100]")}
-                    title={v.pendencia.validade ? `validade ${v.pendencia.validade}` : undefined}>{quando(v.pendencia.dias)}</td>
-                  <td className="truncate pr-2" title={v.pendencia.documento}>{v.pendencia.documento}</td>
-                  <td className="truncate pr-2 text-muted-foreground" title={quem}>{quem}</td>
-                  <td><button type="button" className="font-mono hover:underline" onClick={() => ir(`/terceiros/${v.contrato}`)}>{v.contrato}</button></td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-        </div>
-      ) : <p className="text-sm text-muted-foreground">Nenhum documento vencido ou a vencer.</p>}
+      {/* a lista já vem dos vencidos para os a vencer: sem ordemPadrao, para manter essa ordem */}
+      <Tabela id="terceiros-vence-primeiro" nome="O que vence primeiro" linhas={mostradas} colunas={COLUNAS_VENCE} chave={v => v.k} vazio="Nenhum documento vencido ou a vencer." />
     </Secao>
   )
 }
@@ -240,66 +235,59 @@ function LinhaContrato({ excluir, atualizar, children }: { excluir?: () => void;
   )
 }
 
-/** Todas as pessoas de todos os contratos: busca, filtro por contrato e "só com pendência". */
+const COLUNAS_PESSOAS: ColunaTabela<LinhaPessoa>[] = [
+  {
+    id: "pessoa", titulo: "Pessoa", valor: l => l.nome, classe: "text-xs",
+    celula: l => <span className={l.daEmpresa ? "italic text-muted-foreground" : "font-medium"}>{l.nome}</span>,
+  },
+  { id: "funcao", titulo: "Função", valor: l => l.funcao ?? null, filtro: true, agrupavel: true, classe: "text-xs text-muted-foreground" },
+  {
+    id: "empresa", titulo: "Empresa", valor: l => l.empresa.nome, busca: l => [l.empresa.nome, l.empresa.cnpj, ...(l.empresa.viaPedido ?? [])].filter(Boolean).join(" "), filtro: true, agrupavel: true, classe: "text-xs",
+    celula: l => (
+      <>
+        {l.empresa.nome}
+        <span className={cn("ml-1 rounded px-1 text-[9px] font-bold uppercase", l.empresa.papel === "principal" ? "bg-[var(--green-100)] text-[var(--green-900)]" : "bg-secondary text-muted-foreground")}>
+          {l.empresa.papel === "principal" ? "contratada" : "sub"}
+        </span>
+        {l.empresa.viaPedido?.length ? <span className="ml-1 text-3xs text-[#8A6100]">via pedido {l.empresa.viaPedido.join(", ")}</span> : null}
+      </>
+    ),
+  },
+  {
+    id: "contrato", titulo: "Contrato", valor: l => l.contrato, filtro: true, agrupavel: true, classe: "text-xs",
+    celula: l => <button type="button" className="font-mono hover:underline" onClick={() => ir(`/terceiros/${l.contrato}`)}>{l.contrato}</button>,
+  },
+  {
+    // o valor é o que vai para a busca e o Excel (os documentos pendentes); a célula mostra o selo de cada um
+    id: "documentos", titulo: "Documentos", valor: l => (l.pendencias.length ? l.pendencias.map(p => p.documento).join("; ") : "em dia"), classe: "text-xs",
+    celula: l => l.pendencias.length
+      ? <ul className="space-y-0.5">{l.pendencias.map((p, i) => <LinhaDoc key={i} p={p} />)}</ul>
+      : <span className="text-[var(--marca-verde-escuro)]">em dia</span>,
+  },
+  { id: "xCnpj", titulo: "CNPJ", valor: l => l.empresa.cnpj ?? null, soExcel: true },
+  { id: "xPendencias", titulo: "Pendências", valor: l => l.pendencias.length, soExcel: true },
+]
+
+/** Todas as pessoas de todos os contratos: tabela padrão, com "só com pendência" ao lado. */
 function TodasAsPessoas() {
   const { snaps } = useCentral(useShallow(s => ({ snaps: s.snaps })))
-  const [busca, setBusca] = useState("")
   const [soPendentes, setSoPendentes] = useState(false)
-  const [filtroContrato, setFiltroContrato] = useState("")
-  const sem = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
-  const palavras = sem(busca).split(/\s+/).filter(Boolean)
-  const linhas = linhasPessoas(snaps.rainbow)
-  const mostradas = linhas.filter(l => (!filtroContrato || l.contrato === filtroContrato) && (!soPendentes || l.pendencias.length) &&
-    palavras.every(w => sem([l.nome, l.funcao, l.empresa.nome, l.contrato, ...l.pendencias.map(p => p.documento)].filter(Boolean).join(" ")).includes(w)))
-  const contratos = (snaps.rainbow?.contratos ?? []).filter(c => c.encontrado)
+  const [naTela, setNaTela] = useState<LinhaPessoa[] | null>(null)
+  const linhas = useMemo(() => linhasPessoas(snaps.rainbow), [snaps.rainbow])
+  const lista = useMemo(() => (soPendentes ? linhas.filter(l => l.pendencias.length) : linhas), [linhas, soPendentes])
+  const extras = (
+    <>
+      <label className="flex cursor-pointer items-center gap-1.5 text-xs">
+        <input type="checkbox" className="size-3.5 accent-[var(--marca-verde-escuro)]" checked={soPendentes} onChange={e => setSoPendentes(e.target.checked)} />Só com pendência
+      </label>
+      <span className="text-xs text-muted-foreground">{(naTela ?? lista).filter(l => !l.daEmpresa).length} pessoa(s)</span>
+    </>
+  )
   return (
     <Secao titulo="Todas as pessoas">
-      <div className="text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <input className="h-8 min-w-64 flex-1 rounded-md border bg-background px-2 text-sm" placeholder="Buscar pessoa, função, empresa, contrato ou documento…" value={busca} onChange={e => setBusca(e.target.value)} />
-          <select className="h-8 rounded-md border bg-background px-2" value={filtroContrato} onChange={e => setFiltroContrato(e.target.value)} aria-label="Contrato">
-            <option value="">Todos os contratos</option>
-            {contratos.map(c => <option key={c.contrato} value={c.contrato}>{c.contrato} · {nomeDoContrato(c, snaps.sap)}</option>)}
-          </select>
-          <label className="flex cursor-pointer items-center gap-1.5">
-            <input type="checkbox" className="size-3.5 accent-[var(--marca-verde-escuro)]" checked={soPendentes} onChange={e => setSoPendentes(e.target.checked)} />Só com pendência
-          </label>
-          <span className="text-muted-foreground">{mostradas.filter(l => !l.daEmpresa).length} pessoa(s)</span>
-          <BotaoExportar nome="Terceiros - pessoas dos contratos" className="ml-auto h-7 text-xs" linhas={mostradas} colunas={[
-            { titulo: "Contrato", valor: l => l.contrato }, { titulo: "Empresa", valor: l => l.empresa.nome }, { titulo: "CNPJ", valor: l => l.empresa.cnpj },
-            { titulo: "Pessoa", valor: l => l.nome }, { titulo: "Função", valor: l => l.funcao }, { titulo: "Pendências", valor: l => l.pendencias.length },
-            { titulo: "Documentos pendentes", valor: l => l.pendencias.map(p => p.documento) },
-          ]} />
-        </div>
-        {mostradas.length ? (
-          <div className="overflow-x-auto">
-          <table className="mt-2 w-full">
-            <thead className="text-left text-3xs uppercase text-muted-foreground">
-              <tr><th className="py-0.5">Pessoa</th><th>Função</th><th>Empresa</th><th>Contrato</th><th>Documentos</th></tr>
-            </thead>
-            <tbody>
-              {mostradas.map(l => (
-                <tr key={l.chave} className={cn("border-t align-top", l.pendencias.some(p => p.nivel !== "avencer") && "bg-[var(--selo-perigo-fundo)]/40")}>
-                  <td className={cn("py-1 pr-2", l.daEmpresa ? "italic text-muted-foreground" : "font-medium")}>{l.nome}</td>
-                  <td className="pr-2 text-muted-foreground">{l.funcao ?? "-"}</td>
-                  <td className="pr-2">
-                    {l.empresa.nome}
-                    <span className={cn("ml-1 rounded px-1 text-[9px] font-bold uppercase", l.empresa.papel === "principal" ? "bg-[var(--green-100)] text-[var(--green-900)]" : "bg-secondary text-muted-foreground")}>
-                      {l.empresa.papel === "principal" ? "contratada" : "sub"}
-                    </span>
-                    {l.empresa.viaPedido?.length ? <span className="ml-1 text-3xs text-[#8A6100]">via pedido {l.empresa.viaPedido.join(", ")}</span> : null}
-                  </td>
-                  <td className="pr-2"><button type="button" className="font-mono hover:underline" onClick={() => ir(`/terceiros/${l.contrato}`)}>{l.contrato}</button></td>
-                  <td>{l.pendencias.length
-                    ? <ul className="space-y-0.5">{l.pendencias.map((p, i) => <LinhaDoc key={i} p={p} />)}</ul>
-                    : <span className="text-[var(--marca-verde-escuro)]">em dia</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        ) : <p className="mt-2 text-muted-foreground">Ninguém{soPendentes ? " com pendência" : ""}{busca ? ` com "${busca}"` : ""}.</p>}
-      </div>
+      <Tabela id="terceiros-pessoas" nome="Terceiros - pessoas dos contratos" linhas={lista} colunas={COLUNAS_PESSOAS} chave={l => l.chave}
+        classeLinha={l => (l.pendencias.some(p => p.nivel !== "avencer") ? "bg-[var(--selo-perigo-fundo)]/40" : undefined)}
+        extras={extras} aoFiltrar={setNaTela} vazio={soPendentes ? "Ninguém com pendência." : "Ninguém."} />
     </Secao>
   )
 }

@@ -16,7 +16,7 @@ import { useSerieSap } from "@/lib/useSerieSap"
 import { useCentral } from "@/store/useCentral"
 import { CurvaContrato } from "./CurvaContrato"
 import { DialogEmail } from "../Cobranca"
-import type { RainbowContrato, SapContrato, SapItemContrato, SnapshotRainbow } from "@/lib/tipos"
+import type { RainbowContrato, SapContrato, SapItemContrato, SnapshotRainbow, StatusPedido } from "@/lib/tipos"
 import { ResumoSegurancaContrato } from "./SegurancaContrato"
 import { SituacaoPedido } from "../SituacaoPedido"
 import { LinkPedido, LinkRc, LinkZeev } from "../Links"
@@ -24,7 +24,9 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Barra, Carregando, KpiUsd, Secao, ValorUsd, Vazio } from "../comum"
-import { dinheiroNaMoeda, textoUsd } from "@/lib/format"
+import { dinheiroNaMoeda, emUsd, textoUsd } from "@/lib/format"
+import type { ColunaTabela } from "@/lib/tabela"
+import { Tabela } from "../tabela/Tabela"
 import { VisoesSalvas } from "../VisoesSalvas"
 import { BotaoExportar } from "../BotaoExportar"
 import type { ColunaExport } from "@/lib/exportar"
@@ -92,6 +94,42 @@ function numerosDoContrato(c: SapContrato, valorDigitado?: number) {
   const realizado = r2(c.totalPedidos - c.aFornecer)
   const saldo = valorContrato !== undefined ? r2(valorContrato - c.totalPedidos) : undefined
   return { valorContrato, compromissado, realizado, saldo, pct: valorContrato && saldo !== undefined ? saldo / valorContrato : undefined }
+}
+
+/** Colunas dos pedidos de um contrato: dinheiro na moeda do contrato, em US$ com o R$ no mouse (30/11/2026). */
+function colunasTabelaPedidos(moeda: string, usdBrl: number | undefined, statusPedidos?: Record<string, StatusPedido>): ColunaTabela<PedidoLinha>[] {
+  const valor = (n: number | undefined, m = moeda) => (n === undefined ? "-" : <ValorUsd valor={n} moeda={m} usdBrl={usdBrl} />)
+  const dinheiro = (id: string, titulo: string, campo: (p: PedidoLinha) => number): ColunaTabela<PedidoLinha> => ({
+    id, titulo, valor: p => emUsd(campo(p), moeda, usdBrl) ?? campo(p), exportar: p => emUsd(campo(p), moeda, usdBrl), direita: true, descPrimeiro: true,
+    celula: p => (campo(p) ? valor(campo(p)) : "-"),
+    total: l => <ValorUsd valor={r2(l.reduce((s, p) => s + campo(p), 0))} moeda={moeda} usdBrl={usdBrl} />,
+  })
+  return [
+    { id: "pedido", titulo: "Pedido", valor: p => p.pedido, busca: p => [p.pedido, p.rc].filter(Boolean).join(" "), classe: "py-1 font-mono text-xs", celula: p => <LinkPedido pedido={p.pedido} /> },
+    { id: "data", titulo: "Data", valor: p => p.data ?? null, descPrimeiro: true, classe: "tabular-nums text-xs" },
+    {
+      // situação pela ME2N do contrato; o botão de cada pedido confere na ME23N
+      id: "situacao", titulo: "Situação", valor: p => statusPedidos?.[p.pedido]?.situacao ?? "não conferido", filtro: true, agrupavel: true, classe: "py-1 text-xs",
+      celula: p => <SituacaoPedido pedido={p.pedido} status={statusPedidos?.[p.pedido]} />,
+    },
+    {
+      id: "descricao", titulo: "O que é", valor: p => p.textoRc || p.descricao, busca: p => [p.textoRc, p.descricao, p.rc, ...p.itens.map(i => i.texto)].filter(Boolean).join(" "), classe: "max-w-xl text-xs",
+      celula: p => (
+        <>
+          {p.textoRc ? <p className="whitespace-pre-line font-medium">{p.textoRc}</p> : <p className="font-medium">{p.descricao}</p>}
+          {p.rc && <p className="text-2xs text-muted-foreground"><LinkRc rc={p.rc}>RC {p.rc}</LinkRc></p>}
+          {p.itens.length > 1 && (
+            <ul className="mt-0.5 text-2xs text-muted-foreground">
+              {p.itens.map(i => <li key={i.item} className={cn(i.eliminado && "line-through")}>{i.texto} · {valor(i.valor, i.moeda || moeda)}</li>)}
+            </ul>
+          )}
+        </>
+      ),
+    },
+    dinheiro("valor", "Valor", p => p.valor),
+    dinheiro("realizado", "Realizado", p => p.realizado),
+    dinheiro("compromissado", "Compromissado", p => p.compromissado),
+  ]
 }
 
 export function ContratosView({ contratos = [], rainbow }: { contratos?: SapContrato[]; rainbow?: SnapshotRainbow | null }) {
@@ -215,8 +253,8 @@ function Contrato({ c, n, rc, busca, soComSaldo, valorDigitado, mudarValor }: {
   const [aberto, setAberto] = useState(true)
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState("")
-  const [marcados, setMarcados] = useState<Set<string>>(new Set())
-  const [email, setEmail] = useState<ReturnType<typeof montarCobrancaMedicao> | null>(null)
+  // o e-mail de cobrança guarda também quantos pedidos foram marcados (vai no título da janela)
+  const [email, setEmail] = useState<{ base: ReturnType<typeof montarCobrancaMedicao>; n: number } | null>(null)
   const [aditivo, setAditivo] = useState<ReturnType<typeof montarPedidoAditivo> | null>(null)
   // curva de medição (uma coleta do SAP por ponto) e o alerta de contrato acabando
   const { dados: serie } = useSerieSap(useCentral(s => s.snaps.sap?.coletadoEm) ?? "")
@@ -231,19 +269,16 @@ function Contrato({ c, n, rc, busca, soComSaldo, valorDigitado, mudarValor }: {
   const valor = (n: number | undefined, m = moeda) => (n === undefined ? "-" : <ValorUsd valor={n} moeda={m} usdBrl={usdBrl} />)
   const valorTexto = (n: number) => textoUsd(dinheiroNaMoeda(n, moeda, usdBrl))
   const baixo = n.pct !== undefined && n.pct < 0.15
-  const todos = porPedido(c.itens)
+  const cols = useMemo(() => colunasTabelaPedidos(moeda, usdBrl, statusPedidos), [moeda, usdBrl, statusPedidos])
+  const todos = useMemo(() => porPedido(c.itens), [c.itens])
   const filtrando = !!busca || soComSaldo
-  const pedidos = todos.filter(p => passaFiltro(p, busca, soComSaldo))
+  const pedidos = useMemo(() => todos.filter(p => passaFiltro(p, busca, soComSaldo)), [todos, busca, soComSaldo])
   if (filtrando && !pedidos.length) return null
-  const comSaldo = pedidos.filter(temSaldo)
-  // "marcar todos" vale para os pedidos da lista mostrada (respeita a busca e o filtro de saldo)
-  const todosMarcados = pedidos.length > 0 && pedidos.every(p => marcados.has(p.pedido))
-  const algumMarcado = pedidos.some(p => marcados.has(p.pedido))
-  const alternar = (pedido: string) => setMarcados(m => { const x = new Set(m); if (x.has(pedido)) x.delete(pedido); else x.add(pedido); return x })
-  const cobrar = () => setEmail(montarCobrancaMedicao({
+  // cobrar a medição age nos pedidos marcados na tabela (a lista mostrada, com a busca e o filtro de saldo)
+  const cobrar = (marcados: PedidoLinha[]) => setEmail({ n: marcados.length, base: montarCobrancaMedicao({
     fornecedor: c.fornecedor || `Fornecedor ${c.fornecedorCodigo}`, contrato: c.contrato,
-    pedidos: todos.filter(p => marcados.has(p.pedido)).map(p => ({ pedido: p.pedido, rc: p.rc, data: p.data, descricao: p.textoRc ?? p.descricao, valor: p.valor, realizado: p.realizado, compromissado: p.compromissado })),
-  }))
+    pedidos: marcados.map(p => ({ pedido: p.pedido, rc: p.rc, data: p.data, descricao: p.textoRc ?? p.descricao, valor: p.valor, realizado: p.realizado, compromissado: p.compromissado })),
+  }) })
   return (
     <div className={cn("rounded-xl border bg-card p-4", baixo && "border-[#E8A1A4]")}>
       <div className="flex flex-wrap items-baseline gap-2">
@@ -315,61 +350,21 @@ function Contrato({ c, n, rc, busca, soComSaldo, valorDigitado, mudarValor }: {
             ? `Pedidos${soComSaldo ? " com saldo a medir" : ""}${busca ? ` com "${busca}"` : ""} (${pedidos.length} de ${todos.length}${soComSaldo ? ` · ${valorTexto(r2(pedidos.reduce((s, p) => s + p.compromissado, 0)))} a medir` : ""})`
             : `Todos os pedidos (${todos.length})`}
         </button>
-        {(aberto || filtrando) && comSaldo.length > 0 && (
-          <Button size="sm" variant="ghost" className="ml-auto h-7 text-xs" title="Marca os pedidos (da lista mostrada) que ainda têm saldo a medir"
-            onClick={() => setMarcados(new Set(comSaldo.map(p => p.pedido)))}>Marcar os com saldo a medir ({comSaldo.length})</Button>
-        )}
-        {marcados.size > 0 && (
-          <>
-            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setMarcados(new Set())}>Desmarcar</Button>
-            <Button size="sm" className="h-7 text-xs" onClick={cobrar}><Mail className="size-4" />Cobrar medição ({marcados.size})</Button>
-          </>
-        )}
       </div>
       {aditivo && (
         <DialogEmail titulo="Email: aditivo do contrato" descricao={`${c.fornecedor || c.fornecedorCodigo} · contrato ${c.contrato}`} base={aditivo} onFechar={() => setAditivo(null)} />
       )}
       {email && (
-        <DialogEmail titulo="Email: o serviço será medido por completo?" descricao={`${c.fornecedor || c.fornecedorCodigo} · contrato ${c.contrato} · ${marcados.size} pedido(s)`}
-          base={email} onFechar={() => setEmail(null)} />
+        <DialogEmail titulo="Email: o serviço será medido por completo?" descricao={`${c.fornecedor || c.fornecedorCodigo} · contrato ${c.contrato} · ${email.n} pedido(s)`}
+          base={email.base} onFechar={() => setEmail(null)} />
       )}
       {(aberto || filtrando) && (
         pedidos.length ? (
-          <div className="overflow-x-auto">
-          <table className="mt-2 w-full text-sm">
-            <thead className="text-left text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="w-6 py-1">
-                  <input type="checkbox" className="size-4 accent-[var(--marca-verde-escuro)]" title="Marcar ou desmarcar todos os pedidos da lista deste contrato"
-                    aria-label={`Marcar todos os pedidos do contrato ${c.contrato}`}
-                    checked={todosMarcados} ref={el => { if (el) el.indeterminate = !todosMarcados && algumMarcado }}
-                    onChange={() => setMarcados(todosMarcados ? new Set([...marcados].filter(x => !pedidos.some(p => p.pedido === x))) : new Set([...marcados, ...pedidos.map(p => p.pedido)]))} />
-                </th>
-                <th className="py-1">Pedido</th><th>Data</th><th title="Situação pela ME2N do contrato; o botão de cada pedido confere na ME23N">Situação</th><th>O que é</th><th className="text-right">Valor</th><th className="text-right">Realizado</th><th className="text-right">Compromissado</th></tr>
-            </thead>
-            <tbody>
-              {pedidos.map(p => (
-                <tr key={p.pedido} className={cn("border-t align-top", p.eliminado && "text-muted-foreground line-through", marcados.has(p.pedido) && "bg-primary/5")}>
-                  <td className="py-1"><input type="checkbox" className="mt-0.5 size-4 accent-[var(--marca-verde-escuro)]" checked={marcados.has(p.pedido)} onChange={() => alternar(p.pedido)} aria-label={`Marcar o pedido ${p.pedido}`} /></td>
-                  <td className="py-1 font-mono text-xs"><LinkPedido pedido={p.pedido} /></td>
-                  <td className="tabular-nums text-xs">{p.data}</td>
-                  <td className="py-1 text-xs"><SituacaoPedido pedido={p.pedido} status={statusPedidos?.[p.pedido]} /></td>
-                  <td className="max-w-xl text-xs">
-                    {p.textoRc ? <p className="whitespace-pre-line font-medium">{p.textoRc}</p> : <p className="font-medium">{p.descricao}</p>}
-                    {p.rc && <p className="text-2xs text-muted-foreground"><LinkRc rc={p.rc}>RC {p.rc}</LinkRc></p>}
-                    {p.itens.length > 1 && (
-                      <ul className="mt-0.5 text-2xs text-muted-foreground">
-                        {p.itens.map(i => <li key={i.item} className={cn(i.eliminado && "line-through")}>{i.texto} · {valor(i.valor, i.moeda || moeda)}</li>)}
-                      </ul>
-                    )}
-                  </td>
-                  <td className="text-right tabular-nums">{valor(p.valor, moeda)}</td>
-                  <td className="text-right tabular-nums">{p.realizado ? valor(p.realizado, moeda) : "-"}</td>
-                  <td className="text-right tabular-nums">{p.compromissado ? valor(p.compromissado, moeda) : "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="mt-2">
+            <Tabela id="contrato-pedidos" nome={`Pedidos do contrato ${c.contrato}`} linhas={pedidos} colunas={cols} chave={p => p.pedido}
+              acoes={[{ rotulo: "Cobrar medição", executar: cobrar }]}
+              atalhosMarcar={[{ rotulo: "Marcar os com saldo a medir", marca: temSaldo }]}
+              classeLinha={p => (p.eliminado ? "text-muted-foreground line-through" : undefined)} />
           </div>
         ) : <p className="mt-2 text-xs text-muted-foreground">Nenhum pedido nesse contrato na ME2N do fornecedor.</p>
       )}

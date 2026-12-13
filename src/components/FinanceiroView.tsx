@@ -1,10 +1,12 @@
 // Financeiro geral: carteira por projeto, RCs paradas e abertas, idade das RCs e a aba Contratos.
 // Fica em arquivo próprio para a tela Hoje não carregar a biblioteca de gráficos que só esta tela usa.
 
+import { useMemo } from "react"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { useCentral } from "@/store/useCentral"
 import { useShallow } from "zustand/react/shallow"
-import { diasEntre, financeiroDoProjeto, hojeISO } from "@/lib/vinculos"
+import { diasEntre, financeiroDoProjeto, hojeISO, type Financeiro } from "@/lib/vinculos"
+import type { Projeto } from "@/lib/tipos"
 import { data, emUsd, formatBRL, somaUsd } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { Barra, Kpi, Secao, ValorUsd, Vazio } from "./comum"
@@ -18,20 +20,66 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useLembrado } from "@/lib/lembrar"
 import { TabelaRcs } from "./TabelaRcs"
 import { RcsParadasPorLiberador } from "./PaineisNovos"
-import { BotaoExportar } from "./BotaoExportar"
+import { Tabela } from "./tabela/Tabela"
+import type { ColunaTabela } from "@/lib/tabela"
 import { SeloColeta } from "./SeloColeta"
 import { projetoAtivo } from "@/lib/projetoAtivo"
+
+type LinhaCarteira = { p: Projeto; f: Financeiro }
+
+/** Colunas da carteira: dinheiro em US$ como a tela mostra (R$ pela PTAX do dia; sem câmbio fica vazio no Excel). */
+function colunasCarteira(usdBrl?: number): ColunaTabela<LinhaCarteira>[] {
+  const usd = (n: number, f: Financeiro) => emUsd(n, f.moeda ?? "USD", usdBrl)
+  const soma = (l: LinhaCarteira[], campo: (f: Financeiro) => number, soComDados = false) =>
+    somaUsd(l.filter(({ f }) => !soComDados || f.temDados).map(({ f }) => ({ valor: campo(f), moeda: f.moeda ?? "USD" })), usdBrl).usd
+  const dinheiro = (id: string, titulo: string, campo: (f: Financeiro) => number, extra: Partial<ColunaTabela<LinhaCarteira>> = {}): ColunaTabela<LinhaCarteira> => ({
+    id, titulo, valor: ({ f }) => usd(campo(f), f) ?? campo(f), exportar: ({ f }) => usd(campo(f), f), direita: true, descPrimeiro: true,
+    celula: ({ f }) => <ValorUsd valor={campo(f)} moeda={f.moeda} usdBrl={usdBrl} />,
+    total: l => <ValorUsd valor={soma(l, campo)} moeda="USD" usdBrl={usdBrl} />,
+    ...extra,
+  })
+  return [
+    {
+      id: "projeto", titulo: "Projeto", valor: ({ p }) => p.nome, filtro: true, classe: "py-1",
+      celula: ({ p }) => <button type="button" className="font-semibold hover:text-primary hover:underline" onClick={() => ir(`/projeto/${p.id}`)}>{p.nome}</button>,
+    },
+    { id: "pep", titulo: "PEP", valor: ({ p }) => p.pep ?? null, classe: "font-mono text-xs" },
+    dinheiro("orcamento", "Orçamento", f => f.budget),
+    dinheiro("realizado", "Realizado", f => f.real),
+    dinheiro("compromissado", "Compromissado", f => f.compromisso),
+    {
+      // projeto sem coleta do SAP não tem saldo (e fica de fora da soma, como nos totais de cima)
+      ...dinheiro("saldo", "Saldo", f => f.saldo, { classe: "font-semibold" }),
+      valor: ({ f }) => (f.temDados ? usd(f.saldo, f) ?? f.saldo : null),
+      exportar: ({ f }) => (f.temDados ? usd(f.saldo, f) : null),
+      celula: ({ f }) => (f.temDados
+        ? <span className={cn(f.saldo < 0 && "text-destructive")}><ValorUsd valor={f.saldo} moeda={f.moeda} usdBrl={usdBrl} /></span>
+        : <span className="font-normal text-muted-foreground" title="PEP sem dado na última coleta do SAP">sem coleta</span>),
+      total: l => <ValorUsd valor={soma(l, f => f.saldo, true)} moeda="USD" usdBrl={usdBrl} />,
+    },
+    {
+      id: "consumo", titulo: "Consumo", valor: ({ f }) => Math.round(f.consumoPct * 1000) / 10, descPrimeiro: true, classe: "w-48",
+      celula: ({ f }) => <Barra total={Math.max(f.budget, f.real + f.compromisso)} fatias={[{ valor: f.real, cor: "var(--marca-verde-escuro)" }, { valor: f.compromisso, cor: "var(--marca-lima)" }]} />,
+    },
+    {
+      id: "rcs", titulo: "RCs abertas", valor: ({ f }) => f.rcsAbertas.length, descPrimeiro: true, classe: "text-center",
+      celula: ({ p, f }) => (f.rcsAbertas.length ? <Elo rota={rotaProjeto(p.id, "financeiro")} title="Ver as RCs no Financeiro do projeto">{f.rcsAbertas.length}</Elo> : "-"),
+      total: l => l.reduce((s, { f }) => s + f.rcsAbertas.length, 0),
+    },
+  ]
+}
 
 export function FinanceiroView() {
   const { projetos, snaps } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps })))
   const [aba, setAba] = useLembrado<"carteira" | "pedidos" | "contratos">("fin-aba", "carteira")
-  const linhas = projetos
+  // a ordem (maior orçamento primeiro) vem da tabela padrão
+  const linhas = useMemo(() => projetos
     .filter(p => projetoAtivo(p) && p.pep)
-    .map(p => ({ p, f: financeiroDoProjeto(p, snaps.sap) }))
-    .sort((a, b) => b.f.budget - a.f.budget)
+    .map(p => ({ p, f: financeiroDoProjeto(p, snaps.sap) })), [projetos, snaps.sap])
   // totais em US$ (29/11/2026): cada projeto convertido pela moeda dele, com a PTAX do dia; o que não
   // converte (sem câmbio) fica fora e é avisado, em vez de somar moedas diferentes
   const usdBrl = snaps.sap?.cambio?.usdBrl
+  const cols = useMemo(() => colunasCarteira(usdBrl), [usdBrl])
   const somaCampo = (campo: (f: (typeof linhas)[number]["f"]) => number, soComDados = false) =>
     somaUsd(linhas.filter(({ f }) => !soComDados || f.temDados).map(({ f }) => ({ valor: campo(f), moeda: f.moeda ?? "USD" })), usdBrl)
   const somas = {
@@ -78,51 +126,16 @@ export function FinanceiroView() {
         <Kpi rotulo="Saldo" valor={tot.saldo} formato="usd" tom={tot.saldo < 0 ? "perigo" : "ok"} titulo={emReais(somas.saldo)}
           detalhe={`SAP de ${data(snaps.sap.data)}${snaps.sap.cambio ? ` · US$ 1 = R$ ${snaps.sap.cambio.usdBrl.toLocaleString("pt-BR", { minimumFractionDigits: 4 })} (PTAX ${data(snaps.sap.cambio.data)})` : ""}`} />
       </div>
-      <Secao titulo="Carteira por projeto" acao={
-        <div className="flex items-center gap-2">
-          <SeloColeta fonte="sap" />
-          <BotaoExportar nome="Carteira por projeto" rotulo="Excel: carteira" linhas={linhas} colunas={[
-            { titulo: "Projeto", valor: l => l.p.nome }, { titulo: "PEP", valor: l => l.p.pep }, { titulo: "Moeda", valor: l => l.f.moeda },
-            { titulo: "Orçamento", valor: l => l.f.budget }, { titulo: "Realizado", valor: l => l.f.real }, { titulo: "Compromissado", valor: l => l.f.compromisso },
-            { titulo: "Saldo", valor: l => (l.f.temDados ? l.f.saldo : undefined) }, { titulo: "RCs abertas", valor: l => l.f.rcsAbertas.length },
-          ]} />
-          <BotaoExportar nome="RCs abertas" rotulo="Excel: RCs abertas" linhas={abertas} colunas={[
-            { titulo: "Projeto", valor: r => r.projeto }, { titulo: "RC", valor: r => r.rc }, { titulo: "Item", valor: r => r.item }, { titulo: "PEP", valor: r => r.pep },
-            { titulo: "Descrição", valor: r => r.descricao }, { titulo: "Valor", valor: r => r.valor }, { titulo: "Moeda", valor: r => r.moeda }, { titulo: "Valor US$", valor: r => r.valorUsd },
-            { titulo: "Criada em", valor: r => r.criadaEm }, { titulo: "Liberadas", valor: r => r.liberadas }, { titulo: "Pendentes", valor: r => r.pendentes },
-          ]} />
-        </div>
-      }>
-        <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="py-1">Projeto</th><th>PEP</th><th className="text-right">Orçamento</th><th className="text-right">Realizado</th><th className="text-right">Compromissado</th><th className="text-right">Saldo</th><th className="w-48">Consumo</th><th className="text-center">RCs abertas</th></tr>
-          </thead>
-          <tbody className="cp-cascata">
-            {linhas.map(({ p, f }) => (
-              <tr key={p.id} className="border-t">
-                <td className="py-1"><button type="button" className="font-semibold hover:text-primary hover:underline" onClick={() => ir(`/projeto/${p.id}`)}>{p.nome}</button></td>
-                <td className="font-mono text-xs">{p.pep}</td>
-                <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={f.budget} moeda={f.moeda} usdBrl={usdBrl} /></td>
-                <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={f.real} moeda={f.moeda} usdBrl={usdBrl} /></td>
-                <td className="text-right tabular-nums whitespace-nowrap"><ValorUsd valor={f.compromisso} moeda={f.moeda} usdBrl={usdBrl} /></td>
-                <td className={cn("text-right tabular-nums font-semibold", f.temDados && f.saldo < 0 && "text-destructive")}>
-                  {f.temDados ? <ValorUsd valor={f.saldo} moeda={f.moeda} usdBrl={usdBrl} /> : <span className="font-normal text-muted-foreground" title="PEP sem dado na última coleta do SAP">sem coleta</span>}
-                </td>
-                <td><Barra total={Math.max(f.budget, f.real + f.compromisso)} fatias={[{ valor: f.real, cor: "var(--marca-verde-escuro)" }, { valor: f.compromisso, cor: "var(--marca-lima)" }]} /></td>
-                <td className="text-center">{f.rcsAbertas.length ? <Elo rota={rotaProjeto(p.id, "financeiro")} title="Ver as RCs no Financeiro do projeto">{f.rcsAbertas.length}</Elo> : "-"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
+      <Secao titulo="Carteira por projeto" acao={<SeloColeta fonte="sap" />}>
+        <Tabela id="carteira-projetos" nome="Carteira por projeto" linhas={linhas} colunas={cols} chave={l => l.p.id}
+          ordemPadrao={{ col: "orcamento", desc: true }} />
       </Secao>
       <Secao titulo="RCs paradas na liberação" acao={<span className="text-xs text-muted-foreground">há quantos dias cada uma está com o mesmo liberador, pelas coletas</span>}>
         <RcsParadasPorLiberador />
       </Secao>
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
         <Secao titulo={`RCs abertas (${abertas.length})`}>
-          <TabelaRcs rcs={abertas} mostrarProjeto />
+          <TabelaRcs rcs={abertas} mostrarProjeto nome="RCs abertas" />
         </Secao>
         <Secao titulo="Idade das RCs abertas">
           <div className="h-56">
