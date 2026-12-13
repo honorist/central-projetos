@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.18.0",
+    "data": "2026-12-13",
+    "titulo": "Tabela padrão, começando por Pedidos abertos",
+    "itens": [
+      "Busca, filtro por coluna e ordem pelo título iguais em todas as tabelas novas",
+      "Escolher quais colunas aparecem, e a escolha fica lembrada",
+      "Agrupar por projeto, fornecedor ou situação, com o total de cada grupo",
+      "Marcar várias linhas para exportar ou agir de uma vez",
+      "Excel em planilha de verdade (xlsx), com números e datas que o Excel entende",
+      "Pedidos abertos é a primeira tela na tabela nova; o filtro de projeto agora fica na própria coluna"
+    ]
+  },
+  {
     "versao": "0.17.0",
     "data": "2026-12-13",
     "titulo": "Base para o servidor novo",

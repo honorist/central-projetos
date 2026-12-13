@@ -5,7 +5,7 @@
 import type { Projeto, Snapshots } from "./tipos"
 import { pepPertence } from "./vinculos"
 import { projetoAtivo } from "./projetoAtivo"
-import { emUsd } from "./format"
+import { emUsd, somaUsd } from "./format"
 
 export type SituacaoAberto = "em aprovação" | "não chegou nada" | "chegou parte" | "chegou tudo, falta faturar" | "aberto"
 
@@ -96,4 +96,15 @@ export function chavePedidoAberto(p: PedidoAberto, col: ColunaAberto, usdBrl?: n
     case "dias": return p.dias ?? null
     default: return p[col] ?? null
   }
+}
+
+/** Soma de um campo em US$ pelo câmbio; pedido sem moeda é em reais. Sem câmbio, os em reais ficam de fora. */
+export function totalUsd(lista: PedidoAberto[], campo: (p: PedidoAberto) => number | undefined, usdBrl?: number): number {
+  return somaUsd(lista.map(p => ({ valor: campo(p) ?? 0, moeda: p.moeda ?? "BRL" })), usdBrl).usd
+}
+
+/** Valor em US$ para o Excel; sem câmbio, o pedido em reais sai vazio (nunca R$ na mesma coluna dos US$). */
+export function usdParaExportar(p: PedidoAberto, campo: (p: PedidoAberto) => number | undefined, usdBrl?: number): number | null {
+  const v = campo(p)
+  return v === undefined ? null : emUsd(v, p.moeda ?? "BRL", usdBrl)
 }

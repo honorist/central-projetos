@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Projeto, Snapshots } from "./tipos"
-import { chavePedidoAberto, pedidosAbertos } from "./pedidosAbertos"
+import { chavePedidoAberto, pedidosAbertos, totalUsd, usdParaExportar, type PedidoAberto } from "./pedidosAbertos"
+import { somaUsd } from "./format"
 import { ordenarPor } from "./ordenar"
 
 const base = { criadoEm: "2026-10-01T00:00:00Z", atualizadoEm: "2026-10-01T00:00:00Z" }
@@ -67,5 +68,37 @@ describe("ordenação da tabela de pedidos abertos", () => {
     expect(chavePedidoAberto({ ...p, moeda: "BRL", valor: 500 }, "valor", 5)).toBe(100)
     expect(chavePedidoAberto({ ...p, moeda: "USD", valor: 150 }, "valor", 5)).toBe(150)
     expect(chavePedidoAberto({ ...p, faturado: undefined }, "faturado", 5)).toBeNull()
+  })
+})
+
+describe("totalUsd", () => {
+  const ped = (valor: number, moeda?: string): PedidoAberto =>
+    ({ pedido: `P${valor}${moeda}`, rcs: [], valor, recebido: 0, aReceber: valor, situacao: "não chegou nada", moeda })
+  const lista = [ped(500, "BRL"), ped(100, "USD")]
+
+  it("totalUsd soma reais e dólares em US$ pelo câmbio", () => {
+    expect(totalUsd(lista, p => p.valor, 5)).toBe(200)
+  })
+
+  it("totalUsd sem câmbio ignora os pedidos em reais, como somaUsd", () => {
+    const hoje = somaUsd(lista.map(p => ({ valor: p.valor, moeda: p.moeda ?? "BRL" })), undefined).usd
+    expect(totalUsd(lista, p => p.valor)).toBe(hoje)
+    expect(totalUsd(lista, p => p.valor)).toBe(100)
+  })
+
+  it("totalUsd trata pedido sem moeda como reais e campo vazio como zero", () => {
+    expect(totalUsd([ped(50), ped(10, "USD")], p => p.faturado, 5)).toBe(0)
+    expect(totalUsd([ped(50)], p => p.valor, 5)).toBe(10)
+  })
+})
+
+describe("usdParaExportar", () => {
+  const ped = (valor: number, moeda?: string): PedidoAberto =>
+    ({ pedido: "P", rcs: [], valor, recebido: 0, aReceber: valor, situacao: "não chegou nada", moeda })
+  it("sem câmbio, pedido em reais sai vazio no Excel em vez do valor em R$", () => {
+    expect(usdParaExportar(ped(500, "BRL"), p => p.valor)).toBeNull()
+    expect(usdParaExportar(ped(100, "USD"), p => p.valor)).toBe(100)
+    expect(usdParaExportar(ped(500, "BRL"), p => p.valor, 5)).toBe(100)
+    expect(usdParaExportar(ped(500, "BRL"), p => p.faturado, 5)).toBeNull()
   })
 })
