@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.21.0",
+    "data": "2026-12-13",
+    "titulo": "Coletas medidas por etapa e Zeev mais rápido",
+    "itens": [
+      "As coletas do Zeev, do GreenDocs e do Rainbow agora registram quanto tempo cada parte leva, quantos pedidos fazem aos sistemas e quanto esperam",
+      "O histórico das execuções guarda essa medição, para achar onde cada coleta perde tempo",
+      "A coleta do Zeev confere as solicitações antigas 4 de cada vez, e a rodada caiu de cerca de 3 minutos para menos de 2."
+    ]
+  },
+  {
     "versao": "0.20.3",
     "data": "2026-12-13",
     "titulo": "Ajustes pequenos das telas",

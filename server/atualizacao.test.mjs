@@ -30,6 +30,12 @@ describe("orquestrador", () => {
     expect(e.etapas).toEqual({ carteira: 12345, me53n: 678 })
   })
 
+  it("lê a linha MEDICAO do coletor (medição por etapa, 13/12/2026); JSON quebrado é ignorado", () => {
+    const e = { alertas: [] }
+    lerLinhas('MEDICAO {"v":1,"totalMs":10,"rede":{"pedidos":3}}\nMEDICAO {quebrado', e)
+    expect(e.medicao).toEqual({ v: 1, totalMs: 10, rede: { pedidos: 3 } })
+  })
+
   it("coletor que recomeça (SAP, 08/12/2026): 'ALERTAS ZERADOS' descarta os alertas da tentativa anterior", () => {
     const e = { alertas: [] }
     lerLinhas("ALERTA: o SAP travou\nALERTAS ZERADOS\nALERTA: carteira de A não lida", e)
@@ -446,6 +452,19 @@ describe("orquestrador", () => {
     expect(await aguardar(() => estado().zeev.estado === "erro", 15000)).toBe(true)
     await espera(1500)
     expect(fs.existsSync(arq)).toBe(false)
+  }, 20000)
+
+  it("a medição do coletor vai para o campo medicao do registro no execucoes-*.jsonl", async () => {
+    const linha = `MEDICAO ${JSON.stringify({ v: 1, totalMs: 42, etapas: { lista: { ms: 40, n: 1 } } })}`
+    TAREFAS.alocados.passos = curto(50, `ETAPA lista 40\n${linha}`)
+    iniciar("alocados")
+    expect(await aguardar(() => estado().alocados.estado === "ok")).toBe(true)
+    const dir = path.join(tmp, "logs")
+    const registros = fs.readdirSync(dir).filter(n => /^execucoes-.*\.jsonl$/.test(n))
+      .flatMap(n => fs.readFileSync(path.join(dir, n), "utf8").trim().split("\n").map(l => JSON.parse(l)))
+    const r = registros.filter(x => x.tarefa === "alocados").at(-1)
+    expect(r.etapas).toEqual({ lista: 40 })
+    expect(r.medicao).toEqual({ v: 1, totalMs: 42, etapas: { lista: { ms: 40, n: 1 } } })
   }, 20000)
 
   it("quem ouve o fim de cada tarefa recebe o estado final e os alertas; alertasDaExecucao monta as linhas do rotina.json", async () => {

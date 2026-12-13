@@ -16,6 +16,8 @@ import { execFileSync } from "node:child_process"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { processoDeCompra, processoIgnorado } from "../src/regras/zeev.ts"
 import { escaparRegex, obterConfig, semAcento } from "../server/config.mjs"
+import { medicao } from "./medir.mjs"
+import { comLimite } from "./paralelo.mjs"
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
 // pasta do MCP e endereço do Zeev: da configuração (ZEEV_MCP_DIR troca a pasta)
@@ -488,19 +490,24 @@ function anterior() {
 }
 
 async function main(saida, args) {
+  // medição por etapa (C1, 13/12/2026): conta os pedidos do http.mjs do MCP pelo fetch e as esperas pelos timers
+  const m = medicao()
+  m.envolverFetch()
+  m.envolverTimers()
   const ant = anterior()
   const temHistorico = (ant?.historico?.length ?? 0) > 0
   const paginasPedidas = Number(args[args.indexOf("--paginas") + 1]) || 0
   const imp = f => import(pathToFileURL(path.join(dirMcp(), f)).href)
-  const [{ normalizarTarefa, ordemDatas }, { extrairDetalhe, regexNumero }, http] = await Promise.all([imp("tarefas.mjs"), imp("consultas.mjs"), imp("http.mjs")])
+  const [{ normalizarTarefa, ordemDatas }, { extrairDetalhe, regexNumero }, http] = await m.etapa("carregar_mcp", () => Promise.all([imp("tarefas.mjs"), imp("consultas.mjs"), imp("http.mjs")]))
   // Chrome: só como reserva (página do relatório que o leitor de HTML não entendeu)
   let sessao = null
-  const chrome = async () => (sessao ??= await imp("session.mjs"))
+  const chrome = async () => (sessao ??= await m.etapa("chrome_carregar", () => imp("session.mjs")))
 
   /** Reserva pelo Chrome: o relatório renderizado (o caminho antigo, só para quem o HTML não deu). */
-  const pelaTela = async s => {
+  const pelaTela = async s => m.etapa("relatorio_chrome", async () => {
     const ses = await chrome()
     const p = await ses.novaPagina()
+    m.envolverMetodo(p, "waitForTimeout", { tipo: () => "chrome_waitForTimeout", comoEspera: true })
     try {
       const ler = async () => {
         await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {})
@@ -524,14 +531,14 @@ async function main(saida, args) {
       await ses.abrirComRecarga(p, () => linha().click(), "text=Instance Report", /\/2\.0\/audit/)
       return await ler()
     } finally { await p.close().catch(() => {}) }
-  }
+  })
 
   /** Relatório pelo HTML (sem Chrome). null quando a página não veio como esperado (aí vai a reserva). */
   /** A API da lista procura pelo número: o item dela (com a situação e o link do relatório) ou undefined. */
-  const procurarPeloNumero = async id => {
+  const procurarPeloNumero = async id => m.etapa("busca_pelo_numero", async () => {
     const r = (await http.apiGet("instances", { pagenumber: 1, ...FILTRO_LISTA, keyword: id }))?.success
     return (r?.itens ?? []).find(i => String(i.c) === String(id))
-  }
+  })
   // solicitações só da memória (fora das páginas lidas)
   const memoria = new Set()
   const tentadas = new Set() // busca pelo número já feita nesta rodada (achada ou não): não repete
@@ -550,14 +557,15 @@ async function main(saida, args) {
     }
     const url = urlDireta(s)
     if (!url) return null
-    const { relatorio, texto, numero } = await lerRelatorioHtml(await http.html(url))
+    const pagina = await m.etapa("relatorio_baixar", () => http.html(url))
+    const { relatorio, texto, numero } = await m.etapa("relatorio_ler_html", () => lerRelatorioHtml(pagina))
     // a página certa: o número no título (solicitação que nunca andou, como "INSERIDO", não tem etapa nenhuma)
     if (numero !== Number(s.id)) return null
     return { ...extrairDetalhe(texto), relatorio, url }
   }
 
   let tEtapa = Date.now()
-  const etapa = nome => { console.log(`ETAPA ${nome} ${Date.now() - tEtapa}`); tEtapa = Date.now() } // tempo por etapa (painel de saúde)
+  const etapa = nome => { const ms = Date.now() - tEtapa; console.log(`ETAPA ${nome} ${ms}`); m.marcar(nome, ms); tEtapa = Date.now() } // tempo por etapa (painel de saúde)
   let pelaReserva = 0
   try {
     console.log("PROGRESSO 0/3 tarefas")
@@ -600,9 +608,16 @@ async function main(saida, args) {
     // 7 dias a memória marca como de situação desconhecida (juntarHistoricoZeev) e ela sai do andamento
     const revistas = []
     const aConferir = paraConferir(daMemoria, lidasAgora)
-    for (const s of aConferir) {
-      try { if (await conferir(s) && !foraDaColeta(s)) revistas.push(s) } catch (e) { console.log(`  #${s.id}: situação não conferida (${e.message})`) }
-    }
+    const fimConferir = m.inicio("conferir_memoria")
+    // 4 ao mesmo tempo, como os relatórios (C2, 13/12/2026: uma por vez eram cerca de 78% da rodada); a ordem fica a da lista
+    const conferidas = await comLimite(aConferir, 4, conferir)
+    conferidas.forEach((r, i) => {
+      const s = aConferir[i]
+      if (r.erro) console.log(`  #${s.id}: situação não conferida (${r.erro.message})`)
+      else if (r.valor && !foraDaColeta(s)) revistas.push(s)
+    })
+    fimConferir()
+    m.anotar("conferidas_memoria", aConferir.length)
     if (aConferir.length) console.log(`Zeev: ${revistas.length} de ${aConferir.length} solicitação(ões) da memória com a situação conferida (${revistas.filter(s => s.aberta === false).length} já fechada(s))`)
     const faltaForm = s => temFormulario(s.processo) && (jaLidas.get(s.id)?.formularioV ?? 0) < VERSAO_FORMULARIO
     // sem data: lê uma vez; já lida e sem mudar de situação (ex.: nunca andou, sem etapa) não volta a cada coleta
@@ -619,12 +634,16 @@ async function main(saida, args) {
     const saidaTarefas = tarefas.map(t => ({ id: String(t.numero), processo: t.processo, titulo: t.tarefa, desde: t.inicio, prazo: t.prazo, atrasada: t.atrasada, solicitante: t.solicitante, url: t.link }))
     // grava o que já leu de tempos em tempos: se a coleta cair no meio, nada se perde
     const gravarParcial = () => {
-      fs.writeFileSync(saida, JSON.stringify({ solicitacoes: paraGravar(), tarefas: saidaTarefas }, null, 1), "utf8")
-      execFileSync(process.execPath, [path.join(AQUI, "gravar-snapshot.mjs"), "zeev", saida], { stdio: "inherit" })
+      const fim = m.inicio("gravar_parcial")
+      try {
+        fs.writeFileSync(saida, JSON.stringify({ solicitacoes: paraGravar(), tarefas: saidaTarefas }, null, 1), "utf8")
+        execFileSync(process.execPath, [path.join(AQUI, "gravar-snapshot.mjs"), "zeev", saida], { stdio: "inherit" })
+      } finally { fim() }
     }
     console.log(`PROGRESSO 2/3 formulários de compra e OS (${faltam.length})`)
     let feitos = 0
     const lerUma = async s => {
+      const fimUma = m.inicio("relatorio_um_inteiro")
       try {
         let d = await peloHtml(s).catch(e => { console.log(`  #${s.id}: HTML não veio (${e.message})`); return null })
         if (!d) { console.log(`  #${s.id}: pelo Chrome (${urlDireta(s) ? "o HTML não trouxe o relatório certo" : "sem o link do relatório"})`); d = await pelaTela(s); pelaReserva++ }
@@ -653,12 +672,16 @@ async function main(saida, args) {
         if (/não encontrada/i.test(e.message)) s.detalheErro = `não achada nas ${PAGINAS_DETALHE} páginas do Zeev`
         console.log(`  formulário #${s.id} não abriu: ${e.message}`)
       }
+      fimUma()
       if (++feitos % 5 === 0) console.log(`PROGRESSO 2/3 formulários de compra e OS (${feitos}/${faltam.length})`)
       if (feitos % PARCIAL_A_CADA === 0 && feitos < faltam.length) gravarParcial()
     }
     // 4 ao mesmo tempo (a fila do http.mjs segura o resto); a reserva pelo Chrome é uma de cada vez
     let i = 0
     await Promise.all(Array.from({ length: Math.min(4, faltam.length) }, async () => { while (i < faltam.length) await lerUma(faltam[i++]) }))
+    m.anotar("relatorios", feitos)
+    m.anotar("relatorios_chrome", pelaReserva)
+    m.anotar("solicitacoes_lista", cartoes.length)
     if (pelaReserva) console.log(`ALERTA: Zeev: ${pelaReserva} relatório(s) lido(s) pelo Chrome (a página do relatório pode ter mudado; ver o leitor de HTML)`)
     etapa("formularios")
 
@@ -674,7 +697,9 @@ async function main(saida, args) {
   } finally {
     // a sessão renovada (cookies novos) volta para o arquivo; o Chrome, se abriu, fecha
     try { http.salvar() } catch { /* fica a antiga */ }
-    if (sessao) await sessao.fechar().catch(() => {})
+    if (sessao) await m.etapa("chrome_fechar", () => sessao.fechar().catch(() => {}))
+    m.anotar("logins_chrome", http.logins)
+    m.imprimir()
   }
 }
 

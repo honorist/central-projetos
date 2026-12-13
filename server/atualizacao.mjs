@@ -21,6 +21,7 @@ import { iniciarMedicao } from "./memoria.mjs"
 import { PASTA_CRONOGRAMAS } from "../scripts/cronograma-ler.mjs"
 import { AVISO_REDE } from "./cronogramas.mjs"
 import { PASTA_PROJETOS } from "./ata-implantacao.mjs"
+import { lerLinhaMedicao } from "../scripts/medir.mjs"
 
 const cofre = criarCofre()
 const TMP = path.join(os.tmpdir(), "central-entrada")
@@ -391,7 +392,10 @@ function guardarDuracao(tarefa, ms) {
   try { fs.mkdirSync(TMP, { recursive: true }); fs.writeFileSync(ARQ_DURACOES, JSON.stringify(Object.fromEntries(duracoes))) } catch { /* só exibição */ }
 }
 
-/** Linhas especiais dos coletores: andamento, alertas e tempo por etapa ("ETAPA nome ms"). */
+/**
+ * Linhas especiais dos coletores: andamento, alertas, tempo por etapa ("ETAPA nome ms") e a medição detalhada
+ * ("MEDICAO {json}", scripts/medir.mjs: etapas, pedidos de rede e esperas; vai para o execucoes-*.jsonl).
+ */
 export function lerLinhas(texto, e) {
   for (const l of texto.split(/\r?\n/)) {
     const p = /^PROGRESSO\s+(\d+)\/(\d+)\s*(.*)$/.exec(l.trim())
@@ -402,6 +406,8 @@ export function lerLinhas(texto, e) {
     if (a && !e.alertas.includes(a[1])) e.alertas.push(a[1])
     const t = /^ETAPA\s+(\S+)\s+(\d+)\b/.exec(l.trim())
     if (t) (e.etapas ??= {})[t[1]] = Number(t[2])
+    const md = lerLinhaMedicao(l)
+    if (md) e.medicao = md
   }
 }
 function anexar(e, texto) {
@@ -599,7 +605,7 @@ function executar(tarefa, def) {
     else if (final === "interrompido") logar("aviso", "coleta", `${tarefa} interrompida pelo usuário`, { arquivoLog: e.arquivoLog })
     else if (final === "pulado") logar("aviso", "coleta", `${tarefa} pulada: ${e.motivo ?? ""}`)
     else logar("erro", "coleta", `${tarefa} falhou`, { codigo: e.codigo, alertas: e.alertas.slice(0, 5), fim: e.log.slice(-600), arquivoLog: e.arquivoLog })
-    registrarExecucao({ tarefa, inicio: e.inicio, fim: e.fim, estado: final, codigo: e.codigo, alertas: e.alertas, etapas: e.etapas, arquivoLog: e.arquivoLog })
+    registrarExecucao({ tarefa, inicio: e.inicio, fim: e.fim, estado: final, codigo: e.codigo, alertas: e.alertas, etapas: e.etapas, ...(e.medicao ? { medicao: e.medicao } : {}), arquivoLog: e.arquivoLog })
     // toda fonte que falha fica vermelha (29/11/2026): antes só Zeev e Rainbow gravavam a falha; as outras
     // ficavam com o "ok" da última coleta boa. Vai para o falha.json da fonte; o ultimo.json não é tocado.
     const falhaDaColeta = e.passoSnapshot === undefined || e.passoSnapshot < 0 || (e.passo ?? 0) <= e.passoSnapshot

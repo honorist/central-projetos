@@ -16,6 +16,7 @@ import { separarProjetos } from "../server/projetos-ativos.mjs"
 import { DIAS_MANTIDO, alertaSumidos, conferirSumidos, hojeLocal, listarSumidos, prazoDosMantidos, resumoSumidos, semMarcaDeMantido } from "./sumidos.mjs"
 import { escaparRegex, obterConfig, primeiroNome, semAcento } from "../server/config.mjs"
 import { etapaEncerrada, termoAprovado } from "../src/regras/documentos.ts"
+import { medicao } from "./medir.mjs"
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
 const RAIZ = path.resolve(AQUI, "..")
@@ -141,7 +142,8 @@ export async function login(n = SESSOES, cred) {
   return sessoes.length
 }
 const livre = () => sessoes.reduce((a, b) => (b.ocupadas < a.ocupadas ? b : a))
-const espera = ms => new Promise(r => setTimeout(r, ms))
+// a espera antes de tentar de novo entra na medição da coleta (scripts/medir.mjs); o tempo é o mesmo
+const espera = ms => medicao().dormir("gd_nova_tentativa", ms)
 /** Texto do erro do GreenDocs (JSON com Message ou texto puro), em uma linha curta; "" se não vier nada. */
 export function motivoDoErro(corpo) {
   let m = String(corpo ?? "").trim()
@@ -707,7 +709,8 @@ async function documentosDosProjetos(projetos) {
   const col = re => visao.ViewColumns.find(c => re.test(c.DisplayName ?? ""))?.Key
   const kTit = col(/^T[ií]tulo$/i), kDisc = col(/^Disciplina/i), kForn = col(/Fornecedor Prim/i)
 
-  const todas = await folhas(grupo)
+  const m = medicao()
+  const todas = await m.etapa("C_folhas", () => folhas(grupo))
   const meus = new Set(casarProjetos(todas.map(c => limpar(c.at(-1).Text)), projetos))
   const alvo = todas.filter(c => meus.has(limpar(c.at(-1).Text)))
 
@@ -717,12 +720,15 @@ async function documentosDosProjetos(projetos) {
   // novas no servidor por rodada; os já lidos vêm do cache (instância de documento concluído não muda)
   let verba = CONCLUIDOS_POR_RODADA
   // projetos em paralelo; dentro de cada um, as leituras de histórico também
-  await Promise.all(alvo.map(async cadeia => {
+  await Promise.all(alvo.map(async (cadeia, k) => {
+    // medição: tempo de cada projeto (pela ordem, sem o nome) e das partes, somadas entre os projetos
+    const fimProjeto = m.inicio(`C_projeto_${k + 1}`)
     const nomeGd = limpar(cadeia.at(-1).Text)
-    const todosDoGd = await itensDoGrupo(visao, grupo, cadeia)
+    const todosDoGd = await m.etapa("C_listar_itens", () => itensDoGrupo(visao, grupo, cadeia))
+    m.contar("C_itens_listados", todosDoGd.length)
     const pend = todosDoGd.filter(it => !fechadoNaListagem(it.NomeAtividade))
     // etapa aberta, desde quando e com quem: histórico do item, lido na hora; dele também sai quem já mexeu
-    const brutos = await emParalelo(pend, PARALELO, it => historicoBruto(it.ID_Documento, it.ID_BPMInstanciaAtual ?? undefined, limpar(it.Responsavel)).catch(() => null))
+    const brutos = await m.etapa("C_historicos_pendentes", () => emParalelo(pend, PARALELO, it => historicoBruto(it.ID_Documento, it.ID_BPMInstanciaAtual ?? undefined, limpar(it.Responsavel)).catch(() => null)))
     pend.forEach((it, i) => {
       const fornecedor = limpar(it[kForn])
       const lido = brutos[i] ? lerHistorico(brutos[i]) : null
@@ -745,10 +751,11 @@ async function documentosDosProjetos(projetos) {
       verba--
       return true
     })
-    const hs = await emParalelo(lerEste, PARALELO, it => historicoBruto(it.ID_Documento, it.ID_BPMInstanciaAtual ?? undefined, undefined).catch(() => null))
-    const m = new Map()
-    lerEste.forEach((it, i) => { for (const p of participantesDoHistorico(hs[i], limpar(it[kForn]))) if (!m.has(p.nome)) m.set(p.nome, p) })
-    if (m.size) participantesConcluidos[nomeGd] = [...m.values()]
+    const hs = await m.etapa("C_historicos_concluidos", () => emParalelo(lerEste, PARALELO, it => historicoBruto(it.ID_Documento, it.ID_BPMInstanciaAtual ?? undefined, undefined).catch(() => null)))
+    const vistos = new Map()
+    lerEste.forEach((it, i) => { for (const p of participantesDoHistorico(hs[i], limpar(it[kForn]))) if (!vistos.has(p.nome)) vistos.set(p.nome, p) })
+    if (vistos.size) participantesConcluidos[nomeGd] = [...vistos.values()]
+    fimProjeto()
   }))
   // catálogo dos projetos do GreenDocs (nome e itens), para a Central sugerir os que não têm o PEP no nome
   const catalogoGd = todas.map(c => ({ nome: limpar(c.at(-1).Text), itens: Number(c.at(-1).Total) || 0 })).filter(x => x.nome)
@@ -890,7 +897,8 @@ export async function coletarProjetos({ projetoId } = {}) {
   }
   // tempo de cada parte no log (para achar o que demora)
   const t0 = Date.now()
-  const cronometro = (nome, p) => p.then(r => { console.log(`  ${nome}: ${Math.round((Date.now() - t0) / 1000)} s`); return r })
+  // e na medição (scripts/medir.mjs): as quatro partes rodam juntas, cada uma conta do começo da rodada até acabar
+  const cronometro = (nome, p) => p.then(r => { const ms = Date.now() - t0; console.log(`  ${nome}: ${Math.round(ms / 1000)} s`); medicao().marcar(`bloco_${nome.replace(/\s+/g, "_")}`, ms); return r })
   const rodada = () => Promise.all([
     cronometro("comigo", parte("comigo", "A", comigo)), cronometro("termos que criei", parte("termos que criei", "B", () => termosQueCriei(anteriores, alertas))),
     cronometro("documentos dos projetos", lerBlocoC(() => documentosDosProjetos(ativos), alertas)),
@@ -914,14 +922,16 @@ export async function coletarProjetos({ projetoId } = {}) {
   // Bloco C não lido: nada sumiu (os da anterior ficam pelo gravar-snapshot, com a marca)
   const sumidos = c.naoColetado ? [] : listarSumidos(anteriores, c.itens, i => String(i.docId), i => i.bloco === "C" && i.docId != null && casarProjetos([i.projeto ?? ""], ativos).length > 0)
   if (sumidos.length) {
+    const fimSumidos = medicao().inicio("conferir_sumidos")
     const r = await conferirSumidos(sumidos, conferidorDeDocSumido(docId => api("GET", "ItemHistory/History", { documentID: docId }), docId => api("GET", "document/GetDocumentDetails", { documentId: docId })), { pararNaTrava: false })
+    fimSumidos()
     c.itens.push(...r.atualizados, ...r.mantidos)
     console.log(`  ${resumoSumidos("documentos", r)}`)
     const a = alertaSumidos("GreenDocs documentos", r)
     if (a) { alertas.push(a); console.log(`ALERTA: ${a}`) }
   }
   // campos das SMs (controle de mudanças, 29/11/2026): só as que mudaram
-  await completarSms(termos, ultimo?.termos, alertas)
+  await medicao().etapa("campos_das_sms", () => completarSms(termos, ultimo?.termos, alertas))
   const dosFechados = doAnteriorDosFechados(ultimo, ativos, fechados)
   if (fechados.length) console.log(`  ${fechados.length} projeto(s) concluído(s)/cancelado(s) fora da coleta: ${dosFechados.itens.length} documento(s) e ${dosFechados.termos.length} termo(s) ficam da coleta anterior`)
   return {

@@ -19,6 +19,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { camposDaColeta, coletarProjetos, leituras, login, salvarCacheHistorico } from "./greendocs-projetos.mjs"
 import { coletarStatus } from "./greendocs-status.mjs"
+import { medicao } from "./medir.mjs"
 
 async function main(saida, args) {
   const soStatus = args.includes("--so-status")
@@ -28,11 +29,15 @@ async function main(saida, args) {
   const comStatus = !projetoId && (soStatus || args.includes("--status"))
   const inicio = Date.now()
   const seg = () => Math.round((Date.now() - inicio) / 1000)
-  await login()
+  // medição por etapa (C1, 13/12/2026): pedidos pelo fetch, esperas e as partes da coleta; linha MEDICAO no fim
+  const m = medicao()
+  m.envolverFetch()
+  m.envolverTimers()
+  await m.etapa("login", () => login())
   const saidaJson = { alertas: [] }
   if (!soStatus) {
     console.log("PROGRESSO 0/1 lendo visões e documentos")
-    const r = await coletarProjetos({ projetoId })
+    const r = await m.etapa("documentos", () => coletarProjetos({ projetoId }))
     const { alertas, resumo } = r
     // catálogo e participantes dos concluídos também (29/11/2026: antes só itens e termos chegavam ao snapshot)
     Object.assign(saidaJson, camposDaColeta(r))
@@ -40,7 +45,12 @@ async function main(saida, args) {
     console.log(`GreenDocs: ${resumo} (${seg()} s)`)
     console.log(`ETAPA documentos ${Date.now() - inicio}`)
     console.log(`  históricos: ${leituras.servidor} lidos no GreenDocs, ${leituras.cache} sem mudança (do cache)`)
+    const fimCache = m.inicio("salvar_cache_historico")
     console.log(`  cache de histórico: ${salvarCacheHistorico()} documento(s) guardado(s) para a próxima rodada`)
+    fimCache()
+    m.anotar("historicos_servidor", leituras.servidor)
+    m.anotar("historicos_cache", leituras.cache)
+    m.anotar("historicos_conferidos", leituras.conferidos)
   }
   if (comStatus) {
     console.log("PROGRESSO 0/1 varrendo a equipe (Status Engenharia)")
@@ -52,7 +62,7 @@ async function main(saida, args) {
     }
     const t0 = Date.now()
     try {
-      const status = await coletarStatus(log)
+      const status = await m.etapa("status_equipe", () => coletarStatus(log))
       // visão pulada deixa a equipe quase toda "sem movimento": melhor manter o status anterior
       if (status.visoesComErro?.length) throw new Error(`visão ${status.visoesComErro.map(v => `${v.id} (${v.erro})`).join(", ")} do GreenDocs não foi lida`)
       saidaJson.statusEquipe = status
@@ -68,8 +78,9 @@ async function main(saida, args) {
   const s = saidaJson.statusEquipe
   if (s) console.log(`Status Engenharia: ${s.pessoasTotal} pessoas, ${s.pessoasComPendencia} com pendência, ${s.pessoasZeradas} zeradas com entregas, ${s.totalItens} itens. Slide: ${s.arquivos?.slide ?? "não gerado"}`)
   console.log(`Tempo: ${seg()} s`)
+  m.imprimir()
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main(process.argv[2], process.argv.slice(3)).catch(e => { console.log(`ALERTA: GreenDocs não foi lido (${e.message})`); console.error(e.message); process.exit(1) })
+  main(process.argv[2], process.argv.slice(3)).catch(e => { console.log(`ALERTA: GreenDocs não foi lido (${e.message})`); console.error(e.message); medicao().imprimir(); process.exit(1) })
 }

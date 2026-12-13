@@ -15,6 +15,7 @@ import { execFileSync } from "node:child_process"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { lerContratosArquivoSync } from "../server/contratos-acompanhados.mjs"
 import { obterConfig } from "../server/config.mjs"
+import { medicao, rotuloDaUrl } from "./medir.mjs"
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
 const dirMcp = () => process.env.RAINBOW_MCP_DIR ?? obterConfig().mcps.rainbow
@@ -293,11 +294,24 @@ async function main(saida, args) {
   const alerta = t => { alertas.push(t); console.log(`ALERTA: ${t}`) }
   const t0 = Date.now()
   const seg = () => Math.round((Date.now() - t0) / 1000)
+  // medição por etapa (C1, 13/12/2026): o MCP fala com o Rainbow pela página do Playwright (page.goto e
+  // page.request.post); os métodos dela são envolvidos por fora para contar pedidos e esperas
+  const m = medicao()
+  m.envolverTimers()
   const gravarConsulta = resultado => fs.writeFileSync(saida, JSON.stringify({ consulta: { id: consulta.id, tipo: consulta.tipo, ...resultado, alertas } }, null, 1), "utf8")
   try {
     const [{ buscarContratos, linhasDeContratos }, { buscarEmpresas, DASH }, { vencimentos }, s] =
-      await Promise.all([imp("contratos.mjs"), imp("terceiros.mjs"), imp("vencimentos.mjs"), imp("session.mjs")])
+      await m.etapa("carregar_mcp", () => Promise.all([imp("contratos.mjs"), imp("terceiros.mjs"), imp("vencimentos.mjs"), imp("session.mjs")]))
     sessao = s
+    // o navegador e o login que a 1ª chamada do MCP faria (getPage), feitos aqui para medir à parte; a mesma
+    // página segue para o resto da coleta
+    const pagina = await m.etapa("navegador_e_login", () => s.getPage())
+    m.envolverMetodo(pagina, "goto", { tipo: url => rotuloDaUrl("GOTO", url) })
+    m.envolverMetodo(pagina, "waitForLoadState", { tipo: estado => `aguardar_${estado ?? "load"}`, comoEspera: true })
+    m.envolverMetodo(pagina, "waitForURL", { tipo: () => "aguardar_url", comoEspera: true })
+    m.envolverMetodo(pagina, "waitForTimeout", { tipo: () => "waitForTimeout", comoEspera: true })
+    m.envolverMetodo(pagina.request, "post", { tipo: url => rotuloDaUrl("POST", url) })
+    pagina.on("requestfinished", () => m.contar("navegador_recursos"))
     if (consulta?.tipo === "pessoa") {
       console.log("PROGRESSO 0/1 procurando a pessoa")
       const r = await consultarPessoa(consulta.valor, imp)
@@ -311,7 +325,7 @@ async function main(saida, args) {
     console.log("PROGRESSO 0/3 lista de empresas")
 
     // 1) todas as empresas (inclusive desligadas: subcontratada sem o gestor ficava de fora) e o mapa
-    const todas = await buscarEmpresas({ nome: "", incluir_desligados: true })
+    const todas = await m.etapa("lista_empresas", () => buscarEmpresas({ nome: "", incluir_desligados: true }))
     if (!todas.length) throw new Error("a lista de empresas do Rainbow veio vazia")
     const porCnpj = new Map()
     for (const e of todas) if (!porCnpj.has(e.cgc)) porCnpj.set(e.cgc, e)
@@ -330,7 +344,8 @@ async function main(saida, args) {
     if (umContrato && !sempre.size) console.log(`  contrato ${umContrato} ainda não está no mapa: lendo os contratos de todas as empresas (demora uns minutos)`)
     console.log(`PROGRESSO 1/3 contratos de ${plano.chaves.length} empresas`)
     const reler = plano.chaves.flatMap(k => grupos.get(k))
-    const res = reler.length ? await s.callMany(DASH, "ObterContratos", reler.map(e => ({ id_emp_terc: e.id_emp_terc, status: [1, 2, 3], exibe_contratos_vencidos: true }))) : []
+    m.anotar("empresas_relidas", reler.length)
+    const res = reler.length ? await m.etapa("contratos_das_empresas", () => s.callMany(DASH, "ObterContratos", reler.map(e => ({ id_emp_terc: e.id_emp_terc, status: [1, 2, 3], exibe_contratos_vencidos: true })))) : []
     const lidos = new Map() // chave -> contratos de todos os cadastros (null se um falhou)
     res.forEach((r, i) => {
       const k = chaveEmpresa(reler[i])
@@ -344,7 +359,9 @@ async function main(saida, args) {
     }
     // empresa que saiu da lista sai do mapa
     for (const k of Object.keys(mapa)) if (!grupos.has(k)) delete mapa[k]
+    const fimMapa = m.inicio("gravar_mapa")
     gravarMapa(mapa)
+    fimMapa()
     const semMapa = [...grupos.keys()].filter(k => !mapa[k]).length
     if (semMapa) alerta(`${semMapa} empresa(s) do Rainbow sem os contratos lidos (falha na leitura); um contrato delas pode faltar`)
     console.log(`  contratos relidos: ${plano.chaves.length - falhas} de ${plano.chaves.length} empresas (${plano.novas} novas, ${plano.mudaram} mudaram, ${plano.seguranca} por segurança, mais as dos contratos acompanhados); ${grupos.size - plano.chaves.length} do mapa guardado (${seg()} s)`)
@@ -355,6 +372,7 @@ async function main(saida, args) {
 
     // 2) empresas de cada contrato (pelo código e pelos pedidos)
     const plano2 = []
+    const fimPlano2 = m.inicio("empresas_de_cada_contrato")
     for (const alvo of alvos) {
       const linhas = empresasDoContrato((await busca(alvo.contrato)).contratos, alvo.contrato)
       if (!linhas.length) { alerta(`contrato ${alvo.contrato} não encontrado no Rainbow`); plano2.push({ alvo, linhas, extras: [] }); continue }
@@ -366,6 +384,7 @@ async function main(saida, args) {
       const iPrincipal = iAchado < 0 && alvo.avulso && linhas.length === 1 ? 0 : iAchado
       plano2.push({ alvo, linhas, iPrincipal, extras: empresasPorPedido(doPedido, pedidos, new Set(linhas.map(l => l.cnpj))) })
     }
+    fimPlano2()
 
     // 3) prestadores e documentos de todas as empresas de uma vez (antes: uma empresa por vez)
     console.log("PROGRESSO 2/3 prestadores e documentos")
@@ -377,11 +396,12 @@ async function main(saida, args) {
     }
     for (const c of completas.keys()) parciais.delete(c)
     const cc = [...completas.values()]
-    const listas = cc.length ? await s.callMany(DASH, "BindFuncionarios", cc.map(e => ({ id_emp_terc: e.id_emp_terc, status: [1, 2, 3], exibe_desligados: false, id_filial: " ", func_cpf: "", nomefuncionario: "", viewMode: 0, modo_cadastro: 0, pagina: 1, itens_per_page: 1000 }))) : []
+    m.anotar("empresas_lidas", cc.length + parciais.size)
+    const listas = cc.length ? await m.etapa("prestadores", () => s.callMany(DASH, "BindFuncionarios", cc.map(e => ({ id_emp_terc: e.id_emp_terc, status: [1, 2, 3], exibe_desligados: false, id_filial: " ", func_cpf: "", nomefuncionario: "", viewMode: 0, modo_cadastro: 0, pagina: 1, itens_per_page: 1000 })))) : []
     const prestadoresDe = new Map(cc.map((e, i) => [e.cgc, Array.isArray(listas[i]) ? listas[i] : null]))
     const opc = { dias, incluir_empresa: true, exportar: false, limite: 100000 }
-    const vC = cc.length ? await vencimentos({ ...opc, incluir_prestadores: true, empresas: cc }) : { itens: [] }
-    const vP = parciais.size ? await vencimentos({ ...opc, incluir_prestadores: false, empresas: [...parciais.values()] }) : { itens: [] }
+    const vC = cc.length ? await m.etapa("documentos_empresas_completas", () => vencimentos({ ...opc, incluir_prestadores: true, empresas: cc })) : { itens: [] }
+    const vP = parciais.size ? await m.etapa("documentos_empresas_parciais", () => vencimentos({ ...opc, incluir_prestadores: false, empresas: [...parciais.values()] })) : { itens: [] }
     const itensDe = nome => [...vC.itens, ...vP.itens].filter(x => x.empresa === nome)
     console.log(`  ${cc.length + parciais.size} empresas lidas (${seg()} s)`)
 
@@ -438,7 +458,8 @@ async function main(saida, args) {
     execFileSync(process.execPath, [path.join(AQUI, "gravar-snapshot.mjs"), "rainbow", "--erro", e.message.slice(0, 120)], { stdio: "inherit" })
     process.exitCode = 1
   } finally {
-    await sessao?.close().catch(() => {})
+    await m.etapa("fechar_navegador", () => sessao?.close().catch(() => {}))
+    m.imprimir()
   }
 }
 

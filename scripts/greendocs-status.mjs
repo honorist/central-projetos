@@ -12,6 +12,7 @@ import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { PARALELO, api, historicoBruto, login, relogin, todasAsPaginas } from "./greendocs-projetos.mjs"
 import { obterConfig } from "../server/config.mjs"
+import { medicao } from "./medir.mjs"
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
 // pasta do MCP do GreenDocs (mcps.greendocs); lida na hora: o app Status Engenharia empacotado não tem MCP
@@ -27,6 +28,7 @@ const limpo = p => p && Object.fromEntries(Object.entries(p).filter(([, v]) => v
 async function chamar(metodo, rota, params, dados) {
   try { return await api(metodo, rota, limpo(params), dados) } catch (e) {
     if (!/HTTP (30[12]|401)/.test(e.message)) throw e
+    medicao().contar("relogin_status")
     await relogin()
     return api(metodo, rota, limpo(params), dados)
   }
@@ -99,12 +101,13 @@ export function lerEquipeStatus(arq = ARQ_EQUIPE) {
  */
 export async function coletarStatus(log = m => console.log(`  status: ${m}`), opcoes = {}) {
   const MCP = dirMcp()
-  const motor = opcoes.motor ?? (await import(pathToFileURL(path.join(MCP, "status_engenharia.mjs")).href)).statusEngenharia
-  return motor(montarLib(), {
+  const motor = opcoes.motor ?? (await medicao().etapa("status_carregar_mcp", () => import(pathToFileURL(path.join(MCP, "status_engenharia.mjs")).href))).statusEngenharia
+  // o cálculo do MCP (fora do repositório) é medido por fora: os pedidos dele passam pelo fetch medido
+  return medicao().etapa("status_calculo_mcp", () => motor(montarLib(), {
     dias: 7, projectId: PROJETO, retorno: "dados", gerarSlide: true, paralelo: PARALELO,
     reportDir: opcoes.reportDir ?? path.resolve(MCP, "..", "Relatorios"), cacheDir: opcoes.cacheDir ?? path.join(MCP, ".cache"), mcpDir: MCP,
     equipe: opcoes.equipe ?? lerEquipeStatus(), logo: opcoes.logo, pptxgen: opcoes.pptxgen, log,
-  })
+  }))
 }
 
 async function main(arquivo) {
