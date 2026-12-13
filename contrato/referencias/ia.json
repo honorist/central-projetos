@@ -1,0 +1,394 @@
+{
+  "GET /api/ia/qual | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/ia/qual | leitor": {
+    "status": 200,
+    "corpo": {
+      "motor": "claude"
+    }
+  },
+  "GET /api/ia/qual | sem chave no cofre, responde o Claude": {
+    "status": 200,
+    "corpo": {
+      "motor": "claude"
+    }
+  },
+  "GET /api/ia/uso | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/ia/uso | sem uso registrado": {
+    "status": 200,
+    "corpo": {
+      "groq": null,
+      "hoje": {
+        "pedidos": 0,
+        "tokens": 0
+      },
+      "limites": {
+        "pedidosDia": 1000,
+        "pedidosMin": 30,
+        "tokensDia": 200000,
+        "tokensMin": 8000
+      },
+      "motor": "claude"
+    }
+  },
+  "GET /api/resposta/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/resposta/:id | sem pedido anterior": {
+    "status": 200,
+    "corpo": {
+      "estado": "parado"
+    }
+  },
+  "GET /api/resumo-fast/:numero | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/resumo-fast/:numero | leitor ve o resumo guardado": {
+    "status": 200,
+    "corpo": {
+      "geradoEm": "<data>",
+      "texto": "Resumo inventado do estudo."
+    }
+  },
+  "GET /api/resumo-fast/:numero | nada guardado": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/resumo-fast/:numero | numero que nao e numero": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/resumo-fast/:numero | resumo guardado": {
+    "status": 200,
+    "corpo": {
+      "geradoEm": "<data>",
+      "texto": "Resumo inventado do estudo."
+    }
+  },
+  "POST /api/apps/ia/melhorar | Claude ausente neste PC": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/apps/ia/melhorar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/apps/ia/melhorar | corpo que nao e objeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Pedido inválido."
+    }
+  },
+  "POST /api/apps/ia/melhorar | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/apps/ia/melhorar | linha sem problema": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escreva o problema potencial antes de melhorar."
+    }
+  },
+  "POST /api/apps/ia/melhorar | problema so com espacos": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escreva o problema potencial antes de melhorar."
+    }
+  },
+  "POST /api/apps/ia/melhorar | sem linha": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escreva o problema potencial antes de melhorar."
+    }
+  },
+  "POST /api/apps/ia/riscos | APP inexistente nao muda o resultado": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/apps/ia/riscos | Claude ausente neste PC": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/apps/ia/riscos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/apps/ia/riscos | atividade longa demais": {
+    "status": 400,
+    "corpo": {
+      "erro": "Texto longo demais (máximo 12.000 caracteres)."
+    }
+  },
+  "POST /api/apps/ia/riscos | atividade so com espacos": {
+    "status": 400,
+    "corpo": {
+      "erro": "Descreva a atividade."
+    }
+  },
+  "POST /api/apps/ia/riscos | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "Pedido inválido."
+    }
+  },
+  "POST /api/apps/ia/riscos | corpo que nao e objeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Pedido inválido."
+    }
+  },
+  "POST /api/apps/ia/riscos | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/apps/ia/riscos | sem atividade": {
+    "status": 400,
+    "corpo": {
+      "erro": "Descreva a atividade."
+    }
+  },
+  "POST /api/ia/melhorar | Claude ausente neste PC": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/ia/melhorar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/ia/melhorar | html longo demais": {
+    "status": 400,
+    "corpo": {
+      "erro": "Texto longo demais para a IA."
+    }
+  },
+  "POST /api/ia/melhorar | html que nao e texto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Sem texto para melhorar."
+    }
+  },
+  "POST /api/ia/melhorar | html so com espacos": {
+    "status": 400,
+    "corpo": {
+      "erro": "Sem texto para melhorar."
+    }
+  },
+  "POST /api/ia/melhorar | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/ia/melhorar | sem html": {
+    "status": 400,
+    "corpo": {
+      "erro": "Sem texto para melhorar."
+    }
+  },
+  "POST /api/resposta/:id | Outlook ausente (202 com a sugestao em erro)": {
+    "status": 202,
+    "corpo": {
+      "chaves": [
+        "erro",
+        "estado",
+        "inicio",
+        "texto"
+      ],
+      "erroEmTexto": true,
+      "estado": "erro",
+      "inicioEmTexto": true,
+      "texto": ""
+    }
+  },
+  "POST /api/resposta/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/resposta/:id | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/resposta/:id | o GET guarda o estado da sugestao": {
+    "status": 200,
+    "corpo": {
+      "erroEmTexto": true,
+      "estado": "erro",
+      "texto": ""
+    }
+  },
+  "POST /api/resposta/:id | outro id continua parado": {
+    "status": 200,
+    "corpo": {
+      "estado": "parado"
+    }
+  },
+  "POST /api/resumo-fast/:numero | Claude ausente neste PC": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/resumo-fast/:numero | FAST fora da ultima coleta": {
+    "status": 502,
+    "corpo": {
+      "erro": "FAST 901 não está na última coleta do EngV10."
+    }
+  },
+  "POST /api/resumo-fast/:numero | FAST sem business case nem descricao": {
+    "status": 502,
+    "corpo": {
+      "erro": "Este FAST não tem business case nem descrição para resumir."
+    }
+  },
+  "POST /api/resumo-fast/:numero | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/resumo-fast/:numero | devolve o resumo guardado": {
+    "status": 200,
+    "corpo": {
+      "geradoEm": "<data>",
+      "texto": "Resumo inventado do estudo."
+    }
+  },
+  "POST /api/resumo-fast/:numero | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/resumo-fast/:numero | numero que nao e numero": {
+    "status": 502,
+    "corpo": {
+      "erro": "FAST abc não está na última coleta do EngV10."
+    }
+  },
+  "POST /api/resumo-fast/:numero | refazer tambem pede a IA": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/resumo-fast/:numero | resumo do 904 continua sem existir": {
+    "status": 200,
+    "corpo": null
+  },
+  "POST /api/texto/diretoria | Claude ausente neste PC": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/texto/diretoria | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/texto/diretoria | campo invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Campo inválido"
+    }
+  },
+  "POST /api/texto/diretoria | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/texto/diretoria | sem campo": {
+    "status": 400,
+    "corpo": {
+      "erro": "Campo inválido"
+    }
+  },
+  "POST /api/texto/diretoria | sem texto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escreva o texto antes de pedir a melhoria"
+    }
+  },
+  "POST /api/texto/diretoria | texto longo demais": {
+    "status": 400,
+    "corpo": {
+      "erro": "Texto longo demais (máximo 4000 caracteres)"
+    }
+  }
+}

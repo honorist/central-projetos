@@ -1,0 +1,851 @@
+{
+  "GET /api/acesso/estado | anonimo do proprio PC": {
+    "status": 200,
+    "corpo": {
+      "podeCriarMaster": false,
+      "temMaster": true
+    }
+  },
+  "GET /api/acesso/estado | atras de proxy": {
+    "status": 200,
+    "corpo": {
+      "podeCriarMaster": false,
+      "temMaster": true
+    }
+  },
+  "GET /api/acesso/estado | depois da tentativa": {
+    "status": 200,
+    "corpo": {
+      "podeCriarMaster": false,
+      "temMaster": true
+    }
+  },
+  "GET /api/acesso/estado | master logado": {
+    "status": 200,
+    "corpo": {
+      "podeCriarMaster": false,
+      "temMaster": true
+    }
+  },
+  "GET /api/acesso/eu | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/acesso/eu | caminho desconhecido com sessao": {
+    "status": 404,
+    "corpo": {
+      "erro": "Rota inexistente"
+    }
+  },
+  "GET /api/acesso/eu | comum": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "comum@teste.com",
+        "id": "<id1>",
+        "nome": "Comum",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "GET /api/acesso/eu | cookie antigo cai depois da troca": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/acesso/eu | cookie antigo depois de sair": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "master@teste.com",
+        "id": "<id1>",
+        "nome": "Master",
+        "papel": "master",
+        "podeComprarZeev": true,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "GET /api/acesso/eu | cookie sem sentido": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/acesso/eu | duas sessoes abertas, a primeira vale": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "sessoes@teste.com",
+        "id": "<id1>",
+        "nome": "Sessoes",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "GET /api/acesso/eu | interno (sistema)": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "email": "sistema"
+      }
+    }
+  },
+  "GET /api/acesso/eu | master": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "master@teste.com",
+        "id": "<id1>",
+        "nome": "Master",
+        "papel": "master",
+        "podeComprarZeev": true,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "GET /api/acesso/eu | sessao antiga cai depois da redefinicao": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/acesso/eu | sessao da propria chamada caiu": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/acesso/eu | sessao de outro aparelho caiu": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/acesso/eu | usuario novo ainda enxerga a propria conta": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "novo@teste.com",
+        "id": "<id1>",
+        "nome": "Novo Usuario",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "GET /api/acesso/usuarios | anonimo recebe 401": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/acesso/usuarios | comum recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só o master gerencia os usuários"
+    }
+  },
+  "GET /api/acesso/usuarios | lista depois de alterar": {
+    "status": 200,
+    "corpo": [
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "master@teste.com",
+        "id": "<id1>",
+        "nome": "Master",
+        "papel": "master",
+        "podeComprarZeev": true,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "comum@teste.com",
+        "id": "<id2>",
+        "nome": "Comum",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "tentador@teste.com",
+        "id": "<id3>",
+        "nome": "Tentador",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "novo@teste.com",
+        "id": "<id4>",
+        "nome": "Novo Usuario",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true,
+        "ultimoAcesso": "<data>"
+      },
+      {
+        "abas": [
+          "hoje",
+          "projetos"
+        ],
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "leitor2@teste.com",
+        "id": "<id5>",
+        "nome": "Leitor Dois",
+        "papel": "leitor",
+        "podeComprarZeev": true,
+        "trocarSenha": true
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "semppapel@teste.com",
+        "id": "<id6>",
+        "nome": "semppapel@teste.com",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "trocador@teste.com",
+        "id": "<id7>",
+        "nome": "Trocador",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      },
+      {
+        "ativo": false,
+        "criadoEm": "<data>",
+        "email": "inativo@teste.com",
+        "id": "<id8>",
+        "nome": "Inativo",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "alvo@teste.com",
+        "id": "<id9>",
+        "nome": "Comum Renomeado",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      }
+    ]
+  },
+  "GET /api/acesso/usuarios | lista depois de criar": {
+    "status": 200,
+    "corpo": [
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "master@teste.com",
+        "id": "<id1>",
+        "nome": "Master",
+        "papel": "master",
+        "podeComprarZeev": true,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "comum@teste.com",
+        "id": "<id2>",
+        "nome": "Comum",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "tentador@teste.com",
+        "id": "<id3>",
+        "nome": "Tentador",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "novo@teste.com",
+        "id": "<id4>",
+        "nome": "Novo Usuario",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true,
+        "ultimoAcesso": "<data>"
+      },
+      {
+        "abas": [
+          "hoje",
+          "projetos"
+        ],
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "leitor2@teste.com",
+        "id": "<id5>",
+        "nome": "Leitor Dois",
+        "papel": "leitor",
+        "podeComprarZeev": true,
+        "trocarSenha": true
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "semppapel@teste.com",
+        "id": "<id6>",
+        "nome": "semppapel@teste.com",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      }
+    ]
+  },
+  "GET /api/acesso/usuarios | master lista": {
+    "status": 200,
+    "corpo": [
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "master@teste.com",
+        "id": "<id1>",
+        "nome": "Master",
+        "papel": "master",
+        "podeComprarZeev": true,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "comum@teste.com",
+        "id": "<id2>",
+        "nome": "Comum",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      },
+      {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "tentador@teste.com",
+        "id": "<id3>",
+        "nome": "Tentador",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      }
+    ]
+  },
+  "POST /api/acesso/criar-master | corpo nao e objeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Pedido inválido"
+    }
+  },
+  "POST /api/acesso/criar-master | de fora do PC": {
+    "status": 403,
+    "corpo": {
+      "erro": "O master só pode ser criado no próprio PC"
+    }
+  },
+  "POST /api/acesso/criar-master | segundo master recusado": {
+    "status": 403,
+    "corpo": {
+      "erro": "Já existe um master"
+    }
+  },
+  "POST /api/acesso/criar-master | sem cabecalho da Central": {
+    "status": 403,
+    "corpo": {
+      "erro": "Pedido fora da Central (falta Content-Type application/json ou X-Central: 1)"
+    }
+  },
+  "POST /api/acesso/entrar | bloqueado mesmo com a senha certa": {
+    "status": 429,
+    "corpo": {
+      "erro": "Muitas tentativas. Tente de novo em 15 min"
+    }
+  },
+  "POST /api/acesso/entrar | continuar conectado": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "master@teste.com",
+        "id": "<id1>",
+        "nome": "Master",
+        "papel": "master",
+        "podeComprarZeev": true,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "POST /api/acesso/entrar | corpo nao e objeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Pedido inválido"
+    }
+  },
+  "POST /api/acesso/entrar | email em maiusculas e com espacos": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "master@teste.com",
+        "id": "<id1>",
+        "nome": "Master",
+        "papel": "master",
+        "podeComprarZeev": true,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "POST /api/acesso/entrar | master entra": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "master@teste.com",
+        "id": "<id1>",
+        "nome": "Master",
+        "papel": "master",
+        "podeComprarZeev": true,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "POST /api/acesso/entrar | sem cabecalho da Central": {
+    "status": 403,
+    "corpo": {
+      "erro": "Pedido fora da Central (falta Content-Type application/json ou X-Central: 1)"
+    }
+  },
+  "POST /api/acesso/entrar | sem campos": {
+    "status": 401,
+    "corpo": {
+      "erro": "E-mail ou senha não conferem"
+    }
+  },
+  "POST /api/acesso/entrar | senha antiga nao vale": {
+    "status": 401,
+    "corpo": {
+      "erro": "E-mail ou senha não conferem"
+    }
+  },
+  "POST /api/acesso/entrar | senha antiga nao vale mais": {
+    "status": 401,
+    "corpo": {
+      "erro": "E-mail ou senha não conferem"
+    }
+  },
+  "POST /api/acesso/entrar | senha errada": {
+    "status": 401,
+    "corpo": {
+      "erro": "E-mail ou senha não conferem"
+    }
+  },
+  "POST /api/acesso/entrar | senha nova vale": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "trocador@teste.com",
+        "id": "<id1>",
+        "nome": "Trocador",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "POST /api/acesso/entrar | senha redefinida vale": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "novo@teste.com",
+        "id": "<id1>",
+        "nome": "Novo Usuario",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "POST /api/acesso/entrar | usuario desativado": {
+    "status": 401,
+    "corpo": {
+      "erro": "E-mail ou senha não conferem"
+    }
+  },
+  "POST /api/acesso/entrar | usuario inexistente": {
+    "status": 401,
+    "corpo": {
+      "erro": "E-mail ou senha não conferem"
+    }
+  },
+  "POST /api/acesso/minha-senha | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/acesso/minha-senha | corpo nao e objeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Pedido inválido"
+    }
+  },
+  "POST /api/acesso/minha-senha | interno (sistema) nao tem senha": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só um usuário logado troca a própria senha"
+    }
+  },
+  "POST /api/acesso/minha-senha | senha atual errada": {
+    "status": 400,
+    "corpo": {
+      "erro": "A senha atual não confere"
+    }
+  },
+  "POST /api/acesso/minha-senha | senha nova curta": {
+    "status": 400,
+    "corpo": {
+      "erro": "A senha precisa ter pelo menos 8 caracteres"
+    }
+  },
+  "POST /api/acesso/minha-senha | troca a senha": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "trocador@teste.com",
+        "id": "<id1>",
+        "nome": "Trocador",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": false,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "POST /api/acesso/sair | anonimo tambem recebe 204": {
+    "status": 204,
+    "corpo": null
+  },
+  "POST /api/acesso/sair | com sessao": {
+    "status": 204,
+    "corpo": null
+  },
+  "POST /api/acesso/sair-de-todos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/acesso/sair-de-todos | derruba todas as sessoes": {
+    "status": 204,
+    "corpo": null
+  },
+  "POST /api/acesso/sair-de-todos | interno (sistema) nao tem sessoes": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só um usuário logado sai dos aparelhos"
+    }
+  },
+  "POST /api/acesso/usuarios | anonimo recebe 401": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/acesso/usuarios | comum recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só o master gerencia os usuários"
+    }
+  },
+  "POST /api/acesso/usuarios | cria editor": {
+    "status": 201,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "novo@teste.com",
+        "id": "<id1>",
+        "nome": "Novo Usuario",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      }
+    }
+  },
+  "POST /api/acesso/usuarios | cria leitor com telas e Zeev": {
+    "status": 201,
+    "corpo": {
+      "usuario": {
+        "abas": [
+          "hoje",
+          "projetos"
+        ],
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "leitor2@teste.com",
+        "id": "<id1>",
+        "nome": "Leitor Dois",
+        "papel": "leitor",
+        "podeComprarZeev": true,
+        "trocarSenha": true
+      }
+    }
+  },
+  "POST /api/acesso/usuarios | email repetido": {
+    "status": 409,
+    "corpo": {
+      "erro": "Já existe um usuário com esse e-mail"
+    }
+  },
+  "POST /api/acesso/usuarios | lista de telas vazia": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escolha pelo menos uma tela"
+    }
+  },
+  "POST /api/acesso/usuarios | papel master nao se cria": {
+    "status": 400,
+    "corpo": {
+      "erro": "Papel inválido"
+    }
+  },
+  "POST /api/acesso/usuarios | sem email": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe o e-mail"
+    }
+  },
+  "POST /api/acesso/usuarios | sem papel vira editor": {
+    "status": 201,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "semppapel@teste.com",
+        "id": "<id1>",
+        "nome": "semppapel@teste.com",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      }
+    }
+  },
+  "POST /api/acesso/usuarios | senha curta": {
+    "status": 400,
+    "corpo": {
+      "erro": "A senha precisa ter pelo menos 8 caracteres"
+    }
+  },
+  "POST /api/acesso/usuarios | tela desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Tela desconhecida: nao-existe"
+    }
+  },
+  "POST /api/acesso/usuarios | usuario novo precisa trocar a senha antes de usar a Central": {
+    "status": 403,
+    "corpo": {
+      "erro": "Troque a senha antes de continuar",
+      "trocarSenha": true
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | anonimo recebe 401": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | ativo nao booleano": {
+    "status": 400,
+    "corpo": {
+      "erro": "Valor inválido para ativo"
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | comum recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só o master gerencia os usuários"
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | master nao muda de papel": {
+    "status": 400,
+    "corpo": {
+      "erro": "O papel do master não muda"
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | master nao se desativa": {
+    "status": 400,
+    "corpo": {
+      "erro": "O master não pode ser desativado"
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | muda o nome": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "alvo@teste.com",
+        "id": "<id1>",
+        "nome": "Comum Renomeado",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      }
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | papel invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Papel inválido"
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | podeComprarZeev nao booleano": {
+    "status": 400,
+    "corpo": {
+      "erro": "Valor inválido para podeComprarZeev"
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | redefine a senha": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "novo@teste.com",
+        "id": "<id1>",
+        "nome": "Novo Usuario",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true,
+        "ultimoAcesso": "<data>"
+      }
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | senha nova curta": {
+    "status": 400,
+    "corpo": {
+      "erro": "A senha precisa ter pelo menos 8 caracteres"
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | tela desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Tela desconhecida: nao-existe"
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | troca papel e telas": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "abas": [
+          "projetos"
+        ],
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "alvo@teste.com",
+        "id": "<id1>",
+        "nome": "Comum Renomeado",
+        "papel": "leitor",
+        "podeComprarZeev": true,
+        "trocarSenha": true
+      }
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | usuario inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Usuário não encontrado"
+    }
+  },
+  "PUT /api/acesso/usuarios/:id | volta para editor e todas as telas": {
+    "status": 200,
+    "corpo": {
+      "usuario": {
+        "ativo": true,
+        "criadoEm": "<data>",
+        "email": "alvo@teste.com",
+        "id": "<id1>",
+        "nome": "Comum Renomeado",
+        "papel": "editor",
+        "podeComprarZeev": false,
+        "trocarSenha": true
+      }
+    }
+  }
+}

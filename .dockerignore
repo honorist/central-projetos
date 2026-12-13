@@ -1,0 +1,28 @@
+# Fora da imagem: segredos e dados reais (a nuvem os tem no volume), o que os estágios geram e o que é só local.
+# Espelha o .gitignore (menos o dist-fel, que a imagem serve), para nenhuma pasta de contexto vazar dado privado.
+.git
+node_modules
+dist
+servidor-rs/target
+dados
+config/central.json
+config/marca
+.railway
+.superpowers
+docs
+*.tmp
+*.log
+**/*.tmp
+**/*.log
+.env*
+**/.env*
+**/*.env
+scripts/_local
+**/*.tgz
+_lixeira
+**/_lixeira
+3.4.5
+distribuir
+status-app/web
+**/.DS_Store
+**/Thumbs.db

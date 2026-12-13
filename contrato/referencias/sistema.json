@@ -1,0 +1,3736 @@
+{
+  "DELETE /api/credenciais/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "DELETE /api/credenciais/:id | comum": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só o master mexe nas senhas dos sistemas"
+    }
+  },
+  "DELETE /api/credenciais/:id | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "DELETE /api/credenciais/:id | master apaga de novo": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": null
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "DELETE /api/credenciais/:id | master apaga o SAP": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": null
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "DELETE /api/credenciais/:id | master apaga o SAP restaurado": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": null
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "DELETE /api/credenciais/:id | sistema desconhecido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Sistema sem credencial: naoexiste"
+    }
+  },
+  "GET / | anonimo": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-cache",
+      "corpo": "<!doctype html><html><head><script type=\"module\" src=\"/assets/index-abc123.js\"></script></head><body>central de teste</body></html>",
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET / | index.html pelo nome": {
+    "status": 200,
+    "corpo": {
+      "corpo": "<!doctype html><html><head><script type=\"module\" src=\"/assets/index-abc123.js\"></script></head><body>central de teste</body></html>",
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET / | master": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-cache",
+      "corpo": "<!doctype html><html><head><script type=\"module\" src=\"/assets/index-abc123.js\"></script></head><body>central de teste</body></html>",
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /:caminho | arquivo do dist": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-cache",
+      "corpo": "<!doctype html><html><body>orientacao publica</body></html>",
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /:caminho | caminho do front": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-cache",
+      "corpo": "<!doctype html><html><head><script type=\"module\" src=\"/assets/index-abc123.js\"></script></head><body>central de teste</body></html>",
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /:caminho | escape malformado": {
+    "status": 400,
+    "corpo": {
+      "erro": "Endereço inválido"
+    }
+  },
+  "GET /:caminho | tentativa de sair da pasta": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-cache",
+      "corpo": "<!doctype html><html><head><script type=\"module\" src=\"/assets/index-abc123.js\"></script></head><body>central de teste</body></html>",
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /api/auditoria | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/auditoria | leitor": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/auditoria | master, forma das entradas": {
+    "status": 200,
+    "corpo": {
+      "todasComAcao": true,
+      "todasComHora": true
+    }
+  },
+  "GET /api/auditoria | master, trilha do cofre": {
+    "status": 200,
+    "corpo": [
+      {
+        "acao": "cofre-backup",
+        "por": "master@teste.com"
+      },
+      {
+        "acao": "cofre-backup",
+        "por": "master@teste.com"
+      },
+      {
+        "acao": "cofre-restaurado",
+        "por": "master@teste.com"
+      },
+      {
+        "acao": "credencial-apagada",
+        "por": "master@teste.com",
+        "sistema": "sap"
+      },
+      {
+        "acao": "credencial-apagada",
+        "por": "master@teste.com",
+        "sistema": "sap"
+      },
+      {
+        "acao": "credencial-apagada",
+        "por": "master@teste.com",
+        "sistema": "sap"
+      },
+      {
+        "acao": "credencial-gravada",
+        "por": "master@teste.com",
+        "sistema": "sap"
+      },
+      {
+        "acao": "credencial-gravada",
+        "por": "master@teste.com",
+        "sistema": "sap"
+      },
+      {
+        "acao": "credencial-gravada",
+        "por": "master@teste.com",
+        "sistema": "sap"
+      },
+      {
+        "acao": "credencial-gravada",
+        "por": "master@teste.com",
+        "sistema": "sap"
+      },
+      {
+        "acao": "credencial-teste",
+        "ok": false,
+        "por": "master@teste.com",
+        "sistema": "backup"
+      },
+      {
+        "acao": "credencial-teste",
+        "ok": false,
+        "por": "master@teste.com",
+        "sistema": "demandas"
+      },
+      {
+        "acao": "credencial-teste",
+        "ok": false,
+        "por": "master@teste.com",
+        "sistema": "engv10"
+      },
+      {
+        "acao": "credencial-teste",
+        "ok": false,
+        "por": "master@teste.com",
+        "sistema": "greendocs"
+      },
+      {
+        "acao": "credencial-teste",
+        "ok": false,
+        "por": "master@teste.com",
+        "sistema": "groq"
+      },
+      {
+        "acao": "credencial-teste",
+        "ok": null,
+        "por": "master@teste.com",
+        "sistema": "naoexiste"
+      },
+      {
+        "acao": "credencial-teste",
+        "ok": null,
+        "por": "master@teste.com",
+        "sistema": "ponte"
+      },
+      {
+        "acao": "credencial-teste",
+        "ok": null,
+        "por": "master@teste.com",
+        "sistema": "sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "DELETE",
+        "por": "comum@teste.com",
+        "rota": "/api/credenciais/sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "DELETE",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/naoexiste"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "DELETE",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "DELETE",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "DELETE",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "comum@teste.com",
+        "rota": "/api/credenciais/exportar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "comum@teste.com",
+        "rota": "/api/credenciais/importar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "comum@teste.com",
+        "rota": "/api/credenciais/sap/testar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/backup/testar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/demandas/testar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/engv10/testar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/exportar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/exportar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/exportar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/exportar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/greendocs/testar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/groq/testar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/importar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/importar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/importar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/importar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/importar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/naoexiste/testar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/ponte/testar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/sap/testar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "POST",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/zeev/testar"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "PUT",
+        "por": "comum@teste.com",
+        "rota": "/api/credenciais/sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "PUT",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/constructor"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "PUT",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/naoexiste"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "PUT",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "PUT",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "PUT",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "PUT",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "PUT",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/sap"
+      },
+      {
+        "acao": "escrita",
+        "metodo": "PUT",
+        "por": "master@teste.com",
+        "rota": "/api/credenciais/sap"
+      }
+    ]
+  },
+  "GET /api/config | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/config | comum": {
+    "status": 200,
+    "corpo": {
+      "contratada": {
+        "nome": "Contratada Exemplo"
+      },
+      "demandas": {
+        "nome": "Fornecedor A"
+      },
+      "empresa": {
+        "codigoDocumento": "XXX",
+        "divisoes": [
+          "Engenharia",
+          "Implantação",
+          "EMPX \u2013 Área",
+          "EMPX \u2013 Manutenção",
+          "EMPX \u2013 Segurança",
+          "EMPX \u2013 Suprimentos",
+          "EMPX \u2013 Outros"
+        ],
+        "local": "Cidade Exemplo",
+        "nome": "Empresa Exemplo",
+        "padrao": "\\b(empx|empresa exemplo)\\b",
+        "sigla": "EMPX"
+      },
+      "fornecedores": [
+        "Fornecedor A",
+        "Fornecedor B"
+      ],
+      "gestaoFel": {
+        "numero": 1,
+        "rotulo": "Estudo exemplo",
+        "slug": "estudo-exemplo",
+        "titulo": "Estudo Exemplo de Linha Nova"
+      },
+      "linksRapidos": [
+        {
+          "rotulo": "E-mail",
+          "url": "https://mail.exemplo.com/"
+        },
+        {
+          "rotulo": "Painel de obras",
+          "url": "https://paineis.exemplo.com/obras"
+        },
+        {
+          "rotulo": "Site do escritório de projetos",
+          "url": "https://intranet.exemplo.com/projetos"
+        }
+      ],
+      "noPc": false,
+      "pessoas": {
+        "empresasEngenharia": [
+          "Fornecedor B"
+        ],
+        "eu": "Ana Souza",
+        "prioridadeEmail": [
+          "Bruno Quintanilha",
+          "Carla Dias"
+        ]
+      },
+      "sapPelaPonte": true,
+      "sistemas": {
+        "alocados": "https://alocados.exemplo.com",
+        "demandas": "https://demandas.exemplo.com",
+        "engv10": "https://engenharia.exemplo.com",
+        "greendocs": "https://docs.exemplo.com",
+        "rainbow": "https://terceiros.exemplo.com",
+        "zeev": "https://zeev.exemplo.com"
+      }
+    }
+  },
+  "GET /api/config | leitor": {
+    "status": 200,
+    "corpo": {
+      "contratada": {
+        "nome": "Contratada Exemplo"
+      },
+      "demandas": {
+        "nome": "Fornecedor A"
+      },
+      "empresa": {
+        "codigoDocumento": "XXX",
+        "divisoes": [
+          "Engenharia",
+          "Implantação",
+          "EMPX \u2013 Área",
+          "EMPX \u2013 Manutenção",
+          "EMPX \u2013 Segurança",
+          "EMPX \u2013 Suprimentos",
+          "EMPX \u2013 Outros"
+        ],
+        "local": "Cidade Exemplo",
+        "nome": "Empresa Exemplo",
+        "padrao": "\\b(empx|empresa exemplo)\\b",
+        "sigla": "EMPX"
+      },
+      "fornecedores": [
+        "Fornecedor A",
+        "Fornecedor B"
+      ],
+      "gestaoFel": {
+        "numero": 1,
+        "rotulo": "Estudo exemplo",
+        "slug": "estudo-exemplo",
+        "titulo": "Estudo Exemplo de Linha Nova"
+      },
+      "linksRapidos": [
+        {
+          "rotulo": "E-mail",
+          "url": "https://mail.exemplo.com/"
+        },
+        {
+          "rotulo": "Painel de obras",
+          "url": "https://paineis.exemplo.com/obras"
+        },
+        {
+          "rotulo": "Site do escritório de projetos",
+          "url": "https://intranet.exemplo.com/projetos"
+        }
+      ],
+      "noPc": false,
+      "pessoas": {
+        "empresasEngenharia": [
+          "Fornecedor B"
+        ],
+        "eu": "Ana Souza",
+        "prioridadeEmail": [
+          "Bruno Quintanilha",
+          "Carla Dias"
+        ]
+      },
+      "sapPelaPonte": true,
+      "sistemas": {
+        "alocados": "https://alocados.exemplo.com",
+        "demandas": "https://demandas.exemplo.com",
+        "engv10": "https://engenharia.exemplo.com",
+        "greendocs": "https://docs.exemplo.com",
+        "rainbow": "https://terceiros.exemplo.com",
+        "zeev": "https://zeev.exemplo.com"
+      }
+    }
+  },
+  "GET /api/config | master": {
+    "status": 200,
+    "corpo": {
+      "contratada": {
+        "nome": "Contratada Exemplo"
+      },
+      "demandas": {
+        "nome": "Fornecedor A"
+      },
+      "empresa": {
+        "codigoDocumento": "XXX",
+        "divisoes": [
+          "Engenharia",
+          "Implantação",
+          "EMPX \u2013 Área",
+          "EMPX \u2013 Manutenção",
+          "EMPX \u2013 Segurança",
+          "EMPX \u2013 Suprimentos",
+          "EMPX \u2013 Outros"
+        ],
+        "local": "Cidade Exemplo",
+        "nome": "Empresa Exemplo",
+        "padrao": "\\b(empx|empresa exemplo)\\b",
+        "sigla": "EMPX"
+      },
+      "fornecedores": [
+        "Fornecedor A",
+        "Fornecedor B"
+      ],
+      "gestaoFel": {
+        "numero": 1,
+        "rotulo": "Estudo exemplo",
+        "slug": "estudo-exemplo",
+        "titulo": "Estudo Exemplo de Linha Nova"
+      },
+      "linksRapidos": [
+        {
+          "rotulo": "E-mail",
+          "url": "https://mail.exemplo.com/"
+        },
+        {
+          "rotulo": "Painel de obras",
+          "url": "https://paineis.exemplo.com/obras"
+        },
+        {
+          "rotulo": "Site do escritório de projetos",
+          "url": "https://intranet.exemplo.com/projetos"
+        }
+      ],
+      "noPc": false,
+      "pessoas": {
+        "empresasEngenharia": [
+          "Fornecedor B"
+        ],
+        "eu": "Ana Souza",
+        "prioridadeEmail": [
+          "Bruno Quintanilha",
+          "Carla Dias"
+        ]
+      },
+      "sapPelaPonte": true,
+      "sistemas": {
+        "alocados": "https://alocados.exemplo.com",
+        "demandas": "https://demandas.exemplo.com",
+        "engv10": "https://engenharia.exemplo.com",
+        "greendocs": "https://docs.exemplo.com",
+        "rainbow": "https://terceiros.exemplo.com",
+        "zeev": "https://zeev.exemplo.com"
+      }
+    }
+  },
+  "GET /api/credenciais | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/credenciais | comum": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/credenciais | leitor": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/credenciais | master, cofre vazio": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": null
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "GET /api/credenciais | master, cofre vazio de novo": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": null
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "GET /api/credenciais | master, depois de gravar o SAP": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": true,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": "usuario-exemplo"
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": true,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": "100"
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": "<data>"
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "GET /api/credenciais | master, depois de restaurar": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": true,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": "usuario-exemplo"
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": "<data>"
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "GET /api/diagnostico | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/diagnostico | leitor": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/diagnostico | master, forma": {
+    "status": 200,
+    "corpo": {
+      "chaves": [
+        "falhas",
+        "itens",
+        "ok",
+        "pc",
+        "quando"
+      ],
+      "itensComChavesMinimas": true,
+      "itensComNomeEDetalhe": true,
+      "okEFalhasCoerentes": true,
+      "pastaDeDadosOk": true,
+      "primeirosNomes": [
+        "Node.js",
+        "Pasta de dados"
+      ]
+    }
+  },
+  "GET /api/diagnostico | master, nomes dos itens em ordem": {
+    "status": 200,
+    "corpo": [
+      "Node.js",
+      "Pasta de dados",
+      "MCP SAP (sap.js)",
+      "MCP Outlook (outlook.js)",
+      "MCP Zeev (session.mjs)",
+      "MCP GreenDocs (status_engenharia.mjs)",
+      "Playwright do Zeev",
+      "Sessão do Zeev",
+      "cscript 32 bits (SAP)",
+      "SAP GUI instalado",
+      "Outlook clássico (COM)",
+      "Outlook aberto agora",
+      "Senha no cofre: SAP",
+      "Senha no cofre: Zeev",
+      "Senha no cofre: GreenDocs",
+      "Senha no cofre: EngV10",
+      "Senha no cofre: Rainbow",
+      "Senha no cofre: Fornecedor A",
+      "Senha no cofre: IA dos textos (Groq, grátis)",
+      "Senha no cofre: Backup do cofre",
+      "Tarefa do Windows: servidor",
+      "Tarefa do Windows: coleta",
+      "Porta 0",
+      "Espaço livre no disco",
+      "OneDrive",
+      "Memória livre",
+      "Claude Code (atas e sugestões de resposta)"
+    ]
+  },
+  "GET /api/pcs | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/pcs | leitor": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/pcs | master, forma": {
+    "status": 200,
+    "corpo": {
+      "chaves": [
+        "backupCofre",
+        "coletas",
+        "este",
+        "memoriaLivreGB",
+        "memoriaTotalGB",
+        "pc",
+        "servidorDesde",
+        "visto"
+      ],
+      "nomeEmTexto": true,
+      "primeiroEhEste": true,
+      "quantos": 1
+    }
+  },
+  "GET /api/saude | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/saude | leitor": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/saude | master, nada coletado": {
+    "status": 200,
+    "corpo": {
+      "alocados": {
+        "bytes": 0,
+        "dias": 0,
+        "duracaoMediaMs": null,
+        "erro": null,
+        "execucoes": 0,
+        "ok": null,
+        "taxaFalha": null,
+        "ultimaFalha": null,
+        "ultimaOk": null
+      },
+      "arquivos": {
+        "bytes": 0,
+        "dias": 0,
+        "duracaoMediaMs": null,
+        "erro": null,
+        "execucoes": 0,
+        "ok": null,
+        "taxaFalha": null,
+        "ultimaFalha": null,
+        "ultimaOk": null
+      },
+      "cronogramas": {
+        "bytes": 243,
+        "dias": 0,
+        "duracaoMediaMs": null,
+        "erro": null,
+        "execucoes": 0,
+        "ok": true,
+        "taxaFalha": null,
+        "ultimaFalha": null,
+        "ultimaOk": "<data>"
+      },
+      "demandas": {
+        "bytes": 0,
+        "dias": 0,
+        "duracaoMediaMs": null,
+        "erro": null,
+        "execucoes": 0,
+        "ok": null,
+        "taxaFalha": null,
+        "ultimaFalha": null,
+        "ultimaOk": null
+      },
+      "engv10": {
+        "bytes": 0,
+        "dias": 0,
+        "duracaoMediaMs": null,
+        "erro": null,
+        "execucoes": 0,
+        "ok": null,
+        "taxaFalha": null,
+        "ultimaFalha": null,
+        "ultimaOk": null
+      },
+      "greendocs": {
+        "bytes": 0,
+        "dias": 0,
+        "duracaoMediaMs": null,
+        "erro": null,
+        "execucoes": 0,
+        "ok": null,
+        "taxaFalha": null,
+        "ultimaFalha": null,
+        "ultimaOk": null
+      },
+      "outlook": {
+        "bytes": 0,
+        "dias": 0,
+        "duracaoMediaMs": null,
+        "erro": null,
+        "execucoes": 0,
+        "ok": null,
+        "taxaFalha": null,
+        "ultimaFalha": null,
+        "ultimaOk": null
+      },
+      "rainbow": {
+        "bytes": 0,
+        "dias": 0,
+        "duracaoMediaMs": null,
+        "erro": null,
+        "execucoes": 0,
+        "ok": null,
+        "taxaFalha": null,
+        "ultimaFalha": null,
+        "ultimaOk": null
+      },
+      "sap": {
+        "bytes": 0,
+        "dias": 0,
+        "duracaoMediaMs": null,
+        "erro": null,
+        "execucoes": 0,
+        "ok": null,
+        "taxaFalha": null,
+        "ultimaFalha": null,
+        "ultimaOk": null
+      },
+      "zeev": {
+        "bytes": 0,
+        "dias": 0,
+        "duracaoMediaMs": null,
+        "erro": null,
+        "execucoes": 0,
+        "ok": null,
+        "taxaFalha": null,
+        "ultimaFalha": null,
+        "ultimaOk": null
+      }
+    }
+  },
+  "GET /api/series/greendocs | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/series/greendocs | leitor": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/series/greendocs | master, sem snapshot": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/series/greendocs | master, um dia plantado": {
+    "status": 200,
+    "corpo": [
+      {
+        "data": "2026-01-05",
+        "parados": 0,
+        "pilha": [
+          {
+            "rotulo": "Com a Empresa Exemplo",
+            "valor": 0
+          },
+          {
+            "rotulo": "Com fornecedor",
+            "valor": 0
+          }
+        ],
+        "porProjeto": []
+      }
+    ]
+  },
+  "GET /api/series/sap | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/series/sap | leitor": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/series/sap | master, sem snapshot": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/series/sap | master, um dia plantado": {
+    "status": 200,
+    "corpo": [
+      {
+        "cambio": 5.5,
+        "contratos": [
+          {
+            "aFornecer": 700,
+            "contrato": "4600000001",
+            "totalPedidos": 2,
+            "validadeFim": "2027-01-01",
+            "valor": 1500
+          }
+        ],
+        "data": "2026-01-05",
+        "peps": [
+          {
+            "budget": 1000,
+            "compromisso": 50,
+            "moeda": "BRL",
+            "pep": "PEP-EXEMPLO-1",
+            "real": 100,
+            "saldo": 850
+          }
+        ],
+        "rcs": [
+          {
+            "aguardando": 0,
+            "descricao": "RC de exemplo",
+            "eliminada": false,
+            "item": "10",
+            "pedido": "",
+            "pendentes": 1,
+            "pep": "PEP-EXEMPLO-1",
+            "rc": "1000001",
+            "statusMe5a": "Lib 2",
+            "valorUsd": 10
+          }
+        ]
+      }
+    ]
+  },
+  "GET /api/sessoes | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/sessoes | leitor": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/sessoes | master": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/versoes | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/versoes | leitor": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/versoes | master, forma": {
+    "status": 200,
+    "corpo": {
+      "chaves": [
+        "apps",
+        "clientes",
+        "cobrancas",
+        "descartes",
+        "fixados",
+        "gestaofel",
+        "integracoes",
+        "integracoes:alocados",
+        "integracoes:arquivos",
+        "integracoes:cronogramas",
+        "integracoes:demandas",
+        "integracoes:engv10",
+        "integracoes:greendocs",
+        "integracoes:outlook",
+        "integracoes:rainbow",
+        "integracoes:sap",
+        "integracoes:zeev",
+        "notas",
+        "orientacoes",
+        "pessoas",
+        "projetos",
+        "reports",
+        "semanas",
+        "tarefas",
+        "visitas",
+        "visoes"
+      ],
+      "todosNumeros": true
+    }
+  },
+  "GET /assets/:arquivo | anonimo, arquivo com hash": {
+    "status": 200,
+    "corpo": {
+      "cache": "public, max-age=31536000, immutable",
+      "corpo": "console.log('indice')",
+      "tipo": "text/javascript; charset=utf-8"
+    }
+  },
+  "GET /assets/:arquivo | asset que nao existe mais": {
+    "status": 404,
+    "corpo": {
+      "erro": "Arquivo não existe mais; a Central foi recompilada"
+    }
+  },
+  "GET /assets/:arquivo | tentativa de sair da pasta": {
+    "status": 404,
+    "corpo": {
+      "erro": "Arquivo não existe mais; a Central foi recompilada"
+    }
+  },
+  "GET /marca/:chave | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /marca/:chave | chave com hifen cai no front": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /marca/:chave | chave configurada sem o arquivo": {
+    "status": 404,
+    "corpo": {
+      "erro": "Arquivo da marca não configurado"
+    }
+  },
+  "GET /marca/:chave | chave que nao esta na configuracao": {
+    "status": 404,
+    "corpo": {
+      "erro": "Arquivo da marca não configurado"
+    }
+  },
+  "GET /marca/:chave | leitor, logo": {
+    "status": 200,
+    "corpo": {
+      "cache": "private, max-age=3600",
+      "inicio": "89504e47",
+      "maiorQueZero": true,
+      "nosniff": "nosniff",
+      "tipo": "image/png"
+    }
+  },
+  "GET /marca/:chave | master, logo": {
+    "status": 200,
+    "corpo": {
+      "cache": "private, max-age=3600",
+      "inicio": "89504e47",
+      "maiorQueZero": true,
+      "nosniff": "nosniff",
+      "tipo": "image/png"
+    }
+  },
+  "POST /api/credenciais/:id/testar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/credenciais/:id/testar | comum": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só o master mexe nas senhas dos sistemas"
+    }
+  },
+  "POST /api/credenciais/:id/testar | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/credenciais/:id/testar | master, backup sem senha": {
+    "status": 200,
+    "corpo": {
+      "mensagem": "A senha do backup precisa ter pelo menos 8 caracteres.",
+      "ok": false
+    }
+  },
+  "POST /api/credenciais/:id/testar | master, demandas sem credencial": {
+    "status": 200,
+    "corpo": {
+      "mensagem": "Falta usuário ou senha.",
+      "ok": false
+    }
+  },
+  "POST /api/credenciais/:id/testar | master, engv10 sem credencial": {
+    "status": 200,
+    "corpo": {
+      "mensagem": "Falta e-mail ou senha.",
+      "ok": false
+    }
+  },
+  "POST /api/credenciais/:id/testar | master, greendocs sem credencial": {
+    "status": 200,
+    "corpo": {
+      "mensagem": "Falta e-mail ou senha.",
+      "ok": false
+    }
+  },
+  "POST /api/credenciais/:id/testar | master, groq sem chave": {
+    "status": 200,
+    "corpo": {
+      "mensagem": "Falta a chave de API (crie em console.groq.com, menu API Keys).",
+      "ok": false
+    }
+  },
+  "POST /api/credenciais/:id/testar | master, ponte": {
+    "status": 200,
+    "corpo": {
+      "mensagem": "A ponte se confere sozinha: veja o quadro Ponte com a nuvem, aqui em Configurar.",
+      "ok": null
+    }
+  },
+  "POST /api/credenciais/:id/testar | master, sap": {
+    "status": 200,
+    "corpo": {
+      "mensagem": "Este sistema abre navegador/SAP para logar: a senha é testada na próxima coleta (veja o resultado em Configurar).",
+      "ok": null
+    }
+  },
+  "POST /api/credenciais/:id/testar | master, sistema desconhecido": {
+    "status": 200,
+    "corpo": {
+      "mensagem": "Este sistema abre navegador/SAP para logar: a senha é testada na próxima coleta (veja o resultado em Configurar).",
+      "ok": null
+    }
+  },
+  "POST /api/credenciais/:id/testar | master, zeev sem o MCP": {
+    "status": 400,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/credenciais/exportar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/credenciais/exportar | comum": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só o master mexe nas senhas dos sistemas"
+    }
+  },
+  "POST /api/credenciais/exportar | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/credenciais/exportar | master exporta": {
+    "status": 200,
+    "corpo": {
+      "chaves": [
+        "arquivo"
+      ],
+      "chavesDoArquivo": [
+        "criadoEm",
+        "dados",
+        "iv",
+        "sal",
+        "tag",
+        "tipo",
+        "versao"
+      ],
+      "cifradoEmTexto": true,
+      "tipo": "central-cofre",
+      "versao": 1
+    }
+  },
+  "POST /api/credenciais/exportar | sem senha": {
+    "status": 400,
+    "corpo": {
+      "erro": "Use uma senha de backup com pelo menos 8 caracteres."
+    }
+  },
+  "POST /api/credenciais/exportar | senha curta": {
+    "status": 400,
+    "corpo": {
+      "erro": "Use uma senha de backup com pelo menos 8 caracteres."
+    }
+  },
+  "POST /api/credenciais/importar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/credenciais/importar | arquivo adulterado": {
+    "status": 400,
+    "corpo": {
+      "erro": "Senha do backup errada (ou arquivo alterado)."
+    }
+  },
+  "POST /api/credenciais/importar | arquivo que nao e backup": {
+    "status": 400,
+    "corpo": {
+      "erro": "Este arquivo não é um backup do cofre da Central."
+    }
+  },
+  "POST /api/credenciais/importar | comum": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só o master mexe nas senhas dos sistemas"
+    }
+  },
+  "POST /api/credenciais/importar | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/credenciais/importar | master restaura o backup": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": true,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": "usuario-exemplo"
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": "<data>"
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "POST /api/credenciais/importar | sem arquivo": {
+    "status": 400,
+    "corpo": {
+      "erro": "Este arquivo não é um backup do cofre da Central."
+    }
+  },
+  "POST /api/credenciais/importar | senha errada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Senha do backup errada (ou arquivo alterado)."
+    }
+  },
+  "POST /api/sap/abrir | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/sap/abrir | comum, sem ponte": {
+    "status": 409,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o SAP só abre no PC do trabalho"
+    }
+  },
+  "POST /api/sap/abrir | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/sap/abrir | master, sem ponte": {
+    "status": 409,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o SAP só abre no PC do trabalho"
+    }
+  },
+  "POST /api/sessoes/zeev/entrar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/sessoes/zeev/entrar | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/sessoes/zeev/entrar | master": {
+    "status": 200,
+    "corpo": {
+      "iniciado": true
+    }
+  },
+  "PUT /api/credenciais/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/credenciais/:id | comum": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só o master mexe nas senhas dos sistemas"
+    }
+  },
+  "PUT /api/credenciais/:id | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/credenciais/:id | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/credenciais/:id | master apaga so o mandante": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": true,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": "usuario-exemplo"
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": "<data>"
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "PUT /api/credenciais/:id | master com valor que nao e texto": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": true,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": "usuario-exemplo"
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": "<data>"
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "PUT /api/credenciais/:id | master grava usuario e mandante do SAP": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": true,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": "usuario-exemplo"
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": true,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": "100"
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": "<data>"
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "PUT /api/credenciais/:id | master sem valores nao muda nada": {
+    "status": 200,
+    "corpo": {
+      "arquivoEmTexto": true,
+      "sistemas": {
+        "backup": {
+          "campos": [
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha do backup (mín. 8)",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dicaEmTexto": true,
+          "rotulo": "Backup do cofre",
+          "salvoEm": null
+        },
+        "demandas": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão do sistema cai. O código da Cloudflare é pelo botão Entrar na Fornecedor A (aba Fornecedor A). O MCP de demandas do Claude também usa esta senha.",
+          "rotulo": "Fornecedor A",
+          "salvoEm": null
+        },
+        "engv10": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O MCP do EngV10 no Claude também usa esta senha (reinicie o Claude depois de gravar).",
+          "rotulo": "EngV10",
+          "salvoEm": null
+        },
+        "greendocs": {
+          "campos": [
+            {
+              "chave": "email",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "E-mail",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "rotulo": "GreenDocs",
+          "salvoEm": null
+        },
+        "groq": {
+          "campos": [
+            {
+              "chave": "chave",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Chave de API",
+              "secreto": true
+            },
+            {
+              "chave": "modelo",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Modelo",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Crie a chave em console.groq.com (menu API Keys). Modelo vazio: openai/gpt-oss-120b. Com a chave gravada, os textos da Central (Melhorar texto, ata, resumo do FAST, resposta de e-mail, Fornecedor A, texto da diretoria) usam o Groq; vazio, usam o Claude deste PC. Os textos vão para o Groq. Esta chave fica na pasta de dados da Central (OneDrive) e vale nos dois PCs.",
+          "rotulo": "IA dos textos (Groq, grátis)",
+          "salvoEm": null
+        },
+        "rainbow": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "O coletor e o MCP do Rainbow no Claude usam esta senha (desde 29/11/2026). Vazio: os dois caem no .env do MCP.",
+          "rotulo": "Rainbow",
+          "salvoEm": null
+        },
+        "sap": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": true,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": "usuario-exemplo"
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            },
+            {
+              "chave": "sistema",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Sistema (SAP Logon)",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "mandante",
+              "definido": false,
+              "opcional": true,
+              "rotulo": "Mandante",
+              "secreto": false,
+              "valor": ""
+            }
+          ],
+          "completo": false,
+          "dica": "Sistema e mandante vazios: usa os do .env do MCP SAP. Só loga se não houver sessão aberta.",
+          "rotulo": "SAP",
+          "salvoEm": "<data>"
+        },
+        "zeev": {
+          "campos": [
+            {
+              "chave": "usuario",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Usuário",
+              "secreto": false,
+              "valor": ""
+            },
+            {
+              "chave": "senha",
+              "definido": false,
+              "opcional": false,
+              "rotulo": "Senha",
+              "secreto": true
+            }
+          ],
+          "completo": false,
+          "dica": "Usada quando a sessão salva vence.",
+          "rotulo": "Zeev",
+          "salvoEm": null
+        }
+      }
+    }
+  },
+  "PUT /api/credenciais/:id | nome herdado do objeto nao vale": {
+    "status": 400,
+    "corpo": {
+      "erro": "Sistema sem credencial: constructor"
+    }
+  },
+  "PUT /api/credenciais/:id | sistema desconhecido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Sistema sem credencial: naoexiste"
+    }
+  },
+  "PUT /api/credenciais/:id | valores que nao e objeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Valores inválidos para SAP."
+    }
+  }
+}

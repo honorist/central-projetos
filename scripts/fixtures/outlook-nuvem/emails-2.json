@@ -1,0 +1,6 @@
+[
+ {
+  "type": "text",
+  "text": "{\"value\": [{\"id\": \"m2\", \"subject\": \"Assunto secreto dois\", \"sender\": \"beltrano@exemplo.com\", \"senderName\": \"Beltrano Teste\", \"receivedDateTime\": \"2026-12-10T11:00:00Z\", \"isRead\": false}, {\"id\": \"m0\", \"subject\": \"Assunto secreto zero\", \"sender\": \"fulano@exemplo.com\", \"senderName\": \"Fulano Teste\", \"receivedDateTime\": \"2026-12-09T09:00:00Z\", \"isRead\": false}]}"
+ }
+]

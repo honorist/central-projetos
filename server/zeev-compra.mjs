@@ -174,8 +174,8 @@ export function textoModelo(tipo, itens, projeto) {
 
 const dirMcpZeev = () => process.env.ZEEV_MCP_DIR ?? obterConfig().mcps.zeev
 
-/** Chaves do formulário rc-capex (processos/rc-capex.json do MCP): o que a tela Padrões aceita. */
-async function chavesDoMcp() {
+/** Chaves do formulário rc-capex (processos/rc-capex.json do MCP): o que a tela Padrões aceita. Exportado para o ajudante do servidor em Rust. */
+export async function chavesDoMcp() {
   const m = JSON.parse(await fs.readFile(path.join(dirMcpZeev(), "processos", "rc-capex.json"), "utf8"))
   const todos = [...m.campos, ...(m.quando ?? []).flatMap(q => q.campos), ...(m.tabelas ?? []).flatMap(t => t.campos)]
   return [...new Set(todos.map(c => c.chave))]

@@ -8,7 +8,8 @@ import { lerCorpo, responder } from "./http.mjs"
 /** Itens, observação e justificativa cabem folgados nisto. */
 const LIMITE_CORPO = 64 * 1024
 const corpo = async req => (await lerCorpo(req, { limite: LIMITE_CORPO })) ?? {}
-const total = rc => (rc?.linhas ?? []).reduce((s, l) => s + Number(String(l.quantidade ?? 0).replace(",", ".")) * Number(String(l.preco ?? "0").replace(/\./g, "").replace(",", ".")), 0)
+/** Soma de quantidade x preço das linhas (exportado para o ajudante do servidor em Rust). */
+export const total = rc => (rc?.linhas ?? []).reduce((s, l) => s + Number(String(l.quantidade ?? 0).replace(",", ".")) * Number(String(l.preco ?? "0").replace(/\./g, "").replace(",", ".")), 0)
 
 export function criarRotasZeevCompra({ zeevCompra, padroes, armazem, auditar }) {
   /** O cadastro do projeto (nome, PEP raiz, filhos): sempre do armazém, nunca do corpo. */

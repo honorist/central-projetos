@@ -1,0 +1,701 @@
+{
+  "DELETE /api/:colecao/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "DELETE /api/:colecao/:id | colecao desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Coleção desconhecida: inexistente"
+    }
+  },
+  "DELETE /api/:colecao/:id | exclui nota": {
+    "status": 204,
+    "corpo": null
+  },
+  "DELETE /api/:colecao/:id | exclui projeto": {
+    "status": 204,
+    "corpo": null
+  },
+  "DELETE /api/:colecao/:id | excluir de novo e inexistente": {
+    "status": 204,
+    "corpo": null
+  },
+  "DELETE /api/:colecao/:id | id inexistente": {
+    "status": 204,
+    "corpo": null
+  },
+  "DELETE /api/:colecao/:id | interno exclui nota": {
+    "status": 204,
+    "corpo": null
+  },
+  "DELETE /api/:colecao/:id | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "GET /api/:colecao | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/:colecao | colecao desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Coleção desconhecida: inexistente"
+    }
+  },
+  "GET /api/:colecao | colecao vazia": {
+    "status": 200,
+    "corpo": {
+      "conflitos": [],
+      "registros": []
+    }
+  },
+  "GET /api/:colecao | comum lista notas": {
+    "status": 200,
+    "corpo": {
+      "conflitos": [],
+      "registros": [
+        {
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "id": "n_exemplo1",
+          "projetoId": "p_exemplo1",
+          "texto": "Texto inventado da nota 1.",
+          "titulo": "Nota Exemplo 1"
+        },
+        {
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "id": "n_exemplo2",
+          "projetoId": "p_exemplo2",
+          "texto": "Texto inventado da nota 2.",
+          "titulo": "Nota Exemplo 2"
+        }
+      ]
+    }
+  },
+  "GET /api/:colecao | interno lista pessoas": {
+    "status": 200,
+    "corpo": {
+      "conflitos": [],
+      "registros": [
+        {
+          "atualizadoEm": "<data>",
+          "cargo": "Analista Exemplo",
+          "criadoEm": "<data>",
+          "divisao": "Engenharia",
+          "id": "u_exemplo1",
+          "nome": "Pessoa Teste 1"
+        },
+        {
+          "atualizadoEm": "<data>",
+          "cargo": "Coordenador Exemplo",
+          "criadoEm": "<data>",
+          "divisao": "Engenharia",
+          "id": "u_exemplo2",
+          "nome": "Pessoa Teste 2"
+        },
+        {
+          "atualizadoEm": "<data>",
+          "cargo": "Técnico Exemplo",
+          "criadoEm": "<data>",
+          "divisao": "Implantação",
+          "id": "u_exemplo3",
+          "nome": "Pessoa Teste 3"
+        }
+      ]
+    }
+  },
+  "GET /api/:colecao | lista depois de criar nota": {
+    "status": 200,
+    "corpo": {
+      "conflitos": [],
+      "registros": [
+        {
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "id": "n_exemplo1",
+          "projetoId": "p_exemplo1",
+          "texto": "Texto inventado da nota 1.",
+          "titulo": "Nota Exemplo 1"
+        },
+        {
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "id": "n_exemplo2",
+          "projetoId": "p_exemplo2",
+          "texto": "Texto inventado da nota 2.",
+          "titulo": "Nota Exemplo 2"
+        },
+        {
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "id": "<id1>",
+          "texto": "Texto inventado.",
+          "titulo": "Nota de contrato"
+        }
+      ]
+    }
+  },
+  "GET /api/:colecao | master lista projetos": {
+    "status": 200,
+    "corpo": {
+      "conflitos": [],
+      "registros": [
+        {
+          "area": "Geral",
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "fase": "FEL 1",
+          "id": "p_exemplo1",
+          "nome": "Projeto Exemplo A",
+          "prioridade": "Média",
+          "status": "Em andamento"
+        },
+        {
+          "area": "Geral",
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "fase": "FEL 2",
+          "id": "p_exemplo2",
+          "nome": "Projeto Exemplo B",
+          "prioridade": "Alta",
+          "status": "Em andamento"
+        },
+        {
+          "area": "Geral",
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "fase": "FEL 3",
+          "id": "p_exemplo3",
+          "nome": "Projeto Exemplo C",
+          "prioridade": "Baixa",
+          "status": "Em andamento"
+        }
+      ]
+    }
+  },
+  "GET /api/:colecao/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/:colecao/:id | colecao desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Coleção desconhecida: inexistente"
+    }
+  },
+  "GET /api/:colecao/:id | comum le nota": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "n_exemplo1",
+      "projetoId": "p_exemplo1",
+      "texto": "Texto inventado da nota 1.",
+      "titulo": "Nota Exemplo 1"
+    }
+  },
+  "GET /api/:colecao/:id | id com formato invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Id inválido: p_nao_existe"
+    }
+  },
+  "GET /api/:colecao/:id | id inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Não encontrado"
+    }
+  },
+  "GET /api/:colecao/:id | id mal formado": {
+    "status": 400,
+    "corpo": {
+      "erro": "Id inválido: ID RUIM"
+    }
+  },
+  "GET /api/:colecao/:id | nota criada": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "texto": "Texto inventado.",
+      "titulo": "Nota de contrato"
+    }
+  },
+  "GET /api/:colecao/:id | nota editada": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "texto": "Texto forcado",
+      "titulo": "Nota editada"
+    }
+  },
+  "GET /api/:colecao/:id | nota editada pelo interno": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "texto": "Texto do sistema",
+      "titulo": "Nota do sistema"
+    }
+  },
+  "GET /api/:colecao/:id | nota excluida": {
+    "status": 404,
+    "corpo": {
+      "erro": "Não encontrado"
+    }
+  },
+  "GET /api/:colecao/:id | nota excluida pelo interno": {
+    "status": 404,
+    "corpo": {
+      "erro": "Não encontrado"
+    }
+  },
+  "GET /api/:colecao/:id | nota restaurada": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "texto": "Texto forcado",
+      "titulo": "Nota editada"
+    }
+  },
+  "GET /api/:colecao/:id | projeto existente": {
+    "status": 200,
+    "corpo": {
+      "area": "Geral",
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "fase": "FEL 1",
+      "id": "p_exemplo1",
+      "nome": "Projeto Exemplo A",
+      "prioridade": "Média",
+      "status": "Em andamento"
+    }
+  },
+  "GET /api/:colecao/:id/versoes | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/:colecao/:id/versoes | id inexistente": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/:colecao/:id/versoes | nota editada": {
+    "status": 200,
+    "corpo": [
+      {
+        "tamanhoPositivo": true,
+        "versao": "<data-arquivo>"
+      },
+      {
+        "tamanhoPositivo": true,
+        "versao": "<data-arquivo>"
+      }
+    ]
+  },
+  "GET /api/:colecao/:id/versoes | projeto com uma versao": {
+    "status": 200,
+    "corpo": [
+      {
+        "tamanhoPositivo": true,
+        "versao": "<data-arquivo>"
+      }
+    ]
+  },
+  "GET /api/:colecao/:id/versoes | projeto sem versoes": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/:colecao/:id/versoes/:versao | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/:colecao/:id/versoes/:versao | versao com ponto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Versão inválida: a.b"
+    }
+  },
+  "GET /api/:colecao/:id/versoes/:versao | versao existente": {
+    "status": 200,
+    "corpo": {
+      "area": "Geral",
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "fase": "FEL 1",
+      "id": "p_exemplo1",
+      "nome": "Projeto Exemplo A (antes)",
+      "status": "Em andamento"
+    }
+  },
+  "GET /api/:colecao/:id/versoes/:versao | versao inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Versão não encontrada"
+    }
+  },
+  "GET /api/:colecao/:id/versoes/:versao | versao mais antiga da nota": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "texto": "Texto inventado.",
+      "titulo": "Nota de contrato"
+    }
+  },
+  "GET /api/:colecao/:id/versoes/:versao | versao que parece nome valido mas nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Versão não encontrada"
+    }
+  },
+  "GET /api/:colecao/lixeira | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/:colecao/lixeira | lixeira de projetos depois de restaurar": {
+    "status": 200,
+    "corpo": [
+      {
+        "arquivo": "<id1>.<data-arquivo>.json",
+        "excluidoEm": "<data>",
+        "id": "<id1>",
+        "registro": {
+          "area": "Geral",
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "fase": "FEL 1",
+          "id": "<id1>",
+          "nome": "Projeto de contrato",
+          "prioridade": "Alta"
+        }
+      }
+    ]
+  },
+  "GET /api/:colecao/lixeira | nota na lixeira": {
+    "status": 200,
+    "corpo": [
+      {
+        "arquivo": "<id1>.<data-arquivo>.json",
+        "excluidoEm": "<data>",
+        "id": "<id1>",
+        "registro": {
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "id": "<id1>",
+          "texto": "Texto forcado",
+          "titulo": "Nota editada"
+        }
+      },
+      {
+        "arquivo": "<id2>.<data-arquivo>.json",
+        "excluidoEm": "<data>",
+        "id": "<id2>",
+        "registro": {
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "id": "<id2>",
+          "texto": "Texto do sistema",
+          "titulo": "Nota do sistema"
+        }
+      }
+    ]
+  },
+  "GET /api/:colecao/lixeira | notas vazia": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/:colecao/lixeira | projetos com excluido": {
+    "status": 200,
+    "corpo": [
+      {
+        "arquivo": "p_excluido1.<data-arquivo>.json",
+        "excluidoEm": "<data>",
+        "id": "p_excluido1",
+        "registro": {
+          "area": "Geral",
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "fase": "FEL 1",
+          "id": "p_excluido1",
+          "nome": "Projeto Exemplo Excluído",
+          "status": "Em andamento"
+        }
+      }
+    ]
+  },
+  "POST /api/:colecao | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/:colecao | colecao desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Coleção desconhecida: inexistente"
+    }
+  },
+  "POST /api/:colecao | comum cria nota": {
+    "status": 201,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "titulo": "Nota do comum"
+    }
+  },
+  "POST /api/:colecao | cria nota": {
+    "status": 201,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "texto": "Texto inventado.",
+      "titulo": "Nota de contrato"
+    }
+  },
+  "POST /api/:colecao | cria projeto valido": {
+    "status": 201,
+    "corpo": {
+      "area": "Geral",
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "fase": "FEL 1",
+      "id": "<id1>",
+      "nome": "Projeto de contrato"
+    }
+  },
+  "POST /api/:colecao | interno cria nota": {
+    "status": 201,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "titulo": "Nota do sistema"
+    }
+  },
+  "POST /api/:colecao | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/:colecao | orientacoes nao se cria por aqui": {
+    "status": 400,
+    "corpo": {
+      "erro": "Este registro não se cria por aqui"
+    }
+  },
+  "POST /api/:colecao | projeto com campo desconhecido": {
+    "status": 400,
+    "corpo": {
+      "erro": "campo desconhecido: campoQueNaoExiste"
+    }
+  },
+  "POST /api/:colecao | projeto com nome vazio": {
+    "status": 400,
+    "corpo": {
+      "erro": "nome não pode ficar vazio"
+    }
+  },
+  "POST /api/:colecao | sem cabecalho da Central": {
+    "status": 403,
+    "corpo": {
+      "erro": "Pedido fora da Central (falta Content-Type application/json ou X-Central: 1)"
+    }
+  },
+  "POST /api/:colecao | visitas nao se cria por aqui": {
+    "status": 400,
+    "corpo": {
+      "erro": "Este registro não se cria por aqui"
+    }
+  },
+  "POST /api/:colecao/:id/restaurar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/:colecao/:id/restaurar | colecao desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Coleção desconhecida: inexistente"
+    }
+  },
+  "POST /api/:colecao/:id/restaurar | id que nunca existiu": {
+    "status": 404,
+    "corpo": {
+      "erro": "Nada na lixeira para restaurar"
+    }
+  },
+  "POST /api/:colecao/:id/restaurar | ja existe, nada a restaurar": {
+    "status": 404,
+    "corpo": {
+      "erro": "Nada na lixeira para restaurar"
+    }
+  },
+  "POST /api/:colecao/:id/restaurar | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/:colecao/:id/restaurar | restaura nota excluida": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "texto": "Texto forcado",
+      "titulo": "Nota editada"
+    }
+  },
+  "POST /api/:colecao/:id/restaurar | restaura o projeto da semente": {
+    "status": 200,
+    "corpo": {
+      "area": "Geral",
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "fase": "FEL 1",
+      "id": "p_excluido1",
+      "nome": "Projeto Exemplo Excluído",
+      "status": "Em andamento"
+    }
+  },
+  "PUT /api/:colecao/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/:colecao/:id | colecao desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Coleção desconhecida: inexistente"
+    }
+  },
+  "PUT /api/:colecao/:id | forcar passa por cima": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "texto": "Texto forcado",
+      "titulo": "Nota editada"
+    }
+  },
+  "PUT /api/:colecao/:id | id novo cria o registro": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "n_novopeloput",
+      "titulo": "Criada pelo PUT"
+    }
+  },
+  "PUT /api/:colecao/:id | interno edita nota": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "texto": "Texto do sistema",
+      "titulo": "Nota do sistema"
+    }
+  },
+  "PUT /api/:colecao/:id | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/:colecao/:id | projeto fase de lista invalida": {
+    "status": 400,
+    "corpo": {
+      "erro": "fase: \"FEL 99\" não é um dos valores aceitos (Ideia, FEL 1, FEL 2, FEL 3, Execução, Comissionamento, Encerrado)"
+    }
+  },
+  "PUT /api/:colecao/:id | projeto invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "nome não pode ficar vazio"
+    }
+  },
+  "PUT /api/:colecao/:id | projeto valido": {
+    "status": 200,
+    "corpo": {
+      "area": "Geral",
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "fase": "FEL 1",
+      "id": "<id1>",
+      "nome": "Projeto de contrato",
+      "prioridade": "Alta"
+    }
+  },
+  "PUT /api/:colecao/:id | sem versao nem forcar": {
+    "status": 400,
+    "corpo": {
+      "erro": "Mande a versão lida (versao = atualizadoEm) ou forcar: true"
+    }
+  },
+  "PUT /api/:colecao/:id | versao lida": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "id": "<id1>",
+      "texto": "Texto inventado.",
+      "titulo": "Nota editada"
+    }
+  },
+  "PUT /api/:colecao/:id | versao velha dá conflito": {
+    "status": 409,
+    "corpo": {
+      "atual": {
+        "atualizadoEm": "<data>",
+        "criadoEm": "<data>",
+        "id": "<id1>",
+        "texto": "Texto inventado.",
+        "titulo": "Nota editada"
+      },
+      "erro": "O registro foi alterado em outro lugar (outro PC ou outra aba)."
+    }
+  }
+}

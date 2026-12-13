@@ -30,3 +30,6 @@ Thumbs.db
 # configuração do Railway (fica local)
 .railway/
 .superpowers/
+
+# Build do Rust (feito em contêiner)
+servidor-rs/target/

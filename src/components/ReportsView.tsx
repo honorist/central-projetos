@@ -20,7 +20,7 @@ import type { Cliente, Farol, Projeto, ReportMensal, ResumoCronograma } from "@/
 import { comMarco } from "@/lib/marcos"
 import { abrirGestaoFel, estudoDestaque, type EstudoDestaque } from "@/lib/gestaoFel"
 import { lerGestaoFel, mesesComReportFel, reportFelDoMes, type RegistroGestaoFel } from "@/lib/reportsGestaoFel"
-import { ccDaArea, cfeEstimado, dadosPptx, datasDoCronograma, faltando, faroisAutomaticos, itensDoCliente, mesAnterior, reportEmHtml, rotuloMes, sugestoesDoMes } from "@/lib/reportMensal"
+import { anexosDoRascunho, ccDaArea, cfeEstimado, dadosPptx, datasDoCronograma, faltando, faroisAutomaticos, itensDoCliente, mesAnterior, reportEmHtml, rotuloMes, sugestoesDoMes } from "@/lib/reportMensal"
 import { DialogEmail } from "./Cobranca"
 import { Secao, ValorUsd, Vazio } from "./comum"
 import { projetoAtivo } from "@/lib/projetoAtivo"
@@ -139,7 +139,7 @@ export function ReportsView() {
       const extra = ccDaArea(itens, pessoas, [c.para, c.cc].filter(Boolean).join(";"))
       const cc = [c.cc, ...extra].filter(Boolean).join("; ")
       if (extra.length) toast.info(`${extra.length} e-mail(s) da área dos projetos sugerido(s) no Cc`)
-      setEmail({ cliente: c, base: { para: c.para ?? "", cc: cc || undefined, assunto, html, texto }, anexos: [caminho] })
+      setEmail({ cliente: c, base: { para: c.para ?? "", cc: cc || undefined, assunto, html, texto }, anexos: anexosDoRascunho(caminho) })
     } catch (e) { toast.error(`Não gerou o report: ${(e as Error).message}`) } finally { setGerando(null) }
   }
 

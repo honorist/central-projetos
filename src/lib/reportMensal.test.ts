@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { Projeto, ReportMensal, Snapshots, Tarefa } from "./tipos"
 import type { Financeiro } from "./vinculos"
-import { apoioDo, cfeEstimado, comprasDoProjeto, datasDoCronograma, destaqueDo, faltando, faroisAutomaticos, itensDoCliente, limitesMes, mesAnterior, reportEmHtml, rotuloMes, sugestoesDoMes } from "./reportMensal"
+import { anexosDoRascunho, apoioDo, cfeEstimado, comprasDoProjeto, datasDoCronograma, destaqueDo, faltando, faroisAutomaticos, itensDoCliente, limitesMes, mesAnterior, reportEmHtml, rotuloMes, sugestoesDoMes } from "./reportMensal"
 
 const base = { criadoEm: "2026-10-01T00:00:00Z", atualizadoEm: "2026-10-01T00:00:00Z" }
 const projeto = (x: Partial<Projeto>): Projeto => ({ id: "p_1", nome: "Medição de gás", pep: "504-E.99.9.00002", ...base, ...x })
@@ -142,5 +142,16 @@ describe("destaque e pedidos ao cliente", () => {
     const fin = { budget: 1, real: 0, compromisso: 0, saldo: 0, consumoPct: 0, rcsAbertas: [], peps: [], temDados: true, pedidos: [],
       rcs: [{ rc: "101", valor: 500000, moeda: "BRL", valorUsd: 98884.58, criadaEm: "2026-10-20", pendentes: [] }] } as unknown as Financeiro
     expect(comprasDoProjeto(fin, "2026-10")[0]).toMatchObject({ valor: 98884.58, original: { valor: 500000, moeda: "BRL" } })
+  })
+})
+
+describe("anexosDoRascunho", () => {
+  it("anexa o caminho inteiro que o PC devolve", () => {
+    expect(anexosDoRascunho("\\\\pc\\Report Mensal\\R.pptx")).toEqual(["\\\\pc\\Report Mensal\\R.pptx"])
+    expect(anexosDoRascunho("/home/p/Report Mensal/R.pptx")).toEqual(["/home/p/Report Mensal/R.pptx"])
+  })
+  it("sem anexo quando a nuvem só dá o nome (ou nada)", () => {
+    expect(anexosDoRascunho("R.pptx")).toEqual([])
+    expect(anexosDoRascunho("")).toEqual([])
   })
 })

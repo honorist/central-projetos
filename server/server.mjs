@@ -154,7 +154,11 @@ const zeevVisita = ponte ? criarZeevVisitaPelaPonte({ ponte }) : zeevVisitaLocal
 const acaoZeevVisita = atenderAcaoZeevVisita({ zeevVisita: zeevVisitaLocal })
 const acaoDemandas = atenderAcaoDemandas({ demandas: demandasLocal, ambiente: () => cofre.ambiente("demandas") })
 // depois de baixar, a lista das pastas vai de novo para a nuvem (os arquivos novos aparecem na aba Arquivos)
-const acaoGreendocs = atenderAcaoGreendocs({ desenhosGd: desenhosGdLocal, aoBaixar: () => { try { iniciarTarefa("arquivos") } catch { /* já rodando */ } } })
+// termo e arquivo: o que a rota /api/greendocs/* faz aqui (com um novo login se a sessão caiu), pedido pela nuvem
+const termoGreendocs = async texto => {
+  try { return await (await entrarGreendocs()).documentosPorNumero(texto) } catch { return (await entrarGreendocs(true)).documentosPorNumero(texto) }
+}
+const acaoGreendocs = atenderAcaoGreendocs({ desenhosGd: desenhosGdLocal, aoBaixar: () => { try { iniciarTarefa("arquivos") } catch { /* já rodando */ } }, termo: termoGreendocs, arquivo: arquivoGreendocs })
 // Abrir SAP logado pedido pela nuvem (Link rápido, 07/12/2026): o PC abre e loga com a senha do cofre
 const acaoSap = atenderAcaoSap({ abrir: () => abrirSap({ ambiente: () => cofre.ambiente("sap") }) })
 const pontePc = NUVEM ? null : criarPontePc({

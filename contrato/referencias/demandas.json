@@ -1,0 +1,247 @@
+{
+  "GET /api/demandas/demandas/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/demandas/demandas/:id | leitor tem o mesmo erro": {
+    "status": 400,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o sistema de demandas só abre na Central do PC do trabalho"
+    }
+  },
+  "GET /api/demandas/demandas/:id | ponte sem chave": {
+    "status": 400,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o sistema de demandas só abre na Central do PC do trabalho"
+    }
+  },
+  "GET /api/demandas/sessao | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/demandas/sessao | leitor tem o mesmo erro": {
+    "status": 400,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o sistema de demandas só abre na Central do PC do trabalho"
+    }
+  },
+  "GET /api/demandas/sessao | ponte sem chave": {
+    "status": 400,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o sistema de demandas só abre na Central do PC do trabalho"
+    }
+  },
+  "GET /api/demandas/vinculos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/demandas/vinculos | leitor ve os vinculos": {
+    "status": 200,
+    "corpo": {}
+  },
+  "GET /api/demandas/vinculos | sem vinculos": {
+    "status": 200,
+    "corpo": {}
+  },
+  "POST /api/demandas/demandas | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/demandas/demandas | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "POST /api/demandas/demandas | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/demandas/demandas | ponte sem chave": {
+    "status": 400,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o sistema de demandas só abre na Central do PC do trabalho"
+    }
+  },
+  "POST /api/demandas/demandas/:id/melhorar | Claude ausente neste PC": {
+    "status": 400,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/demandas/demandas/:id/melhorar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/demandas/demandas/:id/melhorar | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/demandas/demandas/:id/melhorar | sem titulo nem descricao": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escreva ao menos o título ou um rascunho da descrição."
+    }
+  },
+  "POST /api/demandas/demandas/:id/melhorar | titulo so com espacos": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escreva ao menos o título ou um rascunho da descrição."
+    }
+  },
+  "POST /api/demandas/entrar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/demandas/entrar | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/demandas/entrar | login so no PC do trabalho": {
+    "status": 400,
+    "corpo": {
+      "erro": "O login da Cloudflare abre uma janela no PC: use \"Entrar\" na Central do PC do trabalho"
+    }
+  },
+  "PUT /api/demandas/demandas/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/demandas/demandas/:id | confirmando tambem recusa": {
+    "status": 400,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o sistema de demandas só abre na Central do PC do trabalho"
+    }
+  },
+  "PUT /api/demandas/demandas/:id | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/demandas/demandas/:id | ponte sem chave": {
+    "status": 400,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o sistema de demandas só abre na Central do PC do trabalho"
+    }
+  },
+  "PUT /api/demandas/vinculos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/demandas/vinculos | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/demandas/vinculos | editor tambem vincula": {
+    "status": 200,
+    "corpo": {
+      "12": "p_exemplo2",
+      "30": "p_exemplo3"
+    }
+  },
+  "PUT /api/demandas/vinculos | id da demanda que nao e numero": {
+    "status": 400,
+    "corpo": {
+      "erro": "Vínculo sem o id da demanda."
+    }
+  },
+  "PUT /api/demandas/vinculos | id numerico tambem vale": {
+    "status": 200,
+    "corpo": {
+      "7": "p_exemplo2",
+      "12": "p_exemplo1"
+    }
+  },
+  "PUT /api/demandas/vinculos | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/demandas/vinculos | o GET confirma os dois": {
+    "status": 200,
+    "corpo": {
+      "7": "p_exemplo2",
+      "12": "p_exemplo1"
+    }
+  },
+  "PUT /api/demandas/vinculos | o GET depois de desfazer": {
+    "status": 200,
+    "corpo": {
+      "12": "p_exemplo2"
+    }
+  },
+  "PUT /api/demandas/vinculos | o GET final": {
+    "status": 200,
+    "corpo": {
+      "12": "p_exemplo2",
+      "30": "p_exemplo3"
+    }
+  },
+  "PUT /api/demandas/vinculos | projeto vazio desfaz o vinculo": {
+    "status": 200,
+    "corpo": {
+      "12": "p_exemplo2"
+    }
+  },
+  "PUT /api/demandas/vinculos | sem o id da demanda": {
+    "status": 400,
+    "corpo": {
+      "erro": "Vínculo sem o id da demanda."
+    }
+  },
+  "PUT /api/demandas/vinculos | troca o projeto da demanda": {
+    "status": 200,
+    "corpo": {
+      "7": "p_exemplo2",
+      "12": "p_exemplo2"
+    }
+  },
+  "PUT /api/demandas/vinculos | vincula a demanda ao projeto": {
+    "status": 200,
+    "corpo": {
+      "12": "p_exemplo1"
+    }
+  }
+}

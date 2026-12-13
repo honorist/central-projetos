@@ -51,8 +51,71 @@ export function choques(porFrente) {
 
 const git = (args, cwd, opcoes = {}) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opcoes }).trim()
 // npm, npx e railway (instalado pelo npm) são .cmd no Windows e só rodam pelo shell; o resto vai direto, para argumento com espaço (a
-// mensagem do commit) não ser quebrado em vários
-const rodar = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: "inherit", shell: process.platform === "win32" && ["npm", "npx", "railway"].includes(cmd) })
+// mensagem do commit) não ser quebrado em vários. Pelo shell, argumento com espaço (pasta temporária) vai entre aspas.
+const rodar = (cmd, args, cwd) => {
+  const shell = process.platform === "win32" && ["npm", "npx", "railway"].includes(cmd)
+  execFileSync(cmd, shell ? args.map(a => (/\s/.test(a) ? `"${a}"` : a)) : args, { cwd, stdio: "inherit", shell })
+}
+
+/**
+ * Nomes dos PCs que sincronizam a pasta pelo OneDrive: este (`os.hostname()`) e os da variável
+ * CENTRAL_PCS_ONEDRIVE, separados por vírgula (os nomes ficam fora do repositório, que é público).
+ */
+function pcsDoOneDrive() {
+  const nomes = [os.hostname(), ...(process.env.CENTRAL_PCS_ONEDRIVE ?? "").split(",")].map(n => n.trim()).filter(Boolean)
+  return [...new Set(nomes)]
+}
+
+/**
+ * Cópia de conflito do OneDrive: `nome-<PC>.ext` ou `nome-<PC>-<n>.ext`, com <PC> um dos PCs conhecidos (o OneDrive
+ * cria quando os dois PCs mexem no mesmo arquivo). Pares legítimos como `logo.png` e `logo-escuro.png` ficam.
+ */
+function regraDeConflito() {
+  const pcs = pcsDoOneDrive().map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  return pcs.length ? new RegExp(`^.+-(?:${pcs.join("|")})(?:-\\d+)?(?:\\.[^.]+)?$`, "i") : null
+}
+
+function copiarSemConflitos(de, para, regra) {
+  fs.mkdirSync(para, { recursive: true })
+  for (const e of fs.readdirSync(de, { withFileTypes: true })) {
+    if (regra?.test(e.name)) {
+      console.log(`Cópia de conflito do OneDrive fora do deploy: ${path.join(de, e.name)}`)
+      continue
+    }
+    if (e.isDirectory()) copiarSemConflitos(path.join(de, e.name), path.join(para, e.name), regra)
+    else if (e.isFile()) fs.copyFileSync(path.join(de, e.name), path.join(para, e.name))
+  }
+}
+
+/**
+ * Pasta temporária com o que sobe para a nuvem: o `main` commitado (`git archive`, sem dados/, config real nem nada
+ * fora do git) mais o `dist-fel` da pasta principal (gerado fora do repositório), sem as cópias de conflito do
+ * OneDrive. Fim de linha como está no git (o subir.sh roda no bash da imagem). Falhou: apaga a pasta. Exportada
+ * para teste.
+ */
+export function pastaDeDeploy(principal) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "central-deploy-"))
+  try {
+    const pasta = path.join(base, "app")
+    fs.mkdirSync(pasta)
+    git(["-c", "core.autocrlf=false", "archive", "--format=tar", "-o", path.join(base, "main.tar"), "main"], principal)
+    // caminho relativo: o tar do Git para Windows lê "C:" como máquina remota
+    execFileSync("tar", ["-xf", "../main.tar"], { cwd: pasta, stdio: ["ignore", "pipe", "pipe"] })
+    fs.rmSync(path.join(base, "main.tar"))
+    const fel = path.join(principal, "dist-fel")
+    if (fs.existsSync(fel)) copiarSemConflitos(fel, path.join(pasta, "dist-fel"), regraDeConflito())
+    return pasta
+  } catch (e) {
+    fs.rmSync(base, { recursive: true, force: true })
+    throw e
+  }
+}
+
+/** Argumentos do `railway up` (rodado na pasta principal, que tem o vínculo do projeto). Exportada para teste. */
+export function argsDoDeploy(pasta) {
+  // o .railwayignore do main libera o dist-fel que o .gitignore barra
+  return ["up", pasta, "--path-as-root", "--ci"]
+}
 
 /** A pasta principal: a dona do .git (as frentes são worktrees dela). */
 function pastaPrincipal(cwd = process.cwd()) {
@@ -192,7 +255,11 @@ function publicar(tema, { deploy, manter }) {
       throw new Error(`Publicação da frente ${f.tema} desfeita (a pasta principal voltou ao main): ${e.message}`)
     }
     rodar("git", ["push", "origin", "main"], principal)
-    if (deploy) rodar("railway", ["up", "--ci"], principal)
+    if (deploy) {
+      // a nuvem constrói a imagem (Dockerfile) com o que está no main, não com a pasta do OneDrive
+      const pasta = pastaDeDeploy(principal)
+      try { rodar("railway", argsDoDeploy(pasta), principal) } finally { fs.rmSync(path.dirname(pasta), { recursive: true, force: true }) }
+    }
     reiniciarCentralDoPc()
     if (!manter) {
       git(["worktree", "remove", "--force", f.pasta], principal)

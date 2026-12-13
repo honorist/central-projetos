@@ -1,0 +1,460 @@
+{
+  "DELETE /api/apps/:id/anexo/:nome | anexo que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "DELETE /api/apps/:id/anexo/:nome | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "DELETE /api/apps/:id/anexo/:nome | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "DELETE /api/apps/:id/anexo/:nome | o anexo removido sumiu": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "DELETE /api/apps/:id/anexo/:nome | o outro anexo continua": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "corpo": "texto da evidencia",
+      "disposicao": "attachment; filename*=UTF-8''evidencia.txt",
+      "nosniff": "nosniff",
+      "tipo": "application/octet-stream"
+    }
+  },
+  "DELETE /api/apps/:id/anexo/:nome | remove o anexo": {
+    "status": 204,
+    "corpo": null
+  },
+  "DELETE /api/gestaofel/:id/anexo/:nome | a lista ficou so com o primeiro": {
+    "status": 200,
+    "corpo": [
+      {
+        "modificadoEm": "<data>",
+        "nome": "proposta.pdf",
+        "tamanho": 26
+      }
+    ]
+  },
+  "DELETE /api/gestaofel/:id/anexo/:nome | anexo que nao existe": {
+    "status": 400,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "DELETE /api/gestaofel/:id/anexo/:nome | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "DELETE /api/gestaofel/:id/anexo/:nome | estudo invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Estudo inválido."
+    }
+  },
+  "DELETE /api/gestaofel/:id/anexo/:nome | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "DELETE /api/gestaofel/:id/anexo/:nome | o anexo removido nao abre mais": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "DELETE /api/gestaofel/:id/anexo/:nome | remove o anexo (vai para a lixeira)": {
+    "status": 204,
+    "corpo": null
+  },
+  "GET /api/apps/:id/anexo/:nome | APP com id invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "APP inválida."
+    }
+  },
+  "GET /api/apps/:id/anexo/:nome | anexo que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /api/apps/:id/anexo/:nome | anexo texto": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "corpo": "texto da evidencia",
+      "disposicao": "attachment; filename*=UTF-8''evidencia.txt",
+      "nosniff": "nosniff",
+      "tipo": "application/octet-stream"
+    }
+  },
+  "GET /api/apps/:id/anexo/:nome | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/apps/:id/anexo/:nome | leitor ve o anexo": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "corpo": "texto da evidencia",
+      "disposicao": "attachment; filename*=UTF-8''evidencia.txt",
+      "nosniff": "nosniff",
+      "tipo": "application/octet-stream"
+    }
+  },
+  "GET /api/apps/:id/anexo/:nome | nome com pasta": {
+    "status": 400,
+    "corpo": {
+      "erro": "Anexo inválido."
+    }
+  },
+  "GET /api/apps/:id/anexo/:nome | segundo anexo de mesmo nome": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "corpo": "texto da evidencia",
+      "disposicao": "attachment; filename*=UTF-8''evidencia (2).txt",
+      "nosniff": "nosniff",
+      "tipo": "application/octet-stream"
+    }
+  },
+  "GET /api/apps/:id/xlsx | APP que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "APP não encontrada"
+    }
+  },
+  "GET /api/apps/:id/xlsx | Excel no formato oficial (padrao)": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "attachment; filename*=UTF-8''APP 12 - Serviço de teste (FR-PC-0309).xlsx",
+      "inicio": "504b0304",
+      "maiorQueZero": true,
+      "nosniff": null,
+      "tipo": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    }
+  },
+  "GET /api/apps/:id/xlsx | Excel pedindo o formato oficial": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "attachment; filename*=UTF-8''APP 12 - Serviço de teste (FR-PC-0309).xlsx",
+      "inicio": "504b0304",
+      "maiorQueZero": true,
+      "nosniff": null,
+      "tipo": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    }
+  },
+  "GET /api/apps/:id/xlsx | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/apps/:id/xlsx | formato desconhecido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Formato desconhecido: outro (use oficial ou pasta)."
+    }
+  },
+  "GET /api/apps/:id/xlsx | leitor baixa o Excel": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "attachment; filename*=UTF-8''APP 12 - Serviço de teste (FR-PC-0309).xlsx",
+      "inicio": "504b0304",
+      "maiorQueZero": true,
+      "nosniff": null,
+      "tipo": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    }
+  },
+  "GET /api/apps/:id/xlsx | sem o modelo da marca neste PC": {
+    "status": 400,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "GET /api/gestaofel/:id/anexos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/gestaofel/:id/anexos | estudo sem anexos": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/gestaofel/:id/anexos | id invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Estudo inválido."
+    }
+  },
+  "GET /fel | anonimo e levado a tela de login": {
+    "status": 302,
+    "corpo": {
+      "location": "/"
+    }
+  },
+  "GET /fel | redireciona para /fel/ mantendo a busca": {
+    "status": 301,
+    "corpo": {
+      "location": "/fel/?estudo=123"
+    }
+  },
+  "GET /fel | redireciona sem busca": {
+    "status": 301,
+    "corpo": {
+      "location": "/fel/"
+    }
+  },
+  "GET /fel-anexos/:id/:nome | anexo PDF abre no navegador": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "corpo": "%PDF-1.4 proposta de teste",
+      "disposicao": "inline; filename*=UTF-8''proposta.pdf",
+      "nosniff": "nosniff",
+      "tipo": "application/pdf"
+    }
+  },
+  "GET /fel-anexos/:id/:nome | anexo que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /fel-anexos/:id/:nome | anonimo recebe o front (login)": {
+    "status": 200,
+    "corpo": {
+      "ehOFront": true,
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /fel-anexos/:id/:nome | estudo invalido": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /fel-anexos/:id/:nome | leitor ve o anexo": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "corpo": "%PDF-1.4 proposta de teste",
+      "disposicao": "inline; filename*=UTF-8''proposta.pdf",
+      "nosniff": "nosniff",
+      "tipo": "application/pdf"
+    }
+  },
+  "GET /fel-anexos/:id/:nome | segundo anexo": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "corpo": "%PDF-1.4 proposta de teste",
+      "disposicao": "inline; filename*=UTF-8''proposta (2).pdf",
+      "nosniff": "nosniff",
+      "tipo": "application/pdf"
+    }
+  },
+  "GET /fel/:caminho | anonimo recebe o front (login)": {
+    "status": 200,
+    "corpo": {
+      "ehOFront": true,
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /fel/:caminho | app Gestao FEL nao compilado": {
+    "status": 503,
+    "corpo": {
+      "corpo": "Front não compilado. Rode: npm run build",
+      "tipo": "text/plain; charset=utf-8"
+    }
+  },
+  "GET /fel/:caminho | asset com hash": {
+    "status": 200,
+    "corpo": {
+      "cache": "public, max-age=31536000, immutable",
+      "corpo": "console.log('fel')",
+      "tipo": "text/javascript; charset=utf-8"
+    }
+  },
+  "GET /fel/:caminho | asset que nao existe mais": {
+    "status": 404,
+    "corpo": {
+      "cache": "no-store",
+      "corpo": {
+        "erro": "Arquivo não existe mais; a Central foi recompilada"
+      },
+      "tipo": "application/json; charset=utf-8"
+    }
+  },
+  "GET /fel/:caminho | leitor abre o app": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-cache",
+      "corpo": "<!doctype html><html><body>gestao fel de teste</body></html>",
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /fel/:caminho | pagina inicial": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-cache",
+      "corpo": "<!doctype html><html><body>gestao fel de teste</body></html>",
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /fel/:caminho | rota do app cai na pagina inicial": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-cache",
+      "corpo": "<!doctype html><html><body>gestao fel de teste</body></html>",
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "POST /api/apps/:id/anexo | APP que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "APP não encontrada"
+    }
+  },
+  "POST /api/apps/:id/anexo | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/apps/:id/anexo | arquivo vazio": {
+    "status": 400,
+    "corpo": {
+      "erro": "Arquivo vazio."
+    }
+  },
+  "POST /api/apps/:id/anexo | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/apps/:id/anexo | mesmo nome ganha numero": {
+    "status": 201,
+    "corpo": {
+      "nome": "evidencia (2).txt"
+    }
+  },
+  "POST /api/apps/:id/anexo | nome com pasta fica so com o nome": {
+    "status": 201,
+    "corpo": {
+      "nome": "outro.txt"
+    }
+  },
+  "POST /api/apps/:id/anexo | programa nao e aceito": {
+    "status": 400,
+    "corpo": {
+      "erro": "Arquivo .exe não é aceito (programa ou script)."
+    }
+  },
+  "POST /api/apps/:id/anexo | salva o anexo": {
+    "status": 201,
+    "corpo": {
+      "nome": "evidencia.txt"
+    }
+  },
+  "POST /api/gestaofel/:id/anexo | a lista traz os dois anexos": {
+    "status": 200,
+    "corpo": [
+      {
+        "modificadoEm": "<data>",
+        "nome": "proposta (2).pdf",
+        "tamanho": 26
+      },
+      {
+        "modificadoEm": "<data>",
+        "nome": "proposta.pdf",
+        "tamanho": 26
+      }
+    ]
+  },
+  "POST /api/gestaofel/:id/anexo | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/gestaofel/:id/anexo | arquivo vazio": {
+    "status": 400,
+    "corpo": {
+      "erro": "Arquivo vazio."
+    }
+  },
+  "POST /api/gestaofel/:id/anexo | estudo invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Estudo inválido."
+    }
+  },
+  "POST /api/gestaofel/:id/anexo | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/gestaofel/:id/anexo | mesmo nome ganha numero": {
+    "status": 201,
+    "corpo": {
+      "nome": "proposta (2).pdf"
+    }
+  },
+  "POST /api/gestaofel/:id/anexo | o outro estudo continua sem anexos": {
+    "status": 200,
+    "corpo": []
+  },
+  "POST /api/gestaofel/:id/anexo | programa nao e aceito": {
+    "status": 400,
+    "corpo": {
+      "erro": "Arquivo .bat não é aceito (programa ou script)."
+    }
+  },
+  "POST /api/gestaofel/:id/anexo | salva o anexo": {
+    "status": 201,
+    "corpo": {
+      "nome": "proposta.pdf"
+    }
+  }
+}

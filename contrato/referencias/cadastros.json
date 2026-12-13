@@ -1,0 +1,1610 @@
+{
+  "DELETE /api/orientacoes/:pagina/anexo/:nome | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "DELETE /api/orientacoes/:pagina/anexo/:nome | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "DELETE /api/orientacoes/:pagina/anexo/:nome | nome com pasta": {
+    "status": 400,
+    "corpo": {
+      "erro": "Anexo inválido."
+    }
+  },
+  "DELETE /api/orientacoes/:pagina/anexo/:nome | remove o anexo": {
+    "status": 204,
+    "corpo": null
+  },
+  "DELETE /api/orientacoes/:pagina/anexo/:nome | remover de novo": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /api/:colecao/:id | pedido continua novo": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "dataFim": "2099-01-10",
+      "dataInicio": "2099-01-10",
+      "empresa": "Empresa Exemplo Ltda",
+      "estado": "novo",
+      "horarioEntrada": "08:00",
+      "horarioSaida": "17:00",
+      "id": "<id1>",
+      "internet": false,
+      "motivo": "Reunião inventada.",
+      "refeicao": false,
+      "visitantes": [
+        {
+          "documento": "12345678909",
+          "email": "visitante1@exemplo.com",
+          "estrangeiro": false,
+          "nascimento": "1990-01-01",
+          "nome": "Pessoa Visitante Um"
+        }
+      ]
+    }
+  },
+  "GET /api/contratos-acompanhados | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/contratos-acompanhados | depois de esvaziar": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "GET /api/contratos-acompanhados | depois de gravar": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "contrato": "4000000003",
+          "fornecedor": "Fornecedor C",
+          "fornecedorCodigo": "200002",
+          "valor": 2500.5
+        },
+        {
+          "contrato": "4000000004"
+        }
+      ]
+    }
+  },
+  "GET /api/contratos-acompanhados | lista da semente": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "contrato": "4000000001",
+          "fornecedor": "Fornecedor A",
+          "fornecedorCodigo": "100001",
+          "valor": 1000
+        },
+        {
+          "contrato": "4000000002",
+          "fornecedor": "Fornecedor B"
+        }
+      ]
+    }
+  },
+  "GET /api/cronogramas/arquivos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/cronogramas/arquivos | lista da ultima coleta": {
+    "status": 200,
+    "corpo": {
+      "arquivos": [
+        "Cronograma Exemplo A.mpp",
+        "Cronograma Exemplo B.mpp"
+      ],
+      "daColeta": {
+        "coletadoEm": "<data>",
+        "pc": "PC-EXEMPLO"
+      },
+      "pasta": "Cronogramas Exemplo"
+    }
+  },
+  "GET /api/cronogramas/resumos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/cronogramas/resumos | nenhum projeto com cronograma ligado": {
+    "status": 200,
+    "corpo": {}
+  },
+  "GET /api/cronogramas/resumos | resumo e erro da ultima coleta": {
+    "status": 200,
+    "corpo": {
+      "p_exemplo1": {
+        "curvaPrevista": [
+          0,
+          0.5
+        ],
+        "curvaRealizada": [
+          0,
+          0.4
+        ],
+        "dataStatus": "2026-01-11",
+        "desvio": -0.1,
+        "previsto": 0.5,
+        "realizado": 0.4
+      },
+      "p_exemplo2": {
+        "erro": "O cronograma não abriu (arquivo de exemplo)"
+      }
+    }
+  },
+  "GET /api/divisoes | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/divisoes | comum": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        "Engenharia",
+        "Implantação",
+        "EMPX \u2013 Área"
+      ]
+    }
+  },
+  "GET /api/divisoes | lista da semente": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        "Engenharia",
+        "Implantação",
+        "EMPX \u2013 Área"
+      ]
+    }
+  },
+  "GET /api/divisoes | lista depois das recusas": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        "Engenharia",
+        "Implantação"
+      ]
+    }
+  },
+  "GET /api/divisoes | lista depois de gravar": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        "Engenharia",
+        "Implantação",
+        "EMPX \u2013 Suprimentos",
+        "EMPX \u2013 área"
+      ]
+    }
+  },
+  "GET /api/materiais | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/materiais | configuracao e modelo gravados": {
+    "status": 200,
+    "corpo": {
+      "config": {
+        "cc": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "consultor": "Pessoa Teste 2",
+        "para": "tecnico@exemplo.com",
+        "solicitante": "Pessoa Teste 1"
+      },
+      "modelos": {
+        "codigo": null,
+        "reserva": null,
+        "tag": {
+          "abas": [
+            {
+              "colunas": [
+                {
+                  "auto": true,
+                  "exemplo": "EXEMPLO",
+                  "titulo": "TAG PAI"
+                },
+                {
+                  "exemplo": "exemplo",
+                  "titulo": "Descricao"
+                },
+                {
+                  "auto": true,
+                  "exemplo": "",
+                  "titulo": "Solicitante"
+                }
+              ],
+              "nome": "Aba1"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "GET /api/materiais | sem modelos nem configuracao": {
+    "status": 200,
+    "corpo": {
+      "config": {
+        "cc": "copia@exemplo.com",
+        "consultor": "Pessoa Teste 2",
+        "para": "compras@exemplo.com",
+        "solicitante": "Pessoa Teste 1"
+      },
+      "modelos": {
+        "codigo": null,
+        "reserva": null,
+        "tag": null
+      }
+    }
+  },
+  "GET /api/orientacoes/:pagina/anexo/:nome | anexo inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /api/orientacoes/:pagina/anexo/:nome | anexo removido some": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /api/orientacoes/:pagina/anexo/:nome | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/orientacoes/:pagina/anexo/:nome | copia com (2)": {
+    "status": 200,
+    "corpo": {
+      "cache": "public, max-age=300",
+      "corpo": "%PDF-1.4 anexo inventado",
+      "disposicao": "inline; filename*=UTF-8''Guia%20de%20Teste%20(2).pdf",
+      "nosniff": "nosniff",
+      "tipo": "application/pdf"
+    }
+  },
+  "GET /api/orientacoes/:pagina/anexo/:nome | nome com pasta": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /api/orientacoes/:pagina/anexo/:nome | pdf abre no navegador": {
+    "status": 200,
+    "corpo": {
+      "cache": "public, max-age=300",
+      "corpo": "%PDF-1.4 anexo inventado",
+      "disposicao": "inline; filename*=UTF-8''Guia%20de%20Teste.pdf",
+      "nosniff": "nosniff",
+      "tipo": "application/pdf"
+    }
+  },
+  "GET /api/orientacoes/:pagina/anexo/:nome | tipo fora da lista": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /api/orientacoes/:pagina/anexos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/orientacoes/:pagina/anexos | depois de enviar": {
+    "status": 200,
+    "corpo": [
+      {
+        "modificadoEm": "<data>",
+        "nome": "Guia de Teste (2).pdf",
+        "tamanho": 24
+      },
+      {
+        "modificadoEm": "<data>",
+        "nome": "Guia de Teste.pdf",
+        "tamanho": 24
+      },
+      {
+        "modificadoEm": "<data>",
+        "nome": "Outro Guia.pdf",
+        "tamanho": 24
+      }
+    ]
+  },
+  "GET /api/orientacoes/:pagina/anexos | depois de remover": {
+    "status": 200,
+    "corpo": [
+      {
+        "modificadoEm": "<data>",
+        "nome": "Guia de Teste.pdf",
+        "tamanho": 24
+      },
+      {
+        "modificadoEm": "<data>",
+        "nome": "Outro Guia.pdf",
+        "tamanho": 24
+      }
+    ]
+  },
+  "GET /api/orientacoes/:pagina/anexos | pagina sem anexos": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/paradas | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/paradas | depois das recusas": {
+    "status": 200,
+    "corpo": {
+      "G1": {
+        "duracaoDias": 3,
+        "inicio": "2026-02-31",
+        "projetoIds": []
+      },
+      "G2": {
+        "projetoIds": []
+      },
+      "atualizadoEm": "<data>"
+    }
+  },
+  "GET /api/paradas | depois de gravar": {
+    "status": 200,
+    "corpo": {
+      "G1": {
+        "duracaoDias": 10,
+        "inicio": "2026-03-01",
+        "janelaFim": "2026-03-05",
+        "janelaInicio": "2026-03-02",
+        "obs": "parada de exemplo",
+        "projetoIds": [
+          "p_exemplo1",
+          "p_exemplo2"
+        ]
+      },
+      "G2": {
+        "inicio": "2026-06-01",
+        "projetoIds": []
+      },
+      "atualizadoEm": "<data>"
+    }
+  },
+  "GET /api/paradas | paradas da semente": {
+    "status": 200,
+    "corpo": {
+      "G1": {
+        "duracaoDias": 10,
+        "inicio": "2026-03-01",
+        "projetoIds": [
+          "p_exemplo1",
+          "p_exemplo2"
+        ]
+      },
+      "G2": {
+        "duracaoDias": 12,
+        "inicio": "2026-06-01",
+        "projetoIds": [
+          "p_exemplo3"
+        ]
+      },
+      "atualizadoEm": "<data>"
+    }
+  },
+  "GET /api/pessoas/importar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/pessoas/importar | com equipe da Status Engenharia e pre-cadastro": {
+    "status": 200,
+    "corpo": {
+      "fontes": [
+        {
+          "erro": "<erro de leitura>",
+          "fonte": "organograma.html"
+        },
+        {
+          "fonte": "equipe-status.json",
+          "pessoas": 3
+        },
+        {
+          "fonte": "equipe_apelidos.json",
+          "pessoas": 0
+        },
+        {
+          "fonte": "pre-cadastro-orgchart.json",
+          "pessoas": 2
+        }
+      ],
+      "pessoas": [
+        {
+          "cargo": "Analista Exemplo",
+          "nome": "Pessoa Teste 1",
+          "origem": "greendocs",
+          "outrosNomes": [
+            "Pessoa T. Um"
+          ]
+        },
+        {
+          "cargo": "Técnico Exemplo",
+          "nome": "Pessoa Teste 9",
+          "origem": "greendocs",
+          "outrosNomes": []
+        },
+        {
+          "cargo": "Coordenador Exemplo",
+          "divisao": "Engenharia",
+          "empresa": "Empresa Exemplo",
+          "nome": "Pessoa Pre Um",
+          "origem": "orgchart"
+        }
+      ]
+    }
+  },
+  "GET /api/pessoas/importar | comum": {
+    "status": 200,
+    "corpo": {
+      "fontes": [
+        {
+          "erro": "<erro de leitura>",
+          "fonte": "organograma.html"
+        },
+        {
+          "fonte": "equipe-status.json",
+          "pessoas": 3
+        },
+        {
+          "fonte": "equipe_apelidos.json",
+          "pessoas": 0
+        },
+        {
+          "fonte": "pre-cadastro-orgchart.json",
+          "pessoas": 2
+        }
+      ],
+      "pessoas": [
+        {
+          "cargo": "Analista Exemplo",
+          "nome": "Pessoa Teste 1",
+          "origem": "greendocs",
+          "outrosNomes": [
+            "Pessoa T. Um"
+          ]
+        },
+        {
+          "cargo": "Técnico Exemplo",
+          "nome": "Pessoa Teste 9",
+          "origem": "greendocs",
+          "outrosNomes": []
+        },
+        {
+          "cargo": "Coordenador Exemplo",
+          "divisao": "Engenharia",
+          "empresa": "Empresa Exemplo",
+          "nome": "Pessoa Pre Um",
+          "origem": "orgchart"
+        }
+      ]
+    }
+  },
+  "GET /api/pessoas/importar | sem nenhuma fonte": {
+    "status": 200,
+    "corpo": {
+      "fontes": [
+        {
+          "erro": "<erro de leitura>",
+          "fonte": "organograma.html"
+        },
+        {
+          "fonte": "equipe-status.json",
+          "pessoas": 0
+        },
+        {
+          "fonte": "equipe_apelidos.json",
+          "pessoas": 0
+        },
+        {
+          "fonte": "pre-cadastro-orgchart.json",
+          "pessoas": 0
+        }
+      ],
+      "pessoas": []
+    }
+  },
+  "GET /api/quadro/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/quadro/:id | comum": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "elementos": [
+        {
+          "id": "e1",
+          "type": "rectangle"
+        }
+      ],
+      "fundo": {},
+      "projeto": "p_exemplo2"
+    }
+  },
+  "GET /api/quadro/:id | id que nao tem a forma de projeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Projeto inválido."
+    }
+  },
+  "GET /api/quadro/:id | metodo que nao existe": {
+    "status": 405,
+    "corpo": {
+      "erro": "Método não suportado"
+    }
+  },
+  "GET /api/quadro/:id | projeto ainda sem quadro": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto ainda sem quadro"
+    }
+  },
+  "GET /api/quadro/:id | quadro criado": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "elementos": [
+        {
+          "id": "e1",
+          "type": "rectangle"
+        },
+        {
+          "id": "e2",
+          "type": "ellipse"
+        }
+      ],
+      "fundo": {},
+      "projeto": "p_exemplo3"
+    }
+  },
+  "GET /api/quadro/:id | quadro da semente": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "elementos": [
+        {
+          "id": "e1",
+          "type": "rectangle"
+        }
+      ],
+      "fundo": {},
+      "projeto": "p_exemplo1"
+    }
+  },
+  "GET /api/quadro/:id | quadro editado": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "elementos": [
+        {
+          "id": "e1",
+          "type": "rectangle"
+        },
+        {
+          "id": "e2",
+          "type": "ellipse"
+        }
+      ],
+      "fundo": {
+        "grade": true
+      },
+      "projeto": "p_exemplo1"
+    }
+  },
+  "GET /api/quadro/:id/imagens | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/quadro/:id/imagens | depois de colar": {
+    "status": 200,
+    "corpo": {
+      "img_exemplo1": {
+        "created": 1768000000000,
+        "dataURL": "data:image/png;base64,iVBORw0KGgo=",
+        "id": "img_exemplo1",
+        "mimeType": "image/png"
+      },
+      "img_novo1": {
+        "created": 1768000000001,
+        "dataURL": "data:image/png;base64,iVBORw0KGgo=",
+        "id": "img_novo1",
+        "mimeType": "image/png"
+      }
+    }
+  },
+  "GET /api/quadro/:id/imagens | id que nao tem a forma de projeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Projeto inválido."
+    }
+  },
+  "GET /api/quadro/:id/imagens | projeto com imagem colada": {
+    "status": 200,
+    "corpo": {
+      "img_exemplo1": {
+        "created": 1768000000000,
+        "dataURL": "data:image/png;base64,iVBORw0KGgo=",
+        "id": "img_exemplo1",
+        "mimeType": "image/png"
+      }
+    }
+  },
+  "GET /api/quadro/:id/imagens | projeto sem imagens": {
+    "status": 200,
+    "corpo": {}
+  },
+  "GET /api/quadro/:id/versoes | ainda sem copias": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/quadro/:id/versoes | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/quadro/:id/versoes | copia do desenho da semente": {
+    "status": 200,
+    "corpo": {
+      "aoMenosUma": true,
+      "maisAntiga": {
+        "registro": {
+          "atualizadoEm": "<data>",
+          "criadoEm": "<data>",
+          "elementos": [
+            {
+              "id": "e1",
+              "type": "rectangle"
+            }
+          ],
+          "fundo": {},
+          "projeto": "p_exemplo1"
+        },
+        "versao": "<data-arquivo>"
+      }
+    }
+  },
+  "GET /api/quadro/:id/versoes | id que nao tem a forma de projeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Projeto inválido."
+    }
+  },
+  "POST /api/materiais/planilha | aba que o modelo nao tem": {
+    "status": 400,
+    "corpo": {
+      "erro": "O modelo não tem a aba Outra"
+    }
+  },
+  "POST /api/materiais/planilha | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/materiais/planilha | comum": {
+    "status": 200,
+    "corpo": {
+      "grande": true,
+      "nome": "Solicitação de criação de TAG - Projeto Exemplo A - <hoje>.xlsx",
+      "zip": "PK"
+    }
+  },
+  "POST /api/materiais/planilha | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "POST /api/materiais/planilha | ids nao e lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escolha ao menos um item"
+    }
+  },
+  "POST /api/materiais/planilha | ids que nao existem": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escolha ao menos um item"
+    }
+  },
+  "POST /api/materiais/planilha | item sem TAG-PAI": {
+    "status": 400,
+    "corpo": {
+      "erro": "Todo item precisa do TAG-PAI: é dele que sai a taxonomia do projeto"
+    }
+  },
+  "POST /api/materiais/planilha | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/materiais/planilha | planilha de TAG": {
+    "status": 200,
+    "corpo": {
+      "grande": true,
+      "nome": "Solicitação de criação de TAG - Projeto Exemplo A - <hoje>.xlsx",
+      "zip": "PK"
+    }
+  },
+  "POST /api/materiais/planilha | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/materiais/planilha | sem projeto": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/materiais/planilha | tipo desconhecido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Tipo de pedido desconhecido"
+    }
+  },
+  "POST /api/materiais/planilha | tipo sem modelo": {
+    "status": 400,
+    "corpo": {
+      "erro": "Falta o modelo da planilha deste pedido: envie o arquivo em Modelos e destinatário"
+    }
+  },
+  "POST /api/materiais/rascunho | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/materiais/rascunho | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/materiais/rascunho | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/materiais/rascunho | sem destinatario gravado": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe o e-mail do técnico de materiais em Modelos e destinatário"
+    }
+  },
+  "POST /api/materiais/rascunho | sem itens escolhidos": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escolha ao menos um item"
+    }
+  },
+  "POST /api/materiais/rascunho | sem o modelo do tipo": {
+    "status": 400,
+    "corpo": {
+      "erro": "Falta o modelo da planilha deste pedido: envie o arquivo em Modelos e destinatário"
+    }
+  },
+  "POST /api/notas/:id/etiquetar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/notas/:id/etiquetar | id mal formado": {
+    "status": 502,
+    "corpo": {
+      "erro": "Id inválido: ID RUIM"
+    }
+  },
+  "POST /api/notas/:id/etiquetar | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/notas/:id/etiquetar | nota inexistente": {
+    "status": 502,
+    "corpo": {
+      "erro": "Nota não encontrada."
+    }
+  },
+  "POST /api/notas/:id/rascunho | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/notas/:id/rascunho | id mal formado": {
+    "status": 502,
+    "corpo": {
+      "erro": "Id inválido: ID RUIM"
+    }
+  },
+  "POST /api/notas/:id/rascunho | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/notas/:id/rascunho | nota inexistente": {
+    "status": 502,
+    "corpo": {
+      "erro": "Nota não encontrada."
+    }
+  },
+  "POST /api/notas/organizar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/notas/organizar | corpo que nao e JSON": {
+    "status": 502,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "POST /api/notas/organizar | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/notas/organizar | sem texto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escreva ou cole o que aconteceu."
+    }
+  },
+  "POST /api/notas/organizar | texto longo demais": {
+    "status": 400,
+    "corpo": {
+      "erro": "Texto longo demais (máximo 20.000 caracteres)."
+    }
+  },
+  "POST /api/notas/organizar | texto nao e texto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escreva ou cole o que aconteceu."
+    }
+  },
+  "POST /api/notas/organizar | texto so com espacos": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escreva ou cole o que aconteceu."
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | arquivo vazio": {
+    "status": 400,
+    "corpo": {
+      "erro": "Arquivo vazio."
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | mesmo nome de novo ganha (2)": {
+    "status": 201,
+    "corpo": {
+      "nome": "Guia de Teste (2).pdf"
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | nome com pasta fica so o nome": {
+    "status": 201,
+    "corpo": {
+      "nome": "Outro Guia.pdf"
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | pagina de visita": {
+    "status": 201,
+    "corpo": {
+      "nome": "foto.png"
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | pagina que nao tem anexos": {
+    "status": 405,
+    "corpo": {
+      "erro": "Método não suportado"
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | pdf": {
+    "status": 201,
+    "corpo": {
+      "nome": "Guia de Teste.pdf"
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | programa nao e aceito": {
+    "status": 400,
+    "corpo": {
+      "erro": "Só .pdf, .png, .jpg, .jpeg, .webp, .xlsx, .docx, .pptx: o anexo sai na página pública"
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | sem nome": {
+    "status": 400,
+    "corpo": {
+      "erro": "Só .pdf, .png, .jpg, .jpeg, .webp, .xlsx, .docx, .pptx: o anexo sai na página pública"
+    }
+  },
+  "POST /api/orientacoes/:pagina/anexo | tipo fora da lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "Só .pdf, .png, .jpg, .jpeg, .webp, .xlsx, .docx, .pptx: o anexo sai na página pública"
+    }
+  },
+  "POST /api/quadro/:id/imagem | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/quadro/:id/imagem | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "POST /api/quadro/:id/imagem | id de imagem invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Imagem inválida."
+    }
+  },
+  "POST /api/quadro/:id/imagem | id de projeto invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Projeto inválido."
+    }
+  },
+  "POST /api/quadro/:id/imagem | imagem nova": {
+    "status": 201,
+    "corpo": {
+      "id": "img_novo1",
+      "nova": true
+    }
+  },
+  "POST /api/quadro/:id/imagem | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/quadro/:id/imagem | mesma imagem de novo nao regrava": {
+    "status": 201,
+    "corpo": {
+      "id": "img_novo1",
+      "nova": false
+    }
+  },
+  "POST /api/quadro/:id/imagem | sem dataURL": {
+    "status": 400,
+    "corpo": {
+      "erro": "Só imagens podem ser coladas no quadro."
+    }
+  },
+  "POST /api/quadro/:id/imagem | so imagens podem ser coladas": {
+    "status": 400,
+    "corpo": {
+      "erro": "Só imagens podem ser coladas no quadro."
+    }
+  },
+  "POST /api/visitas/:id/zeev | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/visitas/:id/zeev | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "POST /api/visitas/:id/zeev | faltam os padroes do Zeev": {
+    "status": 400,
+    "corpo": {
+      "erro": "Preencha seu nome nos padrões do Zeev (aba Orientações, Pedidos de visita)"
+    }
+  },
+  "POST /api/visitas/:id/zeev | id mal formado": {
+    "status": 400,
+    "corpo": {
+      "erro": "Id inválido: ID RUIM"
+    }
+  },
+  "POST /api/visitas/:id/zeev | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/visitas/:id/zeev | o token do proprio PC nao prepara": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só um usuário prepara o pedido no Zeev"
+    }
+  },
+  "POST /api/visitas/:id/zeev | pedido inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Pedido não encontrado"
+    }
+  },
+  "POST /api/visitas/:id/zeev | preencher com a ponte sem chave": {
+    "status": 500,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o pedido no Zeev só abre pela Central do PC do trabalho"
+    }
+  },
+  "POST /api/visitas/:id/zeev | validar com a ponte sem chave": {
+    "status": 500,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o pedido no Zeev só abre pela Central do PC do trabalho"
+    }
+  },
+  "PUT /api/contratos-acompanhados | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/contratos-acompanhados | corpo e objeto e nao lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "A lista de contratos precisa ser uma lista"
+    }
+  },
+  "PUT /api/contratos-acompanhados | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/contratos-acompanhados | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/contratos-acompanhados | lista vazia mostra nada": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "PUT /api/contratos-acompanhados | normaliza a lista": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "contrato": "4000000003",
+          "fornecedor": "Fornecedor C",
+          "fornecedorCodigo": "200002",
+          "valor": 2500.5
+        },
+        {
+          "contrato": "4000000004"
+        }
+      ]
+    }
+  },
+  "PUT /api/divisoes | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/divisoes | comum grava": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        "Engenharia",
+        "Implantação"
+      ]
+    }
+  },
+  "PUT /api/divisoes | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/divisoes | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/divisoes | lista nao e lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "As divisões precisam ser uma lista"
+    }
+  },
+  "PUT /api/divisoes | lista vazia": {
+    "status": 400,
+    "corpo": {
+      "erro": "Deixe pelo menos uma divisão"
+    }
+  },
+  "PUT /api/divisoes | normaliza a lista": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        "Engenharia",
+        "Implantação",
+        "EMPX \u2013 Suprimentos",
+        "EMPX \u2013 área"
+      ]
+    }
+  },
+  "PUT /api/divisoes | sem lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "As divisões precisam ser uma lista"
+    }
+  },
+  "PUT /api/divisoes | so itens vazios": {
+    "status": 400,
+    "corpo": {
+      "erro": "Deixe pelo menos uma divisão"
+    }
+  },
+  "PUT /api/materiais/config | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/materiais/config | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/materiais/config | corpo vazio zera os campos": {
+    "status": 200,
+    "corpo": {
+      "cc": "",
+      "consultor": "",
+      "para": "",
+      "solicitante": ""
+    }
+  },
+  "PUT /api/materiais/config | grava e limpa os campos": {
+    "status": 200,
+    "corpo": {
+      "cc": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "consultor": "Pessoa Teste 2",
+      "para": "tecnico@exemplo.com",
+      "solicitante": "Pessoa Teste 1"
+    }
+  },
+  "PUT /api/materiais/config | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/materiais/modelos/:tipo | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/materiais/modelos/:tipo | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/materiais/modelos/:tipo | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/materiais/modelos/:tipo | modelo de TAG": {
+    "status": 200,
+    "corpo": {
+      "modelos": {
+        "codigo": null,
+        "reserva": null,
+        "tag": {
+          "abas": [
+            {
+              "colunas": [
+                {
+                  "auto": true,
+                  "exemplo": "EXEMPLO",
+                  "titulo": "TAG PAI"
+                },
+                {
+                  "exemplo": "exemplo",
+                  "titulo": "Descricao"
+                },
+                {
+                  "auto": true,
+                  "exemplo": "",
+                  "titulo": "Solicitante"
+                }
+              ],
+              "nome": "Aba1"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "PUT /api/materiais/modelos/:tipo | nao e planilha": {
+    "status": 400,
+    "corpo": {
+      "erro": "Não consegui abrir como planilha (.xlsx)"
+    }
+  },
+  "PUT /api/materiais/modelos/:tipo | sem arquivo": {
+    "status": 400,
+    "corpo": {
+      "erro": "O modelo precisa ser uma planilha de até 5 MB"
+    }
+  },
+  "PUT /api/materiais/modelos/:tipo | sem o cabecalho do modelo": {
+    "status": 400,
+    "corpo": {
+      "erro": "A planilha não tem o cabeçalho do modelo (linha 7, a partir da coluna C)"
+    }
+  },
+  "PUT /api/materiais/modelos/:tipo | sem o tipo no caminho": {
+    "status": 405,
+    "corpo": {
+      "erro": "Rota inexistente"
+    }
+  },
+  "PUT /api/materiais/modelos/:tipo | tipo desconhecido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Modelo desconhecido"
+    }
+  },
+  "PUT /api/paradas | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/paradas | com a versao lida": {
+    "status": 200,
+    "corpo": {
+      "G1": {
+        "duracaoDias": 10,
+        "inicio": "2026-03-01",
+        "janelaFim": "2026-03-05",
+        "janelaInicio": "2026-03-02",
+        "obs": "parada de exemplo",
+        "projetoIds": [
+          "p_exemplo1",
+          "p_exemplo2"
+        ]
+      },
+      "G2": {
+        "inicio": "2026-06-01",
+        "projetoIds": []
+      },
+      "atualizadoEm": "<data>"
+    }
+  },
+  "PUT /api/paradas | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/paradas | dia 31 de fevereiro passa (o Date do V8 aceita)": {
+    "status": 200,
+    "corpo": {
+      "G1": {
+        "duracaoDias": 3,
+        "inicio": "2026-02-31",
+        "projetoIds": []
+      },
+      "G2": {
+        "projetoIds": []
+      },
+      "atualizadoEm": "<data>"
+    }
+  },
+  "PUT /api/paradas | janela fora da parada": {
+    "status": 400,
+    "corpo": {
+      "erro": "A janela de atividade precisa ficar dentro da parada (01/03/2026 a 10/03/2026)"
+    }
+  },
+  "PUT /api/paradas | janela sem inicio e duracao": {
+    "status": 400,
+    "corpo": {
+      "erro": "Defina o início e a duração da parada antes da janela de atividade"
+    }
+  },
+  "PUT /api/paradas | janela termina antes de comecar": {
+    "status": 400,
+    "corpo": {
+      "erro": "A janela de atividade termina antes de começar"
+    }
+  },
+  "PUT /api/paradas | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/paradas | paradas nao e objeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Paradas inválidas"
+    }
+  },
+  "PUT /api/paradas | sem a versao lida": {
+    "status": 409,
+    "corpo": {
+      "erro": "As paradas foram alteradas em outro PC; recarregue"
+    }
+  },
+  "PUT /api/paradas | sem paradas": {
+    "status": 400,
+    "corpo": {
+      "erro": "Paradas inválidas"
+    }
+  },
+  "PUT /api/paradas | versao velha": {
+    "status": 409,
+    "corpo": {
+      "erro": "As paradas foram alteradas em outro PC; recarregue"
+    }
+  },
+  "PUT /api/quadro/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/quadro/:id | com a versao lida": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "elementos": [
+        {
+          "id": "e1",
+          "type": "rectangle"
+        },
+        {
+          "id": "e2",
+          "type": "ellipse"
+        }
+      ],
+      "fundo": {
+        "grade": true
+      },
+      "projeto": "p_exemplo1"
+    }
+  },
+  "PUT /api/quadro/:id | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/quadro/:id | elementos nao e lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "elementos tem de ser uma lista."
+    }
+  },
+  "PUT /api/quadro/:id | forcar passa por cima": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "elementos": [
+        {
+          "id": "e3",
+          "type": "line"
+        }
+      ],
+      "fundo": {},
+      "projeto": "p_exemplo1"
+    }
+  },
+  "PUT /api/quadro/:id | id que nao tem a forma de projeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Projeto inválido."
+    }
+  },
+  "PUT /api/quadro/:id | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/quadro/:id | primeiro desenho de um projeto": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "elementos": [
+        {
+          "id": "e1",
+          "type": "rectangle"
+        },
+        {
+          "id": "e2",
+          "type": "ellipse"
+        }
+      ],
+      "fundo": {},
+      "projeto": "p_exemplo3"
+    }
+  },
+  "PUT /api/quadro/:id | projeto que nao existe mas tem id valido": {
+    "status": 200,
+    "corpo": {
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "elementos": [
+        {
+          "id": "e1",
+          "type": "rectangle"
+        },
+        {
+          "id": "e2",
+          "type": "ellipse"
+        }
+      ],
+      "fundo": {},
+      "projeto": "p_naoexiste"
+    }
+  },
+  "PUT /api/quadro/:id | sem a versao lida": {
+    "status": 409,
+    "corpo": {
+      "atual": {
+        "atualizadoEm": "<data>",
+        "criadoEm": "<data>",
+        "elementos": [
+          {
+            "id": "e1",
+            "type": "rectangle"
+          }
+        ],
+        "fundo": {},
+        "projeto": "p_exemplo1"
+      },
+      "erro": "O registro foi alterado em outro lugar (outro PC ou outra aba)."
+    }
+  },
+  "PUT /api/quadro/:id | sem elementos": {
+    "status": 400,
+    "corpo": {
+      "erro": "elementos tem de ser uma lista."
+    }
+  },
+  "PUT /api/quadro/:id | versao velha": {
+    "status": 409,
+    "corpo": {
+      "atual": {
+        "atualizadoEm": "<data>",
+        "criadoEm": "<data>",
+        "elementos": [
+          {
+            "id": "e1",
+            "type": "rectangle"
+          },
+          {
+            "id": "e2",
+            "type": "ellipse"
+          }
+        ],
+        "fundo": {
+          "grade": true
+        },
+        "projeto": "p_exemplo1"
+      },
+      "erro": "O registro foi alterado em outro lugar (outro PC ou outra aba)."
+    }
+  }
+}

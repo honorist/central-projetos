@@ -1,8 +1,8 @@
-// Janela do email de cobrança: revisar Para e Assunto, ver o corpo, copiar ou
-// criar rascunho no Outlook (que abre para revisar). Nada é enviado.
+// Janela do email de cobrança: revisar Para e Assunto, ver o corpo, copiar, criar rascunho no Outlook (que abre
+// para revisar) ou abrir a janela de escrever do Outlook na web. Nada é enviado.
 
 import { useState } from "react"
-import { Copy, Loader2, Mail, Paperclip, Sparkles, Undo2 } from "lucide-react"
+import { Copy, ExternalLink, Loader2, Mail, Paperclip, Sparkles, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -11,6 +11,7 @@ import { montarCobranca, montarCobrancaProjeto, type Cobranca } from "@/lib/cobr
 import type { Cobrado, GdItem } from "@/lib/tipos"
 import { chaveDoc, registroDaCobranca } from "@/lib/cobrados"
 import { useHistoricoCobranca } from "@/lib/useHistoricoCobranca"
+import { abrirOutlookWeb } from "@/lib/outlookWeb"
 import { useCentral } from "@/store/useCentral"
 
 export function DialogCobranca({ projeto, empresa, pessoas, docs, onFechar }: {
@@ -74,7 +75,7 @@ export function DialogEmail({ titulo, descricao, base, anexos, cobranca, onFecha
   // o Para e o Assunto que ficaram nos campos (o usuário pode ter editado), não os sugeridos
   const registrar = (via: Cobrado["via"]) => { if (cobranca) void criar("cobrancas", registroDaCobranca({ ...cobranca, para, assunto, via })) }
 
-  async function copiar() {
+  async function copiarCorpo() {
     try {
       await navigator.clipboard.write([new ClipboardItem({
         "text/html": new Blob([html], { type: "text/html" }),
@@ -83,8 +84,23 @@ export function DialogEmail({ titulo, descricao, base, anexos, cobranca, onFecha
     } catch {
       await navigator.clipboard.writeText(texto)
     }
+  }
+  async function copiar() {
+    await copiarCorpo()
     registrar("copiado")
     toast.success("Email copiado. Cole no Outlook (a tabela vai formatada).")
+  }
+  // Outlook na web (12/12/2026): só abre a janela de escrever, com Para, Cc, Assunto e o texto; o usuário revisa e
+  // envia por lá. Texto longo demais para o link vai copiado (sem registrar como "copiado": conta como rascunho).
+  function outlookWeb() {
+    void abrirOutlookWeb({ para, cc, assunto, texto }, {
+      abrir: url => { window.open(url, "_blank", "noopener") },
+      copiar: copiarCorpo,
+      registrar: () => registrar("rascunho"),
+      avisar: copiou => copiou
+        ? toast.info("Texto copiado: cole no corpo do email")
+        : toast.error("Não deu para copiar o texto: o Outlook abriu sem o corpo."),
+    })
   }
   async function rascunho() {
     setCriando(true)
@@ -128,6 +144,7 @@ export function DialogEmail({ titulo, descricao, base, anexos, cobranca, onFecha
           <Button onClick={rascunho} disabled={criando}>
             {criando ? <Loader2 className="size-4 animate-spin" /> : <Mail className="size-4" />}Criar rascunho no Outlook
           </Button>
+          <Button variant="outline" onClick={outlookWeb} title="Abre a janela de escrever do Outlook na web, para revisar e enviar por lá"><ExternalLink className="size-4" />Outlook na web</Button>
           <Button variant="outline" onClick={copiar}><Copy className="size-4" />Copiar email</Button>
           <Button variant="outline" onClick={melhorar} disabled={melhorando} title="A IA reescreve as frases mais claras, sem mexer em números, nomes nem tabelas">
             {melhorando ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}Melhorar texto

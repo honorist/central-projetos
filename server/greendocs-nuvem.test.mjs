@@ -37,4 +37,20 @@ describe("Trazer do GreenDocs pela ponte", () => {
     await expect(atender("greendocs:baixar", { projeto: { id: "p_1", pasta: "P" }, docIds: [] })).rejects.toThrow(/de 1 a 5000/)
     await expect(atender("greendocs:previa", { projeto: { id: "p_1" } })).rejects.toThrow(/pasta/)
   })
+
+  it("no PC: termo e arquivo do GreenDocs pedidos pela nuvem; o arquivo volta em base64", async () => {
+    const pedidos = []
+    const atender = atenderAcaoGreendocs({
+      desenhosGd: {},
+      termo: async texto => { pedidos.push(["termo", texto]); return [{ id: 7 }] },
+      arquivo: async id => { pedidos.push(["arquivo", id]); return { nome: "Doc.pdf", tipo: "application/pdf", corpo: Buffer.from("%PDF-1.4") } },
+    })
+    expect(await atender("greendocs:termo", { texto: "000-U-XXX-0001" })).toEqual([{ id: 7 }])
+    expect(await atender("greendocs:arquivo", { docId: "12345" })).toEqual({ nome: "Doc.pdf", tipo: "application/pdf", base64: "JVBERi0xLjQ=" })
+    expect(pedidos).toEqual([["termo", "000-U-XXX-0001"], ["arquivo", 12345]])
+    await expect(atender("greendocs:termo", {})).rejects.toThrow(/número/)
+    await expect(atender("greendocs:arquivo", { docId: "abc" })).rejects.toThrow(/documento/)
+    // PC sem o termo ligado: recusa, nunca chama o de sempre sem projeto
+    await expect(atenderAcaoGreendocs({ desenhosGd: {} })("greendocs:termo", { texto: "000-U-XXX-0001" })).rejects.toThrow(/número/)
+  })
 })

@@ -1,0 +1,31 @@
+[
+ {
+  "id": "e1",
+  "subject": "Reunião inventada",
+  "organizerName": "Fulano Teste",
+  "start": {
+   "dateTime": "2026-12-11T14:00:00.0000000",
+   "timeZone": "UTC"
+  },
+  "end": {
+   "dateTime": "2026-12-11T15:00:00.0000000",
+   "timeZone": "UTC"
+  },
+  "showAs": "busy",
+  "isAllDay": false,
+  "calendarOwnerResponse": "accepted"
+ },
+ {
+  "id": "e2",
+  "subject": "Feriado inventado",
+  "start": {
+   "dateTime": "2026-12-25T00:00:00.0000000",
+   "timeZone": "UTC"
+  },
+  "end": {
+   "dateTime": "2026-12-26T00:00:00.0000000",
+   "timeZone": "UTC"
+  },
+  "isAllDay": true
+ }
+]

@@ -1,0 +1,125 @@
+{
+  "GET /api/arquivos-baixados | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/arquivos-baixados | arquivo estragado": {
+    "status": 200,
+    "corpo": {}
+  },
+  "GET /api/arquivos-baixados | leitor": {
+    "status": 200,
+    "corpo": {
+      "p_exemplo1": {
+        "gd:1001": {
+          "arquivo": "02 - Termos/TAP-exemplo-Rev-A.pdf",
+          "baixadoEm": "<data>",
+          "revisao": "A"
+        },
+        "zeev:5001:1": {
+          "arquivo": "10 - Medicoes/medicao-exemplo.pdf",
+          "baixadoEm": "<data>"
+        }
+      },
+      "p_exemplo2": {}
+    }
+  },
+  "GET /api/arquivos-baixados | master, com registros": {
+    "status": 200,
+    "corpo": {
+      "p_exemplo1": {
+        "gd:1001": {
+          "arquivo": "02 - Termos/TAP-exemplo-Rev-A.pdf",
+          "baixadoEm": "<data>",
+          "revisao": "A"
+        },
+        "zeev:5001:1": {
+          "arquivo": "10 - Medicoes/medicao-exemplo.pdf",
+          "baixadoEm": "<data>"
+        }
+      },
+      "p_exemplo2": {}
+    }
+  },
+  "GET /api/arquivos-baixados | master, sem arquivo": {
+    "status": 200,
+    "corpo": {}
+  },
+  "GET /api/greendocs/arquivo/:docId | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/greendocs/arquivo/:docId | documento valido, GreenDocs fora do ar": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "GET /api/greendocs/arquivo/:docId | id que nao e numero": {
+    "status": 400,
+    "corpo": {
+      "erro": "Coleção desconhecida: greendocs"
+    }
+  },
+  "GET /api/greendocs/arquivo/:docId | leitor": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "GET /api/greendocs/termo | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/greendocs/termo | leitor": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "GET /api/greendocs/termo | numero valido, GreenDocs fora do ar": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "GET /api/greendocs/termo | sem texto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Digite o número do documento (ex.: 000-U-XXX-0001)"
+    }
+  },
+  "GET /api/greendocs/termo | texto curto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Digite o número do documento (ex.: 000-U-XXX-0001)"
+    }
+  },
+  "GET /api/greendocs/termo | texto curto com espacos": {
+    "status": 400,
+    "corpo": {
+      "erro": "Digite o número do documento (ex.: 000-U-XXX-0001)"
+    }
+  }
+}

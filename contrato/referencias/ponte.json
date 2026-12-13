@@ -1,0 +1,435 @@
+{
+  "GET /api/ponte/estado | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/ponte/estado | sem chave gerada, master": {
+    "status": 200,
+    "corpo": {
+      "chaveCriadaEm": null,
+      "configurada": false,
+      "modo": "nuvem",
+      "pcVistoEm": null,
+      "pedidos": []
+    }
+  },
+  "GET /api/ponte/estado | sem chave gerada, usuario comum": {
+    "status": 200,
+    "corpo": {
+      "chaveCriadaEm": null,
+      "configurada": false,
+      "modo": "nuvem",
+      "pcVistoEm": null,
+      "pedidos": []
+    }
+  },
+  "GET /api/ponte/pedido | cada pedido toca a campainha": {
+    "status": 200,
+    "corpo": [
+      {
+        "corpo": "pedido",
+        "metodo": "POST",
+        "topicoCerto": true
+      },
+      {
+        "corpo": "pedido",
+        "metodo": "POST",
+        "topicoCerto": true
+      }
+    ]
+  },
+  "GET /api/ponte/pedido | chave certa passa mesmo bloqueado": {
+    "status": 200,
+    "corpo": {
+      "pedido": null
+    }
+  },
+  "GET /api/ponte/pedido | chave com formato certo mas errada": {
+    "status": 401,
+    "corpo": {
+      "erro": "Chave da ponte inválida"
+    }
+  },
+  "GET /api/ponte/pedido | chave com formato errado": {
+    "status": 401,
+    "corpo": {
+      "erro": "Chave da ponte inválida"
+    }
+  },
+  "GET /api/ponte/pedido | decima primeira tentativa errada": {
+    "status": 429,
+    "corpo": {
+      "erro": "Muitas tentativas"
+    }
+  },
+  "GET /api/ponte/pedido | entrega o pedido mais antigo (sap)": {
+    "status": 200,
+    "corpo": {
+      "pedido": {
+        "id": "<pedido1>",
+        "tarefa": "sap"
+      }
+    }
+  },
+  "GET /api/ponte/pedido | entrega o seguinte (outlook)": {
+    "status": 200,
+    "corpo": {
+      "pedido": {
+        "id": "<pedido2>",
+        "tarefa": "outlook"
+      }
+    }
+  },
+  "GET /api/ponte/pedido | estado marca o PC como visto": {
+    "status": 200,
+    "corpo": {
+      "pedidos": 0,
+      "visto": true
+    }
+  },
+  "GET /api/ponte/pedido | estado mostra os dois rodando": {
+    "status": 200,
+    "corpo": {
+      "pedidos": [
+        {
+          "id": "<pedido2>",
+          "iniciadoEm": "<data>",
+          "pedidoEm": "<data>",
+          "rotulo": "Outlook",
+          "situacao": "rodando",
+          "tarefa": "outlook"
+        },
+        {
+          "id": "<pedido1>",
+          "iniciadoEm": "<data>",
+          "pedidoEm": "<data>",
+          "rotulo": "SAP",
+          "situacao": "rodando",
+          "tarefa": "sap"
+        }
+      ]
+    }
+  },
+  "GET /api/ponte/pedido | fila vazia": {
+    "status": 200,
+    "corpo": {
+      "pedido": null
+    }
+  },
+  "GET /api/ponte/pedido | fila vazia de novo": {
+    "status": 200,
+    "corpo": {
+      "pedido": null
+    }
+  },
+  "GET /api/ponte/pedido | sem a chave": {
+    "status": 401,
+    "corpo": {
+      "erro": "Chave da ponte inválida"
+    }
+  },
+  "GET /api/ponte/pedido | sessao de master no lugar da chave": {
+    "status": 401,
+    "corpo": {
+      "erro": "Chave da ponte inválida"
+    }
+  },
+  "POST /api/ponte/chave | a chave anterior deixa de valer": {
+    "status": 401,
+    "corpo": {
+      "erro": "Chave da ponte inválida"
+    }
+  },
+  "POST /api/ponte/chave | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/ponte/chave | estado confirma a chave configurada": {
+    "status": 200,
+    "corpo": {
+      "chaveCriadaEm": "<data>",
+      "configurada": true,
+      "modo": "nuvem",
+      "pcVistoEm": null,
+      "pedidos": []
+    }
+  },
+  "POST /api/ponte/chave | master gera a chave (so o formato)": {
+    "status": 200,
+    "corpo": {
+      "chaveFormato": true,
+      "chaves": [
+        "chave",
+        "topico"
+      ],
+      "diferentes": true,
+      "topicoFormato": true
+    }
+  },
+  "POST /api/ponte/chave | usuario comum nao e master": {
+    "status": 403,
+    "corpo": {
+      "erro": "Só o master gera a chave da ponte"
+    }
+  },
+  "POST /api/ponte/pedido/:id | PC conclui o outlook com erro": {
+    "status": 200,
+    "corpo": {
+      "pedido": {
+        "erro": "falha inventada do teste",
+        "fimEm": "<data>",
+        "id": "<pedido2>",
+        "iniciadoEm": "<data>",
+        "pedidoEm": "<data>",
+        "prazoEm": "<data>",
+        "rotulo": "Outlook",
+        "situacao": "erro",
+        "tarefa": "outlook"
+      }
+    }
+  },
+  "POST /api/ponte/pedido/:id | PC conclui o sap com sucesso": {
+    "status": 200,
+    "corpo": {
+      "pedido": {
+        "fimEm": "<data>",
+        "id": "<pedido1>",
+        "iniciadoEm": "<data>",
+        "pedidoEm": "<data>",
+        "prazoEm": "<data>",
+        "rotulo": "SAP",
+        "situacao": "ok",
+        "tarefa": "sap"
+      }
+    }
+  },
+  "POST /api/ponte/pedido/:id | concluir de novo": {
+    "status": 404,
+    "corpo": {
+      "erro": "Pedido não está com o PC (expirou ou já foi concluído)"
+    }
+  },
+  "POST /api/ponte/pedido/:id | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "POST /api/ponte/pedido/:id | estado das coletas confirma": {
+    "status": 200,
+    "corpo": {
+      "outlook": {
+        "alertas": [
+          "falha inventada do teste"
+        ],
+        "estado": "erro",
+        "motivo": "falha inventada do teste"
+      },
+      "sap": {
+        "alertas": [],
+        "estado": "ok"
+      }
+    }
+  },
+  "POST /api/ponte/pedido/:id | pedido inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Pedido não está com o PC (expirou ou já foi concluído)"
+    }
+  },
+  "POST /api/ponte/pedido/:id | sem a chave": {
+    "status": 401,
+    "corpo": {
+      "erro": "Chave da ponte inválida"
+    }
+  },
+  "POST /api/ponte/pedido/:id | status das fontes registra o erro": {
+    "status": 200,
+    "corpo": {
+      "outlookTemFalha": true
+    }
+  },
+  "POST /api/ponte/progresso/:id | PC devolve o resultado da acao": {
+    "status": 200,
+    "corpo": {
+      "pedido": {
+        "fimEm": "<data>",
+        "id": "<pedido3>",
+        "iniciadoEm": "<data>",
+        "pedidoEm": "<data>",
+        "prazoEm": "<data>",
+        "progresso": {
+          "em": "<data>",
+          "falhas": 0,
+          "feitos": 0,
+          "total": 0
+        },
+        "resultado": {
+          "cloudflare": "ok",
+          "origem": "pc de teste",
+          "sistema": "ok"
+        },
+        "situacao": "ok",
+        "tarefa": "demandas:sessao"
+      }
+    }
+  },
+  "POST /api/ponte/progresso/:id | a acao pedida chega com a carga": {
+    "status": 200,
+    "corpo": {
+      "carga": {},
+      "chaves": [
+        "carga",
+        "id",
+        "tarefa"
+      ],
+      "tarefa": "demandas:sessao"
+    }
+  },
+  "POST /api/ponte/progresso/:id | a tela que esperava recebe o resultado do PC": {
+    "status": 200,
+    "corpo": {
+      "cloudflare": "ok",
+      "janelaAberta": false,
+      "origem": "pc de teste",
+      "sistema": "ok"
+    }
+  },
+  "POST /api/ponte/progresso/:id | acao concluida nao aceita mais andamento": {
+    "status": 404,
+    "corpo": {}
+  },
+  "POST /api/ponte/progresso/:id | andamento com lixo vira zero": {
+    "status": 200,
+    "corpo": {}
+  },
+  "POST /api/ponte/progresso/:id | andamento de uma acao rodando": {
+    "status": 200,
+    "corpo": {}
+  },
+  "POST /api/ponte/progresso/:id | pedido inexistente": {
+    "status": 404,
+    "corpo": {}
+  },
+  "POST /api/ponte/progresso/:id | pedido que nao esta rodando": {
+    "status": 404,
+    "corpo": {}
+  },
+  "POST /api/ponte/progresso/:id | sem a chave": {
+    "status": 401,
+    "corpo": {
+      "erro": "Chave da ponte inválida"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | PC entrega o snapshot": {
+    "status": 200,
+    "corpo": {
+      "gravado": true
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | alerta que nao e texto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Alertas inválidos"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | alertas que nao sao lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "Alertas inválidos"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | corpo sem snapshot": {
+    "status": 400,
+    "corpo": {
+      "erro": "Corpo sem o snapshot"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | data longe de hoje": {
+    "status": 400,
+    "corpo": {
+      "erro": "Snapshot com data longe de hoje"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | data que nao existe no calendario": {
+    "status": 400,
+    "corpo": {
+      "erro": "Snapshot sem data válida"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | fonte desconhecida": {
+    "status": 404,
+    "corpo": {
+      "erro": "Fonte fora da ponte"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | fonte fora da ponte": {
+    "status": 404,
+    "corpo": {
+      "erro": "Fonte fora da ponte"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | o historico tem o dia de hoje": {
+    "status": 200,
+    "corpo": [
+      "<hoje>"
+    ]
+  },
+  "POST /api/ponte/snapshot/:fonte | o mesmo conteudo nao e regravado": {
+    "status": 200,
+    "corpo": {
+      "gravado": false
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | o snapshot ficou gravado": {
+    "status": 200,
+    "corpo": {
+      "agenda": [],
+      "coletadoEm": "<data>",
+      "data": "<hoje>",
+      "emails": [
+        {
+          "assunto": "Assunto inventado",
+          "id": "m1"
+        }
+      ],
+      "pc": "PC-EXEMPLO"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | sem a chave": {
+    "status": 401,
+    "corpo": {
+      "erro": "Chave da ponte inválida"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | snapshot mais velho que o atual": {
+    "status": 409,
+    "corpo": {
+      "erro": "Snapshot mais velho que o atual da fonte"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | snapshot que nao e objeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Corpo sem o snapshot"
+    }
+  },
+  "POST /api/ponte/snapshot/:fonte | snapshot sem data": {
+    "status": 400,
+    "corpo": {
+      "erro": "Snapshot sem data válida"
+    }
+  }
+}

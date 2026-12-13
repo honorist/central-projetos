@@ -1,0 +1,572 @@
+{
+  "DELETE /api/rainbow-consultas/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "DELETE /api/rainbow-consultas/:id | id que nao existe": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "busca": "Contrato 4600000001",
+          "contratos": [],
+          "feitaEm": "<data>",
+          "id": "consulta-a",
+          "tipo": "contrato"
+        },
+        {
+          "busca": "Pessoa Exemplo",
+          "feitaEm": "<data>",
+          "id": "consulta-c",
+          "pessoas": [],
+          "tipo": "pessoa"
+        }
+      ]
+    }
+  },
+  "DELETE /api/rainbow-consultas/:id | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "DELETE /api/rainbow-consultas/:id | master apaga a ultima": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "DELETE /api/rainbow-consultas/:id | master apaga as outras": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "busca": "Contrato 4600000001",
+          "contratos": [],
+          "feitaEm": "<data>",
+          "id": "consulta-a",
+          "tipo": "contrato"
+        }
+      ]
+    }
+  },
+  "DELETE /api/rainbow-consultas/:id | master apaga uma": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "busca": "Contrato 4600000001",
+          "contratos": [],
+          "feitaEm": "<data>",
+          "id": "consulta-a",
+          "tipo": "contrato"
+        },
+        {
+          "busca": "Pessoa Exemplo",
+          "feitaEm": "<data>",
+          "id": "consulta-c",
+          "pessoas": [],
+          "tipo": "pessoa"
+        }
+      ]
+    }
+  },
+  "GET /api/equipe-status | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/equipe-status | leitor": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/equipe-status | master, depois de gravar": {
+    "status": 200,
+    "corpo": [
+      {
+        "cargo": "Engenheira",
+        "nome": "Ana Exemplo",
+        "nomesGreenDocs": [
+          "Ana E",
+          "A. Exemplo",
+          "Ana Maria Exemplo"
+        ]
+      },
+      {
+        "cargo": "Projetista",
+        "nome": "Bruno Exemplo",
+        "nomesGreenDocs": [
+          "Bruno E",
+          "B. Exemplo"
+        ]
+      },
+      {
+        "cargo": "",
+        "nome": "Caio Exemplo",
+        "nomesGreenDocs": []
+      }
+    ]
+  },
+  "GET /api/equipe-status | master, depois de limpar": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/equipe-status | master, sem arquivo": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/rainbow-avulsos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/rainbow-avulsos | leitor": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "GET /api/rainbow-avulsos | master, depois de gravar": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "contrato": "4600000001",
+          "fornecedor": "Fornecedor Exemplo",
+          "valor": 1500.5
+        },
+        {
+          "contrato": "4600000002",
+          "fornecedorCodigo": "1020"
+        },
+        {
+          "contrato": "4600000003"
+        }
+      ]
+    }
+  },
+  "GET /api/rainbow-avulsos | master, depois de limpar": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "GET /api/rainbow-avulsos | master, sem arquivo": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "GET /api/rainbow-consultas | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/rainbow-consultas | arquivo estragado": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "GET /api/rainbow-consultas | depois do coletor que falhou": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "GET /api/rainbow-consultas | leitor": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "busca": "Contrato 4600000001",
+          "contratos": [],
+          "feitaEm": "<data>",
+          "id": "consulta-a",
+          "tipo": "contrato"
+        },
+        {
+          "alertas": [
+            "ninguém encontrado no Rainbow com essa busca"
+          ],
+          "busca": "CPF ***.***.***-00",
+          "feitaEm": "<data>",
+          "id": "consulta-b",
+          "pessoas": [],
+          "tipo": "pessoa"
+        },
+        {
+          "busca": "Pessoa Exemplo",
+          "feitaEm": "<data>",
+          "id": "consulta-c",
+          "pessoas": [],
+          "tipo": "pessoa"
+        }
+      ]
+    }
+  },
+  "GET /api/rainbow-consultas | master, com tres consultas": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "busca": "Contrato 4600000001",
+          "contratos": [],
+          "feitaEm": "<data>",
+          "id": "consulta-a",
+          "tipo": "contrato"
+        },
+        {
+          "alertas": [
+            "ninguém encontrado no Rainbow com essa busca"
+          ],
+          "busca": "CPF ***.***.***-00",
+          "feitaEm": "<data>",
+          "id": "consulta-b",
+          "pessoas": [],
+          "tipo": "pessoa"
+        },
+        {
+          "busca": "Pessoa Exemplo",
+          "feitaEm": "<data>",
+          "id": "consulta-c",
+          "pessoas": [],
+          "tipo": "pessoa"
+        }
+      ]
+    }
+  },
+  "GET /api/rainbow-consultas | master, depois de apagar": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "busca": "Contrato 4600000001",
+          "contratos": [],
+          "feitaEm": "<data>",
+          "id": "consulta-a",
+          "tipo": "contrato"
+        },
+        {
+          "busca": "Pessoa Exemplo",
+          "feitaEm": "<data>",
+          "id": "consulta-c",
+          "pessoas": [],
+          "tipo": "pessoa"
+        }
+      ]
+    }
+  },
+  "GET /api/rainbow-consultas | master, lista vazia": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "GET /api/rainbow-consultas | master, sem arquivo": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "GET /api/rainbow-excluidos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/rainbow-excluidos | leitor": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "GET /api/rainbow-excluidos | master, depois de gravar": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "contrato": "4600000001",
+          "fornecedor": "Fornecedor Exemplo",
+          "valor": 1500.5
+        },
+        {
+          "contrato": "4600000002",
+          "fornecedorCodigo": "1020"
+        },
+        {
+          "contrato": "4600000003"
+        }
+      ]
+    }
+  },
+  "GET /api/rainbow-excluidos | master, depois de limpar": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "GET /api/rainbow-excluidos | master, sem arquivo": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "POST /api/rainbow-consulta | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/rainbow-consulta | coletor sem o MCP do Rainbow": {
+    "status": 200,
+    "corpo": {
+      "estado": "erro",
+      "rotulo": "Rainbow · consulta",
+      "temAlerta": true,
+      "trava": "rainbow"
+    }
+  },
+  "POST /api/rainbow-consulta | contrato curto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe o número do contrato (6 a 12 dígitos)."
+    }
+  },
+  "POST /api/rainbow-consulta | contrato longo": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe o número do contrato (6 a 12 dígitos)."
+    }
+  },
+  "POST /api/rainbow-consulta | corpo que nao e JSON vale como vazio": {
+    "status": 400,
+    "corpo": {
+      "erro": "Tipo de consulta inválido."
+    }
+  },
+  "POST /api/rainbow-consulta | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/rainbow-consulta | pessoa com nome longo demais": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe o nome (3 letras ou mais) ou o CPF."
+    }
+  },
+  "POST /api/rainbow-consulta | pessoa com numero no nome": {
+    "status": 400,
+    "corpo": {
+      "erro": "CPF precisa ter 11 dígitos; para nome, não use números."
+    }
+  },
+  "POST /api/rainbow-consulta | pessoa com poucas letras": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe o nome (3 letras ou mais) ou o CPF."
+    }
+  },
+  "POST /api/rainbow-consulta | pessoa valida, pedido aceito": {
+    "status": 202,
+    "corpo": {
+      "chaves": [
+        "alertas",
+        "codigo",
+        "estado",
+        "fim",
+        "id",
+        "inicio",
+        "log",
+        "rotulo",
+        "tarefa",
+        "trava"
+      ],
+      "estadoInicial": true,
+      "idDe12Hex": true,
+      "rotulo": "Rainbow · consulta",
+      "tarefaEhDaConsulta": true,
+      "trava": "rainbow"
+    }
+  },
+  "POST /api/rainbow-consulta | sem tipo": {
+    "status": 400,
+    "corpo": {
+      "erro": "Tipo de consulta inválido."
+    }
+  },
+  "POST /api/rainbow-consulta | tipo desconhecido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Tipo de consulta inválido."
+    }
+  },
+  "PUT /api/equipe-status | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/equipe-status | corpo que nao e lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "A lista de nomes precisa ser uma lista"
+    }
+  },
+  "PUT /api/equipe-status | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/equipe-status | master grava e normaliza": {
+    "status": 200,
+    "corpo": [
+      {
+        "cargo": "Engenheira",
+        "nome": "Ana Exemplo",
+        "nomesGreenDocs": [
+          "Ana E",
+          "A. Exemplo",
+          "Ana Maria Exemplo"
+        ]
+      },
+      {
+        "cargo": "Projetista",
+        "nome": "Bruno Exemplo",
+        "nomesGreenDocs": [
+          "Bruno E",
+          "B. Exemplo"
+        ]
+      },
+      {
+        "cargo": "",
+        "nome": "Caio Exemplo",
+        "nomesGreenDocs": []
+      }
+    ]
+  },
+  "PUT /api/equipe-status | master limpa a lista": {
+    "status": 200,
+    "corpo": []
+  },
+  "PUT /api/rainbow-avulsos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/rainbow-avulsos | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/rainbow-avulsos | corpo que nao e lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "A lista de contratos precisa ser uma lista"
+    }
+  },
+  "PUT /api/rainbow-avulsos | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/rainbow-avulsos | master grava e normaliza": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "contrato": "4600000001",
+          "fornecedor": "Fornecedor Exemplo",
+          "valor": 1500.5
+        },
+        {
+          "contrato": "4600000002",
+          "fornecedorCodigo": "1020"
+        },
+        {
+          "contrato": "4600000003"
+        }
+      ]
+    }
+  },
+  "PUT /api/rainbow-avulsos | master limpa a lista": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  },
+  "PUT /api/rainbow-excluidos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/rainbow-excluidos | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/rainbow-excluidos | corpo que nao e lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "A lista de contratos precisa ser uma lista"
+    }
+  },
+  "PUT /api/rainbow-excluidos | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/rainbow-excluidos | master grava e normaliza": {
+    "status": 200,
+    "corpo": {
+      "lista": [
+        {
+          "contrato": "4600000001",
+          "fornecedor": "Fornecedor Exemplo",
+          "valor": 1500.5
+        },
+        {
+          "contrato": "4600000002",
+          "fornecedorCodigo": "1020"
+        },
+        {
+          "contrato": "4600000003"
+        }
+      ]
+    }
+  },
+  "PUT /api/rainbow-excluidos | master limpa a lista": {
+    "status": 200,
+    "corpo": {
+      "lista": []
+    }
+  }
+}

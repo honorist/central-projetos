@@ -1,0 +1,179 @@
+{
+  "GET /api/alocados/:os | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/alocados/:os | leitor": {
+    "status": 502,
+    "corpo": {
+      "erro": "Falta firebase.alocados.projeto em config/central.json (veja config/central.exemplo.json)"
+    }
+  },
+  "GET /api/alocados/:os | os sem digitos": {
+    "status": 502,
+    "corpo": {
+      "erro": "OS inválida"
+    }
+  },
+  "GET /api/alocados/:os | sem portal configurado": {
+    "status": 502,
+    "corpo": {
+      "erro": "Falta firebase.alocados.projeto em config/central.json (veja config/central.exemplo.json)"
+    }
+  },
+  "GET /api/alocados/opcoes | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/alocados/opcoes | comum": {
+    "status": 200,
+    "corpo": {
+      "disciplinas": [],
+      "projetistas": [],
+      "status": [
+        "Em Avaliação",
+        "Aguardando",
+        "Em Processo",
+        "Em Execução",
+        "Eng. Contratada Exemplo",
+        "Enviado",
+        "Atrasado",
+        "Concluído"
+      ]
+    }
+  },
+  "GET /api/alocados/opcoes | leitor": {
+    "status": 200,
+    "corpo": {
+      "disciplinas": [],
+      "projetistas": [],
+      "status": [
+        "Em Avaliação",
+        "Aguardando",
+        "Em Processo",
+        "Em Execução",
+        "Eng. Contratada Exemplo",
+        "Enviado",
+        "Atrasado",
+        "Concluído"
+      ]
+    }
+  },
+  "GET /api/alocados/opcoes | master, sem portal": {
+    "status": 200,
+    "corpo": {
+      "disciplinas": [],
+      "projetistas": [],
+      "status": [
+        "Em Avaliação",
+        "Aguardando",
+        "Em Processo",
+        "Em Execução",
+        "Eng. Contratada Exemplo",
+        "Enviado",
+        "Atrasado",
+        "Concluído"
+      ]
+    }
+  },
+  "POST /api/alocados/:os/campos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/alocados/:os/campos | avanco acima de 100": {
+    "status": 400,
+    "corpo": {
+      "erro": "Avanço deve ir de 0 a 100"
+    }
+  },
+  "POST /api/alocados/:os/campos | avanco negativo": {
+    "status": 400,
+    "corpo": {
+      "erro": "Avanço deve ir de 0 a 100"
+    }
+  },
+  "POST /api/alocados/:os/campos | campos validos, sem portal": {
+    "status": 502,
+    "corpo": {
+      "erro": "Falta firebase.alocados.projeto em config/central.json (veja config/central.exemplo.json)"
+    }
+  },
+  "POST /api/alocados/:os/campos | corpo vazio, sem portal": {
+    "status": 502,
+    "corpo": {
+      "erro": "Falta firebase.alocados.projeto em config/central.json (veja config/central.exemplo.json)"
+    }
+  },
+  "POST /api/alocados/:os/campos | entrega fora do formato": {
+    "status": 400,
+    "corpo": {
+      "erro": "Data Contratada Exemplo: use AAAA-MM-DD"
+    }
+  },
+  "POST /api/alocados/:os/campos | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/alocados/:os/campos | os sem digitos": {
+    "status": 400,
+    "corpo": {
+      "erro": "OS inválida"
+    }
+  },
+  "POST /api/alocados/:os/campos | previsao fora do formato": {
+    "status": 400,
+    "corpo": {
+      "erro": "Previsão (SLA): use AAAA-MM-DD"
+    }
+  },
+  "POST /api/alocados/:os/campos | status invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Status inválido: Status que nao existe"
+    }
+  },
+  "POST /api/alocados/:os/status | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/alocados/:os/status | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/alocados/:os/status | sem status": {
+    "status": 502,
+    "corpo": {
+      "erro": "Status inválido: undefined"
+    }
+  },
+  "POST /api/alocados/:os/status | status invalido": {
+    "status": 502,
+    "corpo": {
+      "erro": "Status inválido: Status que nao existe"
+    }
+  },
+  "POST /api/alocados/:os/status | status valido, sem portal": {
+    "status": 502,
+    "corpo": {
+      "erro": "Falta firebase.alocados.projeto em config/central.json (veja config/central.exemplo.json)"
+    }
+  }
+}

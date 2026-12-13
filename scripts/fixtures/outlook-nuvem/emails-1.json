@@ -1,0 +1,48 @@
+{
+ "value": [
+  {
+   "id": "m3",
+   "subject": "Assunto secreto três",
+   "sender": "fulano@exemplo.com",
+   "senderName": "Fulano Teste",
+   "recipients": [
+    "ana@exemplo.com"
+   ],
+   "namedRecipients": [
+    {
+     "name": "Ana Souza",
+     "email": "ana@exemplo.com"
+    }
+   ],
+   "receivedDateTime": "2026-12-10T12:00:00Z",
+   "summary": "Texto secreto do corpo",
+   "hasAttachments": false,
+   "importance": "normal",
+   "isRead": false,
+   "isDraft": false
+  },
+  {
+   "id": "m2",
+   "subject": "Assunto secreto dois",
+   "sender": "beltrano@exemplo.com",
+   "senderName": "Beltrano Teste",
+   "recipients": [
+    "ana@exemplo.com"
+   ],
+   "receivedDateTime": "2026-12-10T11:00:00Z",
+   "summary": "Outro texto",
+   "hasAttachments": true,
+   "importance": "high",
+   "isRead": false,
+   "isDraft": false
+  },
+  {
+   "id": "m1",
+   "subject": "Lido",
+   "sender": "ciclano@exemplo.com",
+   "senderName": "Ciclano Teste",
+   "receivedDateTime": "2026-12-10T10:00:00Z",
+   "isRead": true
+  }
+ ]
+}

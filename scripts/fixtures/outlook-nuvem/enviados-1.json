@@ -1,0 +1,14 @@
+{
+ "results": [
+  {
+   "id": "s1",
+   "subject": "RE: Assunto secreto zero",
+   "namedRecipients": [
+    {
+     "name": "Fulano Teste"
+    }
+   ],
+   "sentDateTime": "2026-12-09T10:00:00Z"
+  }
+ ]
+}

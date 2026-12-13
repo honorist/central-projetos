@@ -1,0 +1,437 @@
+{
+  "DELETE /api/atualizar/:tarefa | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "DELETE /api/atualizar/:tarefa | cancela o outlook": {
+    "status": 200,
+    "corpo": {
+      "alocados": {
+        "estado": "parado",
+        "rotulo": "Alocados Contratada Exemplo",
+        "trava": "alocados"
+      },
+      "arquivos": {
+        "estado": "parado",
+        "rotulo": "Arquivos dos projetos",
+        "trava": "arquivos"
+      },
+      "cronogramas": {
+        "estado": "parado",
+        "rotulo": "Cronogramas",
+        "trava": "cronogramas"
+      },
+      "demandas": {
+        "estado": "parado",
+        "rotulo": "Fornecedor A",
+        "trava": "demandas"
+      },
+      "engv10": {
+        "estado": "parado",
+        "rotulo": "EngV10",
+        "trava": "engv10"
+      },
+      "greendocs": {
+        "estado": "parado",
+        "rotulo": "GreenDocs",
+        "trava": "greendocs"
+      },
+      "outlook": {
+        "estado": "parado",
+        "rotulo": "Outlook",
+        "trava": "outlook"
+      },
+      "rainbow": {
+        "estado": "parado",
+        "rotulo": "Rainbow",
+        "trava": "rainbow"
+      },
+      "sap": {
+        "estado": "parado",
+        "rotulo": "SAP",
+        "trava": "sap"
+      },
+      "zeev": {
+        "estado": "parado",
+        "rotulo": "Zeev",
+        "trava": "zeev"
+      }
+    }
+  },
+  "DELETE /api/atualizar/:tarefa | cancela o pedido do sap na ponte": {
+    "status": 200,
+    "corpo": {
+      "outlook": "ponte",
+      "sap": {
+        "estado": "parado",
+        "rotulo": "SAP",
+        "trava": "sap"
+      }
+    }
+  },
+  "DELETE /api/atualizar/:tarefa | cancelar de novo": {
+    "status": 409,
+    "corpo": {
+      "erro": "Não está rodando nem na fila."
+    }
+  },
+  "DELETE /api/atualizar/:tarefa | estado confirma": {
+    "status": 200,
+    "corpo": {
+      "outlook": "ponte",
+      "sap": "parado"
+    }
+  },
+  "DELETE /api/atualizar/:tarefa | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "DELETE /api/atualizar/:tarefa | nada rodando nem na fila": {
+    "status": 409,
+    "corpo": {
+      "erro": "Não está rodando nem na fila."
+    }
+  },
+  "DELETE /api/atualizar/:tarefa | tarefa desconhecida": {
+    "status": 409,
+    "corpo": {
+      "erro": "Não está rodando nem na fila."
+    }
+  },
+  "GET /api/atualizar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/atualizar | leitor ve o estado": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/atualizar | master, nada rodando": {
+    "status": 200,
+    "corpo": {
+      "alocados": {
+        "chaves": [
+          "estado",
+          "rotulo",
+          "trava"
+        ],
+        "estado": "parado",
+        "rotulo": "Alocados Contratada Exemplo",
+        "trava": "alocados"
+      },
+      "arquivos": {
+        "chaves": [
+          "estado",
+          "rotulo",
+          "trava"
+        ],
+        "estado": "parado",
+        "rotulo": "Arquivos dos projetos",
+        "trava": "arquivos"
+      },
+      "cronogramas": {
+        "chaves": [
+          "estado",
+          "rotulo",
+          "trava"
+        ],
+        "estado": "parado",
+        "rotulo": "Cronogramas",
+        "trava": "cronogramas"
+      },
+      "demandas": {
+        "chaves": [
+          "estado",
+          "rotulo",
+          "trava"
+        ],
+        "estado": "parado",
+        "rotulo": "Fornecedor A",
+        "trava": "demandas"
+      },
+      "engv10": {
+        "chaves": [
+          "estado",
+          "rotulo",
+          "trava"
+        ],
+        "estado": "parado",
+        "rotulo": "EngV10",
+        "trava": "engv10"
+      },
+      "greendocs": {
+        "chaves": [
+          "estado",
+          "rotulo",
+          "trava"
+        ],
+        "estado": "parado",
+        "rotulo": "GreenDocs",
+        "trava": "greendocs"
+      },
+      "outlook": {
+        "chaves": [
+          "estado",
+          "rotulo",
+          "trava"
+        ],
+        "estado": "parado",
+        "rotulo": "Outlook",
+        "trava": "outlook"
+      },
+      "rainbow": {
+        "chaves": [
+          "estado",
+          "rotulo",
+          "trava"
+        ],
+        "estado": "parado",
+        "rotulo": "Rainbow",
+        "trava": "rainbow"
+      },
+      "sap": {
+        "chaves": [
+          "estado",
+          "rotulo",
+          "trava"
+        ],
+        "estado": "parado",
+        "rotulo": "SAP",
+        "trava": "sap"
+      },
+      "zeev": {
+        "chaves": [
+          "estado",
+          "rotulo",
+          "trava"
+        ],
+        "estado": "parado",
+        "rotulo": "Zeev",
+        "trava": "zeev"
+      }
+    }
+  },
+  "GET /api/integracoes/:fonte | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/integracoes/:fonte | cronogramas semeado": {
+    "status": 200,
+    "corpo": {
+      "arquivos": [
+        "Cronograma Exemplo A.mpp",
+        "Cronograma Exemplo B.mpp"
+      ],
+      "coletadoEm": "<data>",
+      "data": "2026-01-11",
+      "erros": {},
+      "pasta": "Cronogramas Exemplo",
+      "pc": "PC-EXEMPLO",
+      "resumos": {}
+    }
+  },
+  "GET /api/integracoes/:fonte | data mal formada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Data inválida: ontem"
+    }
+  },
+  "GET /api/integracoes/:fonte | data valida sem arquivo": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/integracoes/:fonte | fonte desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Fonte desconhecida: naoexiste"
+    }
+  },
+  "GET /api/integracoes/:fonte | fonte sem dado guardado": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/integracoes/:fonte | leitor": {
+    "status": 200,
+    "corpo": {
+      "arquivos": [
+        "Cronograma Exemplo A.mpp",
+        "Cronograma Exemplo B.mpp"
+      ],
+      "coletadoEm": "<data>",
+      "data": "2026-01-11",
+      "erros": {},
+      "pasta": "Cronogramas Exemplo",
+      "pc": "PC-EXEMPLO",
+      "resumos": {}
+    }
+  },
+  "GET /api/integracoes/:fonte | snapshot de uma data plantada": {
+    "status": 200,
+    "corpo": {
+      "contratos": [],
+      "data": "2020-02-02",
+      "pc": "PC-EXEMPLO"
+    }
+  },
+  "GET /api/integracoes/:fonte/historico | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/integracoes/:fonte/historico | fonte com uma data": {
+    "status": 200,
+    "corpo": [
+      "2020-02-02"
+    ]
+  },
+  "GET /api/integracoes/:fonte/historico | fonte desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Fonte desconhecida: naoexiste"
+    }
+  },
+  "GET /api/integracoes/:fonte/historico | fonte sem datas": {
+    "status": 200,
+    "corpo": []
+  },
+  "GET /api/integracoes/:fonte/historico | leitor": {
+    "status": 200,
+    "corpo": [
+      "2020-02-02"
+    ]
+  },
+  "GET /api/integracoes/status | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/integracoes/status | leitor": {
+    "status": 200,
+    "corpo": null
+  },
+  "GET /api/integracoes/status | master, forma do status": {
+    "status": 200,
+    "corpo": {
+      "conflitos": "object",
+      "disco": [
+        "lentoUltimos5min",
+        "ultimo"
+      ],
+      "fontes": [
+        "alocados",
+        "arquivos",
+        "cronogramas",
+        "demandas",
+        "engv10",
+        "greendocs",
+        "outlook",
+        "rainbow",
+        "sap",
+        "zeev"
+      ],
+      "rotina": "object"
+    }
+  },
+  "POST /api/atualizar/:tarefa | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/atualizar/:tarefa | campainha tocada uma vez pelo pedido": {
+    "status": 200,
+    "corpo": [
+      {
+        "corpo": "pedido",
+        "metodo": "POST",
+        "topicoCerto": true
+      }
+    ]
+  },
+  "POST /api/atualizar/:tarefa | estado depois dos pedidos": {
+    "status": 200,
+    "corpo": {
+      "outlook": "ponte",
+      "sap": "ponte",
+      "zeev": "parado"
+    }
+  },
+  "POST /api/atualizar/:tarefa | leitor": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/atualizar/:tarefa | outlook vira pedido da ponte": {
+    "status": 202,
+    "corpo": {
+      "estado": "ponte",
+      "inicio": "<data>",
+      "ponte": {
+        "pcVistoEm": null,
+        "pedidoEm": "<data>",
+        "situacao": "pendente"
+      },
+      "rotulo": "Outlook",
+      "trava": "outlook"
+    }
+  },
+  "POST /api/atualizar/:tarefa | sap vira pedido da ponte": {
+    "status": 202,
+    "corpo": {
+      "estado": "ponte",
+      "inicio": "<data>",
+      "ponte": {
+        "pcVistoEm": null,
+        "pedidoEm": "<data>",
+        "situacao": "pendente"
+      },
+      "rotulo": "SAP",
+      "trava": "sap"
+    }
+  },
+  "POST /api/atualizar/:tarefa | segundo clique devolve o mesmo pedido": {
+    "status": 202,
+    "corpo": {
+      "estado": "ponte",
+      "inicio": "<data>",
+      "ponte": {
+        "pcVistoEm": null,
+        "pedidoEm": "<data>",
+        "situacao": "pendente"
+      },
+      "rotulo": "SAP",
+      "trava": "sap"
+    }
+  },
+  "POST /api/atualizar/:tarefa | tarefa desconhecida": {
+    "status": 409,
+    "corpo": {
+      "erro": "Tarefa desconhecida: naoexiste"
+    }
+  },
+  "POST /api/atualizar/:tarefa | tarefa desconhecida, master": {
+    "status": 409,
+    "corpo": {
+      "erro": "Tarefa desconhecida: naoexiste"
+    }
+  }
+}

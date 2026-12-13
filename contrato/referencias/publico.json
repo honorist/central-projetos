@@ -1,0 +1,390 @@
+{
+  "GET /api/publico/orientacoes/:slug | caminho desconhecido sob publico": {
+    "status": 404,
+    "corpo": {
+      "erro": "Rota inexistente"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug | cracha editado": {
+    "status": 200,
+    "corpo": {
+      "anexos": [],
+      "atualizadoEm": "<data>",
+      "endereco": {
+        "mapa": "https://exemplo.com/mapa",
+        "texto": "Rua Exemplo, 1"
+      },
+      "etapas": [
+        {
+          "prazo": "2 dias",
+          "texto": "Passo inventado",
+          "titulo": "Primeira etapa"
+        }
+      ],
+      "formularioVisita": false,
+      "secoes": [
+        {
+          "contatos": [
+            {
+              "email": "contato@exemplo.com",
+              "nome": "Contato Exemplo"
+            }
+          ],
+          "cor": "azul",
+          "lista": [
+            "a",
+            "b"
+          ],
+          "titulo": "Dúvidas"
+        }
+      ],
+      "subtitulo": "Texto inventado",
+      "titulo": "Crachá de exemplo"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug | cracha sem login": {
+    "status": 200,
+    "corpo": {
+      "anexos": [],
+      "atualizadoEm": "<data>",
+      "etapas": [],
+      "formularioVisita": false,
+      "secoes": [],
+      "titulo": "Orientação Exemplo de Crachá"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug | metodo diferente de GET": {
+    "status": 404,
+    "corpo": {
+      "erro": "Rota inexistente"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug | slug com maiuscula": {
+    "status": 404,
+    "corpo": {
+      "erro": "Rota inexistente"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug | slug desconhecido": {
+    "status": 404,
+    "corpo": {
+      "erro": "Rota inexistente"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug | visita com formulario aberto": {
+    "status": 200,
+    "corpo": {
+      "anexos": [],
+      "atualizadoEm": "<data>",
+      "etapas": [],
+      "formularioVisita": true,
+      "opcoesEpi": [],
+      "secoes": [],
+      "titulo": "Orientação Exemplo de Visita"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug | visita sem login": {
+    "status": 200,
+    "corpo": {
+      "anexos": [],
+      "atualizadoEm": "<data>",
+      "etapas": [],
+      "formularioVisita": false,
+      "opcoesEpi": [],
+      "secoes": [],
+      "titulo": "Orientação Exemplo de Visita"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug/anexo/:nome | anexo ainda nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug/anexo/:nome | arquivo inexistente com acento e espaco": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug/anexo/:nome | caminho com segmento a mais": {
+    "status": 404,
+    "corpo": {
+      "erro": "Rota inexistente"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug/anexo/:nome | extensao nao permitida": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug/anexo/:nome | imagem abre no navegador": {
+    "status": 200,
+    "corpo": {
+      "cache": "public, max-age=300",
+      "corpo": "png inventado",
+      "csp": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      "disposicao": "inline; filename*=UTF-8''foto.png",
+      "nosniff": "nosniff",
+      "tipo": "image/png"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug/anexo/:nome | outra pagina nao tem o arquivo": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug/anexo/:nome | pdf abre no navegador": {
+    "status": 200,
+    "corpo": {
+      "cache": "public, max-age=300",
+      "corpo": "%PDF-1.4 anexo inventado",
+      "csp": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      "disposicao": "inline; filename*=UTF-8''guia.pdf",
+      "nosniff": "nosniff",
+      "tipo": "application/pdf"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug/anexo/:nome | planilha baixa como anexo": {
+    "status": 200,
+    "corpo": {
+      "cache": "public, max-age=300",
+      "corpo": "planilha inventada",
+      "csp": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      "disposicao": "attachment; filename*=UTF-8''modelo.xlsx",
+      "nosniff": "nosniff",
+      "tipo": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug/anexo/:nome | slug desconhecido": {
+    "status": 404,
+    "corpo": {
+      "erro": "Rota inexistente"
+    }
+  },
+  "GET /api/publico/orientacoes/:slug/anexo/:nome | tentativa de sair da pasta": {
+    "status": 404,
+    "corpo": {
+      "erro": "Anexo não encontrado"
+    }
+  },
+  "GET /orientacoes/:slug | POST cai no front estatico (200 com o index)": {
+    "status": 200,
+    "corpo": "<!doctype html><html><head><script type=\"module\" src=\"/assets/index-abc123.js\"></script></head><body>central de teste</body></html>"
+  },
+  "GET /orientacoes/:slug | cracha sem login": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-cache",
+      "corpo": "<!doctype html><html><body>orientacao publica</body></html>",
+      "nosniff": "nosniff",
+      "referrer": "no-referrer",
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /orientacoes/:slug | slug desconhecido": {
+    "status": 404,
+    "corpo": {
+      "erro": "Página não encontrada"
+    }
+  },
+  "GET /orientacoes/:slug | visita com barra no fim": {
+    "status": 200,
+    "corpo": {
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "POST /api/publico/visita | CPF invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Visitante 1: CPF inválido"
+    }
+  },
+  "POST /api/publico/visita | campo isca preenchido grava como suspeito": {
+    "status": 201,
+    "corpo": {
+      "ok": true
+    }
+  },
+  "POST /api/publico/visita | corpo nao e objeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe a empresa ou instituição"
+    }
+  },
+  "POST /api/publico/visita | data impossivel": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe a data da visita"
+    }
+  },
+  "POST /api/publico/visita | data no passado": {
+    "status": 400,
+    "corpo": {
+      "erro": "A data da visita já passou"
+    }
+  },
+  "POST /api/publico/visita | email invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Visitante 1: email inválido"
+    }
+  },
+  "POST /api/publico/visita | estrangeiro sem documento": {
+    "status": 400,
+    "corpo": {
+      "erro": "Visitante 1: informe o número do passaporte ou do RNE"
+    }
+  },
+  "POST /api/publico/visita | fim antes do inicio": {
+    "status": 400,
+    "corpo": {
+      "erro": "A data de fim não pode ser antes da de início"
+    }
+  },
+  "POST /api/publico/visita | formulario fechado": {
+    "status": 404,
+    "corpo": {
+      "erro": "O formulário de visita não está aberto"
+    }
+  },
+  "POST /api/publico/visita | nascimento no futuro": {
+    "status": 400,
+    "corpo": {
+      "erro": "Visitante 1: data de nascimento inválida"
+    }
+  },
+  "POST /api/publico/visita | nome incompleto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Visitante 1: informe o nome completo"
+    }
+  },
+  "POST /api/publico/visita | o que ficou gravado": {
+    "status": 200,
+    "corpo": [
+      {
+        "dataFim": "2099-01-10",
+        "documentosGravados": [
+          11
+        ],
+        "empresa": "Empresa Exemplo Ltda",
+        "estado": "novo",
+        "internet": false,
+        "refeicao": false,
+        "suspeito": false,
+        "visitantes": 1
+      },
+      {
+        "dataFim": "2099-01-10",
+        "documentosGravados": [
+          11
+        ],
+        "empresa": "Empresa Exemplo Ltda",
+        "estado": "novo",
+        "internet": false,
+        "refeicao": false,
+        "suspeito": false,
+        "visitantes": 1
+      },
+      {
+        "dataFim": "2099-01-10",
+        "documentosGravados": [
+          11
+        ],
+        "empresa": "Empresa Exemplo Ltda",
+        "estado": "novo",
+        "internet": false,
+        "refeicao": false,
+        "suspeito": false,
+        "visitantes": 1
+      },
+      {
+        "dataFim": "2099-01-12",
+        "documentosGravados": [
+          8
+        ],
+        "empresa": "Empresa Exemplo Ltda",
+        "estado": "novo",
+        "internet": true,
+        "refeicao": true,
+        "suspeito": false,
+        "visitantes": 1
+      },
+      {
+        "dataFim": "2099-01-10",
+        "documentosGravados": [
+          11
+        ],
+        "empresa": "Empresa Exemplo Ltda",
+        "estado": "novo",
+        "internet": false,
+        "refeicao": false,
+        "suspeito": true,
+        "visitantes": 1
+      }
+    ]
+  },
+  "POST /api/publico/visita | pedido de estrangeiro com refeicao e internet": {
+    "status": 201,
+    "corpo": {
+      "ok": true
+    }
+  },
+  "POST /api/publico/visita | pedido valido": {
+    "status": 201,
+    "corpo": {
+      "ok": true
+    }
+  },
+  "POST /api/publico/visita | quarto pedido": {
+    "status": 201,
+    "corpo": {
+      "ok": true
+    }
+  },
+  "POST /api/publico/visita | quinto pedido": {
+    "status": 201,
+    "corpo": {
+      "ok": true
+    }
+  },
+  "POST /api/publico/visita | saida antes da entrada": {
+    "status": 400,
+    "corpo": {
+      "erro": "O horário de saída precisa ser depois do de entrada"
+    }
+  },
+  "POST /api/publico/visita | sem cabecalho da Central": {
+    "status": 403,
+    "corpo": {
+      "erro": "Pedido fora da Central (falta Content-Type application/json ou X-Central: 1)"
+    }
+  },
+  "POST /api/publico/visita | sem empresa": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe a empresa ou instituição"
+    }
+  },
+  "POST /api/publico/visita | sem motivo": {
+    "status": 400,
+    "corpo": {
+      "erro": "Conte o motivo da visita"
+    }
+  },
+  "POST /api/publico/visita | sem visitantes": {
+    "status": 400,
+    "corpo": {
+      "erro": "Inclua pelo menos um visitante"
+    }
+  },
+  "POST /api/publico/visita | sexto pedido passa do limite": {
+    "status": 429,
+    "corpo": {
+      "erro": "Muitos pedidos seguidos. Tente de novo em uma hora ou fale com o contato da página."
+    }
+  }
+}

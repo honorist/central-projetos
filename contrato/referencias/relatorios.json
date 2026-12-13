@@ -1,0 +1,479 @@
+{
+  "DELETE /api/reports/fotos/:id/:nome | a foto removida sumiu": {
+    "status": 404,
+    "corpo": {
+      "erro": "Foto não encontrada"
+    }
+  },
+  "DELETE /api/reports/fotos/:id/:nome | a outra foto continua": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "inline; filename*=UTF-8''foto_de_teste.png",
+      "inicio": "89504e47",
+      "maiorQueZero": true,
+      "temXArquivo": false,
+      "tipo": "image/png"
+    }
+  },
+  "DELETE /api/reports/fotos/:id/:nome | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "DELETE /api/reports/fotos/:id/:nome | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "DELETE /api/reports/fotos/:id/:nome | nome que nao e de foto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Foto inválida"
+    }
+  },
+  "DELETE /api/reports/fotos/:id/:nome | remove a foto": {
+    "status": 204,
+    "corpo": null
+  },
+  "DELETE /api/reports/fotos/:id/:nome | remover de novo tambem responde 204": {
+    "status": 204,
+    "corpo": null
+  },
+  "GET /api/reports/fotos/:id/:nome | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/reports/fotos/:id/:nome | foto": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "inline; filename*=UTF-8''foto_de_teste_2.png",
+      "inicio": "89504e47",
+      "maiorQueZero": true,
+      "temXArquivo": false,
+      "tipo": "image/png"
+    }
+  },
+  "GET /api/reports/fotos/:id/:nome | foto jpg": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "inline; filename*=UTF-8''Foto_A.jpg",
+      "inicio": "89504e47",
+      "maiorQueZero": true,
+      "temXArquivo": false,
+      "tipo": "image/jpeg"
+    }
+  },
+  "GET /api/reports/fotos/:id/:nome | foto que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Foto não encontrada"
+    }
+  },
+  "GET /api/reports/fotos/:id/:nome | leitor ve a foto": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "inline; filename*=UTF-8''foto_de_teste.png",
+      "inicio": "89504e47",
+      "maiorQueZero": true,
+      "temXArquivo": false,
+      "tipo": "image/png"
+    }
+  },
+  "GET /api/reports/fotos/:id/:nome | nome que nao e de foto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Foto inválida"
+    }
+  },
+  "GET /api/reports/fotos/:id/:nome | report invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Report inválido"
+    }
+  },
+  "GET /api/reports/previa/:id/:n | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/reports/previa/:id/:n | id invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Prévia inválida"
+    }
+  },
+  "GET /api/reports/previa/:id/:n | numero invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Prévia inválida"
+    }
+  },
+  "GET /api/reports/previa/:id/:n | previa que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Prévia expirou: gere de novo"
+    }
+  },
+  "GET /api/reports/previa/:id/:n | slide da previa": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "inline; filename*=UTF-8''slide1.png",
+      "inicio": "89504e47",
+      "maiorQueZero": true,
+      "temXArquivo": false,
+      "tipo": "image/png"
+    }
+  },
+  "GET /api/reports/previa/:id/:n | slide que nao existe na previa": {
+    "status": 404,
+    "corpo": {
+      "erro": "Prévia expirou: gere de novo"
+    }
+  },
+  "GET /api/status-engenharia/slide | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/status-engenharia/slide | leitor ve o slide": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "attachment; filename*=UTF-8''status.pptx",
+      "inicio": "504b0304",
+      "maiorQueZero": true,
+      "temXArquivo": false,
+      "tipo": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    }
+  },
+  "GET /api/status-engenharia/slide | nenhum slide gerado ainda": {
+    "status": 404,
+    "corpo": {
+      "erro": "Nenhum slide gerado ainda"
+    }
+  },
+  "GET /api/status-engenharia/slide | slide da ultima coleta": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "attachment; filename*=UTF-8''status.pptx",
+      "inicio": "504b0304",
+      "maiorQueZero": true,
+      "temXArquivo": false,
+      "tipo": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    }
+  },
+  "GET /api/status-engenharia/slide | slide que nao esta mais no disco": {
+    "status": 404,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "GET /organograma/geral | anonimo recebe o front (login)": {
+    "status": 200,
+    "corpo": {
+      "semCache": "no-cache",
+      "temMarcador": true,
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /organograma/geral | leitor ve a pagina": {
+    "status": 200,
+    "corpo": {
+      "semCache": "no-store",
+      "temMarcador": true,
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /organograma/geral | organograma geral": {
+    "status": 200,
+    "corpo": {
+      "semCache": "no-store",
+      "temMarcador": true,
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /organograma/geral | so a hierarquia": {
+    "status": 200,
+    "corpo": {
+      "semCache": "no-store",
+      "temMarcador": true,
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /organograma/projeto/:id | anonimo recebe o front (login)": {
+    "status": 200,
+    "corpo": {
+      "semCache": "no-cache",
+      "temMarcador": true,
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /organograma/projeto/:id | id invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Id inválido: nao"
+    }
+  },
+  "GET /organograma/projeto/:id | leitor ve a pagina": {
+    "status": 200,
+    "corpo": {
+      "semCache": "no-store",
+      "temMarcador": true,
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /organograma/projeto/:id | o cargo vai na faixa do cartao": {
+    "status": 200,
+    "corpo": {
+      "semCache": "no-store",
+      "temMarcador": true,
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /organograma/projeto/:id | pagina do projeto": {
+    "status": 200,
+    "corpo": {
+      "semCache": "no-store",
+      "temMarcador": true,
+      "tipo": "text/html; charset=utf-8"
+    }
+  },
+  "GET /organograma/projeto/:id | projeto que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "GET /organograma/projeto/:id | sem o arquivo do organograma": {
+    "status": 500,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/organograma/pptx | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/organograma/pptx | gera o slide": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "attachment; filename*=UTF-8''Equipe de teste.pptx",
+      "inicio": "504b0304",
+      "maiorQueZero": true,
+      "temXArquivo": true,
+      "tipo": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    }
+  },
+  "POST /api/organograma/pptx | layout sem colunas": {
+    "status": 500,
+    "corpo": {
+      "erro": "Organograma vazio."
+    }
+  },
+  "POST /api/organograma/pptx | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/organograma/pptx | sem layout": {
+    "status": 500,
+    "corpo": {
+      "erro": "Organograma vazio."
+    }
+  },
+  "POST /api/programacao/slide | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/programacao/slide | gera o slide": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "attachment; filename*=UTF-8''Slide_Programacao_2026-01-05.pptx",
+      "inicio": "504b0304",
+      "maiorQueZero": true,
+      "temXArquivo": true,
+      "tipo": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    }
+  },
+  "POST /api/programacao/slide | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/programacao/slide | semana invalida": {
+    "status": 500,
+    "corpo": {
+      "erro": "Semana inválida"
+    }
+  },
+  "POST /api/reports/fotos/:id | a foto salva abre pelo GET": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "inline; filename*=UTF-8''foto_de_teste.png",
+      "inicio": "89504e47",
+      "maiorQueZero": true,
+      "temXArquivo": false,
+      "tipo": "image/png"
+    }
+  },
+  "POST /api/reports/fotos/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/reports/fotos/:id | extensao que nao e foto": {
+    "status": 400,
+    "corpo": {
+      "erro": "A foto precisa ser JPG ou PNG"
+    }
+  },
+  "POST /api/reports/fotos/:id | foto vazia": {
+    "status": 400,
+    "corpo": {
+      "erro": "Foto vazia"
+    }
+  },
+  "POST /api/reports/fotos/:id | jpeg vira jpg": {
+    "status": 201,
+    "corpo": {
+      "nome": "Foto_A.jpg"
+    }
+  },
+  "POST /api/reports/fotos/:id | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/reports/fotos/:id | mesmo nome ganha sufixo": {
+    "status": 201,
+    "corpo": {
+      "nome": "foto_de_teste_2.png"
+    }
+  },
+  "POST /api/reports/fotos/:id | report invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Report inválido"
+    }
+  },
+  "POST /api/reports/fotos/:id | salva a foto": {
+    "status": 201,
+    "corpo": {
+      "nome": "foto_de_teste.png"
+    }
+  },
+  "POST /api/reports/pptx | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/reports/pptx | editor tambem gera": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "attachment; filename*=UTF-8''REPORT_DE_TESTE.pptx",
+      "inicio": "504b0304",
+      "maiorQueZero": true,
+      "temXArquivo": true,
+      "tipo": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    }
+  },
+  "POST /api/reports/pptx | gera o PPTX": {
+    "status": 200,
+    "corpo": {
+      "cache": "no-store",
+      "disposicao": "attachment; filename*=UTF-8''Cliente_Exemplo_jan2026.pptx",
+      "inicio": "504b0304",
+      "maiorQueZero": true,
+      "temXArquivo": true,
+      "tipo": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    }
+  },
+  "POST /api/reports/pptx | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/reports/pptx | mes invalido": {
+    "status": 500,
+    "corpo": {
+      "erro": "Mês inválido (esperado AAAA-MM)"
+    }
+  },
+  "POST /api/reports/pptx | sem cliente": {
+    "status": 500,
+    "corpo": {
+      "erro": "Cliente sem nome"
+    }
+  },
+  "POST /api/reports/previa | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/reports/previa | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/reports/previa | mes invalido": {
+    "status": 500,
+    "corpo": {
+      "erro": "Mês inválido (esperado AAAA-MM)"
+    }
+  },
+  "POST /api/reports/previa | sem cliente": {
+    "status": 500,
+    "corpo": {
+      "erro": "Cliente sem nome"
+    }
+  }
+}

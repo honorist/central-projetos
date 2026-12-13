@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.17.0",
+    "data": "2026-12-13",
+    "titulo": "Base para o servidor novo",
+    "itens": [
+      "Testes que conferem todas as respostas do servidor, preparando a troca para um servidor mais leve",
+      "Servidor novo começa a guardar os dados num banco, com importação dos dados atuais",
+      "Servidor novo passa a cuidar do login, das páginas públicas, dos projetos e dos cadastros",
+      "Servidor novo passa a cuidar das coletas, da agenda, da ponte do PC e do Outlook pela nuvem",
+      "Servidor novo passa a cuidar da IA, dos relatórios e das apresentações",
+      "Central passa a rodar no servidor novo, com os dados num banco na nuvem e cópia diária dos últimos 7 dias"
+    ]
+  },
+  {
     "versao": "0.16.2",
     "data": "2026-12-11",
     "titulo": "GreenDocs: documento excluído não conta mais como pendente",

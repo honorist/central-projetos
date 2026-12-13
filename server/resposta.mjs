@@ -30,7 +30,7 @@ export function argsClaude({ modelo, esforco } = {}) {
 
 const sugestoes = new Map() // id -> {estado, texto, erro, inicio}
 
-function montarPedido(email) {
+export function montarPedido(email) {
   const corpo = String(email.corpo ?? email.previa ?? "").slice(0, 12000)
   const { empresa, pessoas } = obterConfig()
   const quem = [pessoas.eu, `engenharia de projetos da ${empresa.nome}`, ...(empresa.local ? [empresa.local] : [])].join(", ")

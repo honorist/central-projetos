@@ -1,0 +1,8 @@
+disallowed-methods = [
+    { path = "serde_json::to_string", reason = "use json_js" },
+    { path = "serde_json::to_string_pretty", reason = "use json_js" },
+    { path = "serde_json::to_vec", reason = "use json_js" },
+    { path = "serde_json::to_vec_pretty", reason = "use json_js" },
+    { path = "serde_json::to_writer", reason = "use json_js" },
+    { path = "serde_json::to_writer_pretty", reason = "use json_js" },
+]

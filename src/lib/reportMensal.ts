@@ -338,3 +338,9 @@ ${par(`Atenciosamente,<br>${esc(config().pessoas.eu)}`)}
 </div>`
   return { assunto, html }
 }
+
+/** Anexos do rascunho do report: o caminho inteiro que o PC devolve no X-Arquivo. A nuvem devolve só o nome (não
+ *  mostra a pasta do servidor) e lá o rascunho não é criado: sem anexo, o servidor responde o aviso do Outlook. */
+export function anexosDoRascunho(caminho: string): string[] {
+  return /[\\/]/.test(caminho) ? [caminho] : []
+}

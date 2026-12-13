@@ -41,9 +41,22 @@ export function criarDesenhosPelaPonte({ ponte, esperaPrevia = ESPERA_PREVIA_MS,
   }
 }
 
-/** Lado do PC: confere a carga e chama o de sempre; depois de baixar, aoBaixar() (manda a lista nova das pastas). */
-export function atenderAcaoGreendocs({ desenhosGd, aoBaixar = () => {} }) {
+/**
+ * Lado do PC: confere a carga e chama o de sempre; depois de baixar, aoBaixar() (manda a lista nova das pastas).
+ * termo e arquivo (servidor da nuvem em Rust, 12/12/2026): a busca do documento pelo número e o arquivo dele, com o
+ * GreenDocs logado deste PC; o arquivo volta em base64 (a resposta da ponte é JSON).
+ */
+export function atenderAcaoGreendocs({ desenhosGd, aoBaixar = () => {}, termo = null, arquivo = null }) {
   return async (tarefa, carga, { progresso = () => {} } = {}) => {
+    if (tarefa === "greendocs:termo") {
+      if (!termo || typeof carga?.texto !== "string" || !carga.texto.trim()) throw new Error("ação sem o número do documento")
+      return termo(carga.texto)
+    }
+    if (tarefa === "greendocs:arquivo") {
+      if (!arquivo || !/^\d+$/.test(String(carga?.docId ?? ""))) throw new Error("ação sem o documento")
+      const { nome, tipo, corpo } = await arquivo(Number(carga.docId))
+      return { nome, tipo, base64: Buffer.from(corpo).toString("base64") }
+    }
     const p = carga?.projeto
     if (!p || typeof p.id !== "string" || typeof p.pasta !== "string" || !p.pasta) throw new Error("ação sem o projeto ou sem a pasta ligada")
     if (tarefa === "greendocs:previa") return desenhosGd.previa(p)

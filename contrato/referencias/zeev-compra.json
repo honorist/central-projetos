@@ -1,0 +1,545 @@
+{
+  "GET /api/zeev/compra/padroes | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/zeev/compra/padroes | arquivo do formato antigo": {
+    "status": 200,
+    "corpo": {
+      "equipamento": {
+        "conta_contabil": "12345"
+      },
+      "servicos": [
+        {
+          "final": "04",
+          "gestor_tecnico": "Gestor de Teste",
+          "nome": "Serviço"
+        }
+      ]
+    }
+  },
+  "GET /api/zeev/compra/padroes | editor sem a permissao recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário não monta compras no Zeev"
+    }
+  },
+  "GET /api/zeev/compra/padroes | leitor sem a permissao recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário não monta compras no Zeev"
+    }
+  },
+  "GET /api/zeev/compra/padroes | sem padroes gravados": {
+    "status": 200,
+    "corpo": {
+      "equipamento": {},
+      "servicos": []
+    }
+  },
+  "POST /api/zeev/compra/gerar | PEP de outro projeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "O PEP 888-Y.00.0.00001.000.04 não é deste projeto"
+    }
+  },
+  "POST /api/zeev/compra/gerar | PEP incompleto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe o PEP completo da compra, até o último nível (ex.: 000-X.00.0.00000.000.00)"
+    }
+  },
+  "POST /api/zeev/compra/gerar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/zeev/compra/gerar | data desconhecida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Data desconhecida: data_qualquer"
+    }
+  },
+  "POST /api/zeev/compra/gerar | data fora do formato": {
+    "status": 400,
+    "corpo": {
+      "erro": "Data inválida em data_remessa: use dd/mm/aaaa"
+    }
+  },
+  "POST /api/zeev/compra/gerar | editor sem a permissao recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário não monta compras no Zeev"
+    }
+  },
+  "POST /api/zeev/compra/gerar | equipamento sem codigo do material": {
+    "status": 400,
+    "corpo": {
+      "erro": "Item 1: falta o código do material SAP"
+    }
+  },
+  "POST /api/zeev/compra/gerar | equipamento: RC montada com o texto modelo": {
+    "status": 200,
+    "corpo": {
+      "avisoTexto": "<aviso: a IA não respondeu>",
+      "motorTexto": "modelo",
+      "rc": {
+        "linhas": [
+          {
+            "codigo_material": "MAT-001",
+            "elemento_pep": "999-X.00.0.00001.000.04",
+            "moeda": "BRL",
+            "preco": "1.500,50",
+            "quantidade": "2"
+          }
+        ],
+        "processo": "rc-capex",
+        "valores": {
+          "centro": "4901",
+          "conta_contabil": "12345",
+          "data_remessa": "01/03/2026",
+          "gestor_tecnico": "Gestor de Teste",
+          "grupo_compradores": "G31",
+          "inicio_servico": "02/03/2026",
+          "justificativa": "Aquisição de Valvula de teste para o projeto Projeto Zeev Exemplo.\n\nProjeto : Projeto Zeev Exemplo\nPEP : 999-X.00.0.00001.000.04\nConsultor : Ana",
+          "organizacao_compra": "CR11",
+          "termino_servico": "30/05/2026",
+          "tipo_projeto": "Carteira de engenharia",
+          "tipo_requisicao": "ZRDT"
+        }
+      },
+      "textos": {
+        "descricoes": [
+          "Valvula de teste"
+        ],
+        "justificativa": "Aquisição de Valvula de teste para o projeto Projeto Zeev Exemplo."
+      }
+    }
+  },
+  "POST /api/zeev/compra/gerar | item sem descricao": {
+    "status": 400,
+    "corpo": {
+      "erro": "Item 1: falta a descrição"
+    }
+  },
+  "POST /api/zeev/compra/gerar | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/zeev/compra/gerar | projeto que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/zeev/compra/gerar | quantidade invalida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Item 1: quantidade inválida"
+    }
+  },
+  "POST /api/zeev/compra/gerar | sem itens": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe pelo menos um item"
+    }
+  },
+  "POST /api/zeev/compra/gerar | sem projeto": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/zeev/compra/gerar | servico com empresa que nao existe": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escolha a empresa do serviço"
+    }
+  },
+  "POST /api/zeev/compra/gerar | servico pela empresa escolhida": {
+    "status": 200,
+    "corpo": {
+      "avisoTexto": "<aviso: a IA não respondeu>",
+      "motorTexto": "modelo",
+      "rc": {
+        "linhas": [
+          {
+            "codigo_servico": "SRV-1",
+            "contrato_sap": "4000000001",
+            "descricao": "Montagem de uma estrutura de teste com",
+            "elemento_pep": "999-X.00.0.00001.000.04",
+            "moeda": "BRL",
+            "preco": "10.000,00",
+            "projeto": "PRJ",
+            "quantidade": "1"
+          },
+          {
+            "codigo_servico": "SRV-1",
+            "contrato_sap": "4000000001",
+            "descricao": "Segundo servico",
+            "elemento_pep": "999-X.00.0.00001.000.04",
+            "moeda": "BRL",
+            "preco": "500,00",
+            "projeto": "PRJ",
+            "quantidade": "1,5"
+          }
+        ],
+        "processo": "rc-capex",
+        "valores": {
+          "centro": "4901",
+          "data_remessa": "01/03/2026",
+          "gestor_tecnico": "Gestor de Teste",
+          "grupo_compradores": "G31",
+          "inicio_servico": "02/03/2026",
+          "justificativa": "Contratação de Montagem de uma estrutura de teste com descricao bem comprida para cortar, Segundo servico para o projeto Projeto Zeev Exemplo.\n\nProjeto : Projeto Zeev Exemplo\nPEP : 999-X.00.0.00001.000.04\nConsultor : Ana",
+          "organizacao_compra": "CR11",
+          "termino_servico": "30/05/2026",
+          "tipo_projeto": "Carteira de engenharia",
+          "tipo_requisicao": "ZRSV"
+        }
+      },
+      "textos": {
+        "descricoes": [
+          "Montagem de uma estrutura de teste com",
+          "Segundo servico"
+        ],
+        "justificativa": "Contratação de Montagem de uma estrutura de teste com descricao bem comprida para cortar, Segundo servico para o projeto Projeto Zeev Exemplo."
+      }
+    }
+  },
+  "POST /api/zeev/compra/gerar | servico sem escolher a empresa (ha uma so, vale)": {
+    "status": 200,
+    "corpo": {
+      "avisoTexto": "<aviso: a IA não respondeu>",
+      "motorTexto": "modelo",
+      "rc": {
+        "linhas": [
+          {
+            "codigo_servico": "SRV-1",
+            "contrato_sap": "4000000001",
+            "descricao": "Montagem de uma estrutura de teste com",
+            "elemento_pep": "999-X.00.0.00001.000.04",
+            "moeda": "BRL",
+            "preco": "10.000,00",
+            "projeto": "PRJ",
+            "quantidade": "1"
+          }
+        ],
+        "processo": "rc-capex",
+        "valores": {
+          "centro": "4901",
+          "data_remessa": "01/03/2026",
+          "gestor_tecnico": "Gestor de Teste",
+          "grupo_compradores": "G31",
+          "inicio_servico": "02/03/2026",
+          "justificativa": "Contratação de Montagem de uma estrutura de teste com descricao bem comprida para cortar para o projeto Projeto Zeev Exemplo.\n\nProjeto : Projeto Zeev Exemplo\nPEP : 999-X.00.0.00001.000.04\nConsultor : Ana",
+          "organizacao_compra": "CR11",
+          "termino_servico": "30/05/2026",
+          "tipo_projeto": "Carteira de engenharia",
+          "tipo_requisicao": "ZRSV"
+        }
+      },
+      "textos": {
+        "descricoes": [
+          "Montagem de uma estrutura de teste com"
+        ],
+        "justificativa": "Contratação de Montagem de uma estrutura de teste com descricao bem comprida para cortar para o projeto Projeto Zeev Exemplo."
+      }
+    }
+  },
+  "POST /api/zeev/compra/gerar | tipo invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Tipo de compra inválido"
+    }
+  },
+  "POST /api/zeev/compra/gerar | valor invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Item 1: valor inválido"
+    }
+  },
+  "POST /api/zeev/compra/preencher | PEP que nao e do projeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "O PEP 888-Y.00.0.00001.000.04 não é deste projeto"
+    }
+  },
+  "POST /api/zeev/compra/preencher | RC conferida, ponte sem chave": {
+    "status": 500,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: a compra no Zeev só abre pela Central do PC do trabalho"
+    }
+  },
+  "POST /api/zeev/compra/preencher | RC de outro processo": {
+    "status": 400,
+    "corpo": {
+      "erro": "Só RC-CAPEX passa por aqui"
+    }
+  },
+  "POST /api/zeev/compra/preencher | RC sem linhas": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe pelo menos um item"
+    }
+  },
+  "POST /api/zeev/compra/preencher | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/zeev/compra/preencher | campo fixo alterado": {
+    "status": 400,
+    "corpo": {
+      "erro": "O campo centro é fixo da Central"
+    }
+  },
+  "POST /api/zeev/compra/preencher | editor sem a permissao recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário não monta compras no Zeev"
+    }
+  },
+  "POST /api/zeev/compra/preencher | justificativa sem o bloco final": {
+    "status": 400,
+    "corpo": {
+      "erro": "A justificativa perdeu o bloco final (Projeto / PEP / Consultor)"
+    }
+  },
+  "POST /api/zeev/compra/preencher | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/zeev/compra/preencher | linha com outro PEP": {
+    "status": 400,
+    "corpo": {
+      "erro": "Item 1: o PEP da linha não é o da compra"
+    }
+  },
+  "POST /api/zeev/compra/preencher | projeto que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/zeev/compra/preencher | sem RC": {
+    "status": 400,
+    "corpo": {
+      "erro": "Só RC-CAPEX passa por aqui"
+    }
+  },
+  "POST /api/zeev/compra/preencher | tipo de requisicao desconhecido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Tipo de compra inválido"
+    }
+  },
+  "POST /api/zeev/compra/validar | PEP que nao e do projeto": {
+    "status": 400,
+    "corpo": {
+      "erro": "O PEP 888-Y.00.0.00001.000.04 não é deste projeto"
+    }
+  },
+  "POST /api/zeev/compra/validar | RC conferida, ponte sem chave": {
+    "status": 500,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: a compra no Zeev só abre pela Central do PC do trabalho"
+    }
+  },
+  "POST /api/zeev/compra/validar | RC de outro processo": {
+    "status": 400,
+    "corpo": {
+      "erro": "Só RC-CAPEX passa por aqui"
+    }
+  },
+  "POST /api/zeev/compra/validar | RC sem linhas": {
+    "status": 400,
+    "corpo": {
+      "erro": "Informe pelo menos um item"
+    }
+  },
+  "POST /api/zeev/compra/validar | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/zeev/compra/validar | campo fixo alterado": {
+    "status": 400,
+    "corpo": {
+      "erro": "O campo centro é fixo da Central"
+    }
+  },
+  "POST /api/zeev/compra/validar | editor sem a permissao recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário não monta compras no Zeev"
+    }
+  },
+  "POST /api/zeev/compra/validar | justificativa sem o bloco final": {
+    "status": 400,
+    "corpo": {
+      "erro": "A justificativa perdeu o bloco final (Projeto / PEP / Consultor)"
+    }
+  },
+  "POST /api/zeev/compra/validar | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/zeev/compra/validar | linha com outro PEP": {
+    "status": 400,
+    "corpo": {
+      "erro": "Item 1: o PEP da linha não é o da compra"
+    }
+  },
+  "POST /api/zeev/compra/validar | projeto que nao existe": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/zeev/compra/validar | sem RC": {
+    "status": 400,
+    "corpo": {
+      "erro": "Só RC-CAPEX passa por aqui"
+    }
+  },
+  "POST /api/zeev/compra/validar | tipo de requisicao desconhecido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Tipo de compra inválido"
+    }
+  },
+  "PUT /api/zeev/compra/padroes | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/zeev/compra/padroes | campo desconhecido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Campo desconhecido: campo_que_nao_existe"
+    }
+  },
+  "PUT /api/zeev/compra/padroes | campo desconhecido dentro da empresa": {
+    "status": 400,
+    "corpo": {
+      "erro": "Campo desconhecido: campo_x"
+    }
+  },
+  "PUT /api/zeev/compra/padroes | corpo que nao e objeto grava vazio": {
+    "status": 200,
+    "corpo": {
+      "equipamento": {},
+      "servicos": []
+    }
+  },
+  "PUT /api/zeev/compra/padroes | editor sem a permissao recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário não monta compras no Zeev"
+    }
+  },
+  "PUT /api/zeev/compra/padroes | empresa repetida": {
+    "status": 400,
+    "corpo": {
+      "erro": "Empresa repetida: EMPRESA teste"
+    }
+  },
+  "PUT /api/zeev/compra/padroes | empresa sem nome": {
+    "status": 400,
+    "corpo": {
+      "erro": "Dê um nome à empresa 1"
+    }
+  },
+  "PUT /api/zeev/compra/padroes | final do PEP invalido": {
+    "status": 400,
+    "corpo": {
+      "erro": "Final do PEP inválido em Empresa Teste"
+    }
+  },
+  "PUT /api/zeev/compra/padroes | grava os padroes (campos vazios saem)": {
+    "status": 200,
+    "corpo": {
+      "equipamento": {
+        "conta_contabil": "12345",
+        "gestor_tecnico": "Gestor de Teste",
+        "organizacao_compra": "CR11"
+      },
+      "servicos": [
+        {
+          "codigo_servico": "SRV-1",
+          "contrato_sap": "4000000001",
+          "final": "04",
+          "gestor_tecnico": "Gestor de Teste",
+          "nome": "Empresa Teste",
+          "organizacao_compra": "CR11",
+          "projeto": "PRJ"
+        }
+      ]
+    }
+  },
+  "PUT /api/zeev/compra/padroes | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/zeev/compra/padroes | o GET confirma": {
+    "status": 200,
+    "corpo": {
+      "equipamento": {
+        "conta_contabil": "12345",
+        "gestor_tecnico": "Gestor de Teste",
+        "organizacao_compra": "CR11"
+      },
+      "servicos": [
+        {
+          "codigo_servico": "SRV-1",
+          "contrato_sap": "4000000001",
+          "final": "04",
+          "gestor_tecnico": "Gestor de Teste",
+          "nome": "Empresa Teste",
+          "organizacao_compra": "CR11",
+          "projeto": "PRJ"
+        }
+      ]
+    }
+  },
+  "PUT /api/zeev/compra/padroes | o GET depois do vazio": {
+    "status": 200,
+    "corpo": {
+      "equipamento": {},
+      "servicos": []
+    }
+  },
+  "PUT /api/zeev/compra/padroes | sem o formulario do MCP neste PC": {
+    "status": 500,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  }
+}

@@ -1,0 +1,785 @@
+{
+  "GET /api/:colecao/:id | projeto com a equipe nova": {
+    "status": 200,
+    "corpo": {
+      "area": "Geral",
+      "atualizadoEm": "<data>",
+      "criadoEm": "<data>",
+      "cronograma": "Cronograma Exemplo A.mpp",
+      "equipe": [
+        {
+          "funcao": "Consultor de Projeto",
+          "pessoaId": "u_exemplo2"
+        },
+        {
+          "funcao": "Projetista",
+          "pessoaId": "u_exemplo1",
+          "reportaA": "u_exemplo2"
+        },
+        {
+          "funcao": "Projetista",
+          "pessoaId": "<id1>",
+          "reportaA": "u_exemplo2"
+        }
+      ],
+      "fase": "FEL 1",
+      "id": "p_exemplo1",
+      "nome": "Projeto Exemplo A",
+      "organogramaAjustes": {
+        "u_exemplo1": {
+          "ajuste": {
+            "dx": 8,
+            "dy": 16
+          }
+        }
+      },
+      "pasta": "0001 - Projeto Exemplo A",
+      "prioridade": "Média",
+      "status": "Em andamento"
+    }
+  },
+  "GET /api/projetos-pastas | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/projetos-pastas | com lista enviada pelo PC": {
+    "status": 200,
+    "corpo": {
+      "daColeta": {
+        "em": "<data>",
+        "pc": "PC-EXEMPLO"
+      },
+      "pasta": "01 - Projetos",
+      "pastas": [
+        "0002 - Sem Link",
+        "0001 - Projeto Exemplo A"
+      ]
+    }
+  },
+  "GET /api/projetos-pastas | comum": {
+    "status": 200,
+    "corpo": {
+      "daColeta": {
+        "em": "<data>",
+        "pc": "PC-EXEMPLO"
+      },
+      "pasta": "01 - Projetos",
+      "pastas": [
+        "0002 - Sem Link",
+        "0001 - Projeto Exemplo A"
+      ]
+    }
+  },
+  "GET /api/projetos-pastas | sem lista enviada pelo PC": {
+    "status": 200,
+    "corpo": {
+      "daColeta": {
+        "em": null,
+        "pc": ""
+      },
+      "pasta": "projetos",
+      "pastas": []
+    }
+  },
+  "GET /api/projetos/:id/arquivos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/projetos/:id/arquivos | comum": {
+    "status": 200,
+    "corpo": {
+      "arquivos": [
+        {
+          "dir": "Docs",
+          "modificado": "<data>",
+          "nome": "Relatorio.docx",
+          "rel": "Docs\\Relatorio.docx",
+          "tamanho": 1200
+        },
+        {
+          "dir": "Docs",
+          "modificado": "<data>",
+          "nome": "Planta.pdf",
+          "rel": "Docs\\Planta.pdf",
+          "tamanho": 500
+        },
+        {
+          "dir": "Docs\\Antigos",
+          "modificado": "<data>",
+          "nome": "Velho.xlsx",
+          "rel": "Docs\\Antigos\\Velho.xlsx",
+          "tamanho": 80
+        },
+        {
+          "dir": "",
+          "modificado": "<data>",
+          "nome": "Leiame.txt",
+          "rel": "Leiame.txt",
+          "tamanho": 10
+        }
+      ],
+      "cortado": false,
+      "daColeta": {
+        "em": "<data>",
+        "pc": "PC-EXEMPLO"
+      },
+      "pasta": "0001 - Projeto Exemplo A"
+    }
+  },
+  "GET /api/projetos/:id/arquivos | pasta que nao esta no indice": {
+    "status": 400,
+    "corpo": {
+      "erro": "A pasta \"9999 - Fora da Lista\" não está na última lista enviada pelo PC do trabalho."
+    }
+  },
+  "GET /api/projetos/:id/arquivos | projeto com pasta no indice": {
+    "status": 200,
+    "corpo": {
+      "arquivos": [
+        {
+          "dir": "Docs",
+          "modificado": "<data>",
+          "nome": "Relatorio.docx",
+          "rel": "Docs\\Relatorio.docx",
+          "tamanho": 1200
+        },
+        {
+          "dir": "Docs",
+          "modificado": "<data>",
+          "nome": "Planta.pdf",
+          "rel": "Docs\\Planta.pdf",
+          "tamanho": 500
+        },
+        {
+          "dir": "Docs\\Antigos",
+          "modificado": "<data>",
+          "nome": "Velho.xlsx",
+          "rel": "Docs\\Antigos\\Velho.xlsx",
+          "tamanho": 80
+        },
+        {
+          "dir": "",
+          "modificado": "<data>",
+          "nome": "Leiame.txt",
+          "rel": "Leiame.txt",
+          "tamanho": 10
+        }
+      ],
+      "cortado": false,
+      "daColeta": {
+        "em": "<data>",
+        "pc": "PC-EXEMPLO"
+      },
+      "pasta": "0001 - Projeto Exemplo A"
+    }
+  },
+  "GET /api/projetos/:id/arquivos | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "GET /api/projetos/:id/arquivos | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "GET /api/projetos/:id/arquivos | sem lista enviada pelo PC": {
+    "status": 400,
+    "corpo": {
+      "erro": "A pasta \"0001 - Projeto Exemplo A\" não está na última lista enviada pelo PC do trabalho."
+    }
+  },
+  "GET /api/projetos/:id/conteudo | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/projetos/:id/conteudo | busca so existe no PC": {
+    "status": 200,
+    "corpo": {
+      "achados": [],
+      "feitos": 0,
+      "montando": false,
+      "pulados": 0,
+      "soNoPc": true,
+      "total": 0
+    }
+  },
+  "GET /api/projetos/:id/conteudo | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "GET /api/projetos/:id/cronograma | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/projetos/:id/cronograma | coleta com erro para o arquivo": {
+    "status": 502,
+    "corpo": {
+      "erro": "O cronograma não abriu (arquivo de exemplo)"
+    }
+  },
+  "GET /api/projetos/:id/cronograma | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto sem cronograma ligado"
+    }
+  },
+  "GET /api/projetos/:id/cronograma | projeto sem cronograma ligado": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto sem cronograma ligado"
+    }
+  },
+  "GET /api/projetos/:id/cronograma | resumo da ultima coleta": {
+    "status": 200,
+    "corpo": {
+      "curvaPrevista": [
+        0,
+        0.5
+      ],
+      "curvaRealizada": [
+        0,
+        0.4
+      ],
+      "daColeta": {
+        "coletadoEm": "<data>",
+        "pc": "PC-EXEMPLO"
+      },
+      "dataStatus": "2026-01-11",
+      "desvio": -0.1,
+      "previsto": 0.5,
+      "realizado": 0.4
+    }
+  },
+  "GET /api/projetos/:id/greendocs-andamento | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/projetos/:id/greendocs-andamento | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "GET /api/projetos/:id/greendocs-andamento | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "GET /api/projetos/:id/greendocs-andamento | sem download em andamento": {
+    "status": 200,
+    "corpo": {
+      "andamento": null
+    }
+  },
+  "GET /api/projetos/:id/greendocs-desenhos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/projetos/:id/greendocs-desenhos | ponte sem chave": {
+    "status": 400,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o GreenDocs grava na pasta do OneDrive do PC do trabalho"
+    }
+  },
+  "GET /api/projetos/:id/greendocs-desenhos | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "GET /api/projetos/:id/greendocs-desenhos | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "GET /api/projetos/:id/novidades | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/projetos/:id/novidades | desde uma data": {
+    "status": 200,
+    "corpo": {
+      "novos": 2
+    }
+  },
+  "GET /api/projetos/:id/novidades | pasta que nao esta no indice": {
+    "status": 400,
+    "corpo": {
+      "erro": "A pasta \"9999 - Fora da Lista\" não está na última lista enviada pelo PC do trabalho."
+    }
+  },
+  "GET /api/projetos/:id/novidades | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "GET /api/projetos/:id/novidades | sem data": {
+    "status": 200,
+    "corpo": {
+      "novos": 0
+    }
+  },
+  "GET /api/projetos/:id/pasta | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/projetos/:id/pasta | novidades desde uma data": {
+    "status": 200,
+    "corpo": {
+      "arquivos": [
+        {
+          "modificado": "<data>",
+          "nome": "Leiame.txt",
+          "rel": "Leiame.txt",
+          "tamanho": 10
+        }
+      ],
+      "daColeta": {
+        "em": "<data>",
+        "pc": "PC-EXEMPLO"
+      },
+      "pastas": [
+        {
+          "itens": 3,
+          "modificado": "<data>",
+          "nome": "Docs",
+          "novos": 2,
+          "rel": "Docs"
+        },
+        {
+          "itens": 0,
+          "modificado": null,
+          "nome": "Vazia",
+          "novos": 0,
+          "rel": "Vazia"
+        }
+      ],
+      "rel": ""
+    }
+  },
+  "GET /api/projetos/:id/pasta | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "GET /api/projetos/:id/pasta | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "GET /api/projetos/:id/pasta | raiz da pasta": {
+    "status": 200,
+    "corpo": {
+      "arquivos": [
+        {
+          "modificado": "<data>",
+          "nome": "Leiame.txt",
+          "rel": "Leiame.txt",
+          "tamanho": 10
+        }
+      ],
+      "daColeta": {
+        "em": "<data>",
+        "pc": "PC-EXEMPLO"
+      },
+      "pastas": [
+        {
+          "itens": 3,
+          "modificado": "<data>",
+          "nome": "Docs",
+          "novos": 0,
+          "rel": "Docs"
+        },
+        {
+          "itens": 0,
+          "modificado": null,
+          "nome": "Vazia",
+          "novos": 0,
+          "rel": "Vazia"
+        }
+      ],
+      "rel": ""
+    }
+  },
+  "GET /api/projetos/:id/pasta | subpasta": {
+    "status": 200,
+    "corpo": {
+      "arquivos": [
+        {
+          "modificado": "<data>",
+          "nome": "Planta.pdf",
+          "rel": "Docs\\Planta.pdf",
+          "tamanho": 500
+        },
+        {
+          "modificado": "<data>",
+          "nome": "Relatorio.docx",
+          "rel": "Docs\\Relatorio.docx",
+          "tamanho": 1200
+        }
+      ],
+      "daColeta": {
+        "em": "<data>",
+        "pc": "PC-EXEMPLO"
+      },
+      "pastas": [
+        {
+          "itens": 1,
+          "modificado": "<data>",
+          "nome": "Antigos",
+          "novos": 0,
+          "rel": "Docs\\Antigos"
+        }
+      ],
+      "rel": "Docs"
+    }
+  },
+  "GET /api/projetos/:id/pasta | subpasta com barra normal": {
+    "status": 200,
+    "corpo": {
+      "arquivos": [
+        {
+          "modificado": "<data>",
+          "nome": "Velho.xlsx",
+          "rel": "Docs\\Antigos\\Velho.xlsx",
+          "tamanho": 80
+        }
+      ],
+      "daColeta": {
+        "em": "<data>",
+        "pc": "PC-EXEMPLO"
+      },
+      "pastas": [],
+      "rel": "Docs\\Antigos"
+    }
+  },
+  "GET /api/projetos/:id/pasta | subpasta inexistente": {
+    "status": 400,
+    "corpo": {
+      "erro": "Subpasta não encontrada."
+    }
+  },
+  "GET /api/projetos/:id/pasta | subpasta que sai da pasta": {
+    "status": 400,
+    "corpo": {
+      "erro": "Arquivo inválido."
+    }
+  },
+  "GET /api/projetos/:id/sharepoint | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/projetos/:id/sharepoint | arquivo de texto": {
+    "status": 200,
+    "corpo": {
+      "url": "https://exemplo.sharepoint.exemplo.com/sites/projetos/0001/Leiame.txt"
+    }
+  },
+  "GET /api/projetos/:id/sharepoint | arquivo do Office abre no navegador": {
+    "status": 200,
+    "corpo": {
+      "url": "https://exemplo.sharepoint.exemplo.com/sites/projetos/0001/Docs/Relatorio.docx?web=1"
+    }
+  },
+  "GET /api/projetos/:id/sharepoint | caminho com ponto ponto": {
+    "status": 400,
+    "corpo": {
+      "erro": "Arquivo inválido."
+    }
+  },
+  "GET /api/projetos/:id/sharepoint | link da pasta do projeto": {
+    "status": 200,
+    "corpo": {
+      "url": "https://exemplo.sharepoint.exemplo.com/sites/projetos/0001"
+    }
+  },
+  "GET /api/projetos/:id/sharepoint | pasta sem link do SharePoint": {
+    "status": 400,
+    "corpo": {
+      "erro": "Esta pasta não está sincronizada com o SharePoint: abra pela Central do PC."
+    }
+  },
+  "GET /api/projetos/:id/sharepoint | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "GET /api/projetos/:id/status-onedrive | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/projetos/:id/status-onedrive | na nuvem nao ha estado do OneDrive": {
+    "status": 200,
+    "corpo": {}
+  },
+  "GET /api/projetos/:id/status-onedrive | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "POST /api/projetos/:id/abrir | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/projetos/:id/abrir | arquivo do Office": {
+    "status": 200,
+    "corpo": {
+      "ok": true,
+      "url": "https://exemplo.sharepoint.exemplo.com/sites/projetos/0001/Docs/Relatorio.docx?web=1"
+    }
+  },
+  "POST /api/projetos/:id/abrir | arquivo marcado na pasta": {
+    "status": 200,
+    "corpo": {
+      "ok": true,
+      "url": "https://exemplo.sharepoint.exemplo.com/sites/projetos/0001/Leiame.txt"
+    }
+  },
+  "POST /api/projetos/:id/abrir | caminho que sai da pasta": {
+    "status": 400,
+    "corpo": {
+      "erro": "Arquivo inválido."
+    }
+  },
+  "POST /api/projetos/:id/abrir | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "POST /api/projetos/:id/abrir | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/projetos/:id/abrir | pasta sem link do SharePoint": {
+    "status": 400,
+    "corpo": {
+      "erro": "Esta pasta não está sincronizada com o SharePoint: abra pela Central do PC."
+    }
+  },
+  "POST /api/projetos/:id/abrir | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/projetos/:id/abrir | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "POST /api/projetos/:id/abrir | sem arquivo abre a pasta": {
+    "status": 200,
+    "corpo": {
+      "ok": true,
+      "url": "https://exemplo.sharepoint.exemplo.com/sites/projetos/0001"
+    }
+  },
+  "POST /api/projetos/:id/arquivo | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/projetos/:id/arquivo | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/projetos/:id/arquivo | na nuvem nao ha onde gravar": {
+    "status": 400,
+    "corpo": {
+      "erro": "Enviar arquivo só na Central do PC; aqui na nuvem, arraste direto na pasta do SharePoint (botão SharePoint)."
+    }
+  },
+  "POST /api/projetos/:id/arquivo | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/projetos/:id/arquivo | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "POST /api/projetos/:id/ata-implantacao | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/projetos/:id/ata-implantacao | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/projetos/:id/ata-implantacao | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/projetos/:id/ata-implantacao | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "POST /api/projetos/:id/ata-implantacao | sem o modelo da ata": {
+    "status": 500,
+    "corpo": {
+      "erro": "Falta o arquivo da marca \"modelo-ata-implantacao.xlsx\" (marca.arquivos.modeloAtaImplantacao) em <pasta>"
+    }
+  },
+  "POST /api/projetos/:id/greendocs-desenhos | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/projetos/:id/greendocs-desenhos | docIds nao e lista": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escolha ao menos um documento."
+    }
+  },
+  "POST /api/projetos/:id/greendocs-desenhos | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/projetos/:id/greendocs-desenhos | ponte sem chave": {
+    "status": 400,
+    "corpo": {
+      "erro": "A ponte com o PC não está configurada: o GreenDocs grava na pasta do OneDrive do PC do trabalho"
+    }
+  },
+  "POST /api/projetos/:id/greendocs-desenhos | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "POST /api/projetos/:id/greendocs-desenhos | projeto sem pasta ligada": {
+    "status": 400,
+    "corpo": {
+      "erro": "Ligue a pasta do projeto (OneDrive) na configuração do projeto."
+    }
+  },
+  "POST /api/projetos/:id/greendocs-desenhos | sem documentos": {
+    "status": 400,
+    "corpo": {
+      "erro": "Escolha ao menos um documento."
+    }
+  },
+  "PUT /api/projetos/:id/organograma | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "PUT /api/projetos/:id/organograma | corpo que nao e JSON": {
+    "status": 400,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "PUT /api/projetos/:id/organograma | equipe vinda do organograma": {
+    "status": 200,
+    "corpo": {
+      "novas": 1,
+      "ok": true,
+      "pessoas": 3
+    }
+  },
+  "PUT /api/projetos/:id/organograma | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "PUT /api/projetos/:id/organograma | mesma equipe de novo nao duplica pessoa": {
+    "status": 200,
+    "corpo": {
+      "novas": 0,
+      "ok": true,
+      "pessoas": 3
+    }
+  },
+  "PUT /api/projetos/:id/organograma | projeto inexistente": {
+    "status": 404,
+    "corpo": {
+      "erro": "Projeto não encontrado"
+    }
+  },
+  "PUT /api/projetos/:id/organograma | sem pessoas esvazia a equipe": {
+    "status": 200,
+    "corpo": {
+      "novas": 0,
+      "ok": true,
+      "pessoas": 0
+    }
+  }
+}

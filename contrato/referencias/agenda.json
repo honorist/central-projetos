@@ -1,0 +1,136 @@
+{
+  "GET /api/email/:id | Outlook ausente": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "GET /api/email/:id | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/email/:id | id com caracteres especiais": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "GET /api/email/:id/anexo | Outlook ausente": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "GET /api/email/:id/anexo | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/email/:id/anexo | sem o nome do anexo": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "GET /api/outlook-auto | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "GET /api/outlook-auto | desligada (intervalo 0)": {
+    "status": 200,
+    "corpo": {
+      "ativo": false,
+      "intervaloFechadoMin": 60,
+      "intervaloMin": 0,
+      "motivoEmTexto": true,
+      "outlookAberto": null,
+      "ultimaTentativa": null,
+      "ultimoOk": null
+    }
+  },
+  "GET /api/outlook-auto | leitor": {
+    "status": 200,
+    "corpo": {
+      "ativo": false,
+      "intervaloFechadoMin": 60,
+      "intervaloMin": 0,
+      "motivoEmTexto": true,
+      "outlookAberto": null,
+      "ultimaTentativa": null,
+      "ultimoOk": null
+    }
+  },
+  "POST /api/rascunho | Outlook ausente (nada e criado)": {
+    "status": 502,
+    "corpo": {
+      "chaves": [
+        "erro"
+      ],
+      "erroEmTexto": true
+    }
+  },
+  "POST /api/rascunho | anexo fora da pasta dos reports": {
+    "status": 502,
+    "corpo": {
+      "erro": "Anexo fora da pasta dos reports: relatorio-inventado.pptx"
+    }
+  },
+  "POST /api/rascunho | anonimo": {
+    "status": 401,
+    "corpo": {
+      "erro": "Entre com seu usuário",
+      "login": true
+    }
+  },
+  "POST /api/rascunho | corpo que nao e JSON": {
+    "status": 502,
+    "corpo": {
+      "erro": "<mensagem do analisador de JSON>"
+    }
+  },
+  "POST /api/rascunho | leitor recebe 403": {
+    "status": 403,
+    "corpo": {
+      "erro": "Seu usuário é só de leitura",
+      "soLeitura": true
+    }
+  },
+  "POST /api/rascunho | sem assunto": {
+    "status": 502,
+    "corpo": {
+      "erro": "Assunto e corpo são obrigatórios."
+    }
+  },
+  "POST /api/rascunho | sem assunto nem corpo": {
+    "status": 502,
+    "corpo": {
+      "erro": "Assunto e corpo são obrigatórios."
+    }
+  },
+  "POST /api/rascunho | sem corpo": {
+    "status": 502,
+    "corpo": {
+      "erro": "Assunto e corpo são obrigatórios."
+    }
+  }
+}
