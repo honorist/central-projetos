@@ -1,11 +1,12 @@
 // Link rápido (07/12/2026): no topo, um menu com "Abrir SAP" (abre logado; na nuvem, no PC do trabalho pela ponte) e os sites de uso diário.
 // Os endereços vêm de linksRapidos em config/central.json (não ficam no código). No celular a mesma lista
-// entra no rodapé do menu ☰ (LinksRapidosCelular).
+// entra no rodapé do menu ☰ (LinksRapidosCelular). Desde 13/12/2026 os dois mostram a grade de blocos (GradeLinks).
 
-import { AppWindow, ExternalLink, Link2 } from "lucide-react"
+import { Link2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { GradeLinks } from "@/components/GradeLinks"
 import { abrirSap } from "@/lib/api"
 import { config, linksRapidos, podeAbrirSap } from "@/lib/configPublica"
 
@@ -30,19 +31,9 @@ export function LinkRapido() {
           <Link2 className="size-4" /><span className="hidden xl:inline">Link rápido</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-56">
+      <DropdownMenuContent align="end" className="w-auto p-2">
         <DropdownMenuLabel>Link rápido</DropdownMenuLabel>
-        {sap && (
-          <DropdownMenuItem onSelect={() => { void pedirSap() }} className="gap-2">
-            <AppWindow className="size-4" />Abrir SAP
-          </DropdownMenuItem>
-        )}
-        {sap && links.length > 0 && <DropdownMenuSeparator />}
-        {links.map(l => (
-          <DropdownMenuItem key={l.url} asChild className="gap-2">
-            <a href={l.url} target="_blank" rel="noreferrer"><ExternalLink className="size-4" />{l.rotulo}</a>
-          </DropdownMenuItem>
-        ))}
+        <GradeLinks links={links} sap={sap} aoAbrirSap={() => { void pedirSap() }} Item={DropdownMenuItem} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -54,13 +45,6 @@ export function LinksRapidosCelular() {
   const sap = podeAbrirSap()
   if (!sap && links.length === 0) return null
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {sap && <Button variant="outline" size="sm" onClick={() => { void pedirSap() }}><AppWindow className="size-4" />Abrir SAP</Button>}
-      {links.map(l => (
-        <Button key={l.url} variant="outline" size="sm" asChild>
-          <a href={l.url} target="_blank" rel="noreferrer"><ExternalLink className="size-4" />{l.rotulo}</a>
-        </Button>
-      ))}
-    </div>
+    <GradeLinks links={links} sap={sap} aoAbrirSap={() => { void pedirSap() }} />
   )
 }

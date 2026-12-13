@@ -154,6 +154,21 @@ describe("linksRapidosDe", () => {
     expect(linksRapidosDe({ linksRapidos: [{ rotulo: " E-mail ", url: "https://mail.exemplo.com/caixa" }, { rotulo: "Painel", url: "http://painel.exemplo.com" }] }))
       .toEqual([{ rotulo: "E-mail", url: "https://mail.exemplo.com/caixa" }, { rotulo: "Painel", url: "http://painel.exemplo.com/" }])
   })
+  it("mantém icone conhecido e cor #rrggbb", () => {
+    expect(linksRapidosDe({ linksRapidos: [{ rotulo: "Painel", url: "https://painel.exemplo.com", icone: "grafico", cor: "#0F6CBD" }] }))
+      .toEqual([{ rotulo: "Painel", url: "https://painel.exemplo.com/", icone: "grafico", cor: "#0F6CBD" }])
+  })
+  it("descarta icone desconhecido e cor inválida, e o link fica", () => {
+    for (const cor of ["azul", "#12", "red; background:url(x)"]) {
+      const [l] = linksRapidosDe({ linksRapidos: [{ rotulo: "Painel", url: "https://painel.exemplo.com", icone: "foguete", cor }] })
+      expect(l).toEqual({ rotulo: "Painel", url: "https://painel.exemplo.com/" })
+      expect("icone" in l || "cor" in l).toBe(false)
+    }
+  })
+  it("icone e cor valem também pela variável CENTRAL_LINKS_RAPIDOS", () => {
+    const env = { CENTRAL_LINKS_RAPIDOS: JSON.stringify([{ rotulo: "Painel", url: "https://painel.exemplo.com", icone: "grafico", cor: "#0F6CBD" }]) }
+    expect(linksRapidosDe({}, env)).toEqual([{ rotulo: "Painel", url: "https://painel.exemplo.com/", icone: "grafico", cor: "#0F6CBD" }])
+  })
   it("sem o campo, ou campo que não é lista: nenhum link", () => {
     expect(linksRapidosDe({})).toEqual([])
     expect(linksRapidosDe({ linksRapidos: "https://x.exemplo.com" })).toEqual([])
@@ -167,7 +182,7 @@ describe("linksRapidosDe", () => {
   it("a configuração de exemplo traz links e a tela recebe", () => {
     const pub = configPublica(lerConfig(CAMINHO_EXEMPLO))
     expect(pub.linksRapidos.length).toBeGreaterThan(0)
-    expect(pub.linksRapidos[0]).toEqual({ rotulo: expect.any(String), url: expect.stringMatching(/^https:/) })
+    expect(pub.linksRapidos[0]).toEqual({ rotulo: expect.any(String), url: expect.stringMatching(/^https:/), icone: "mail", cor: expect.stringMatching(/^#[0-9a-fA-F]{6}$/) })
   })
 })
 

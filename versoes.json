@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.22.0",
+    "data": "2026-12-13",
+    "titulo": "Link rápido em blocos",
+    "itens": [
+      "O Link rápido do topo abre uma grade de blocos, cada site com o seu ícone e a sua cor, e o Abrir SAP em destaque no alto.",
+      "No celular, o menu mostra a mesma grade."
+    ]
+  },
+  {
     "versao": "0.21.0",
     "data": "2026-12-13",
     "titulo": "Coletas medidas por etapa e Zeev mais rápido",

@@ -14,7 +14,7 @@ export interface ConfigPublica {
   pessoas: { eu: string; prioridadeEmail: string[]; empresasEngenharia: string[] }
   gestaoFel: { numero: number; titulo: string; rotulo: string; slug: string } | null
   /** sites do menu Link rápido do topo (linksRapidos da configuração) */
-  linksRapidos?: { rotulo: string; url: string }[]
+  linksRapidos?: { rotulo: string; url: string; icone?: string; cor?: string }[]
   /** a Central está rodando no PC com Windows (na nuvem não vem ou vem false): libera "Abrir SAP" */
   noPc?: boolean
   /** na nuvem: "Abrir SAP" pede ao PC do trabalho pela ponte */

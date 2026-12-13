@@ -177,11 +177,14 @@ export function regexNomeSolto(nome) {
 }
 
 /**
- * Links do menu "Link rápido" do topo (linksRapidos, opcional): lista de { rotulo, url }. Só entra o que tem
+ * Links do menu "Link rápido" do topo (linksRapidos, opcional): lista de { rotulo, url, icone?, cor? }. Só entra o que tem
  * rótulo e endereço http ou https; o resto é descartado em silêncio (um link errado não derruba o servidor).
  * Sem a lista no arquivo, vale a variável CENTRAL_LINKS_RAPIDOS (o mesmo JSON): é como a nuvem recebe os links,
  * já que o arquivo dela fica no volume e não sai da pasta do PC.
  */
+/** Nomes de ícone aceitos em linksRapidos[].icone (a tela troca cada um por um ícone do app). */
+export const ICONES_LINK = ["mail", "grafico", "documento", "pasta", "site", "calendario", "pessoas", "planilha", "link"]
+
 export function linksRapidosDe(cfg, env = process.env) {
   let lista = cfg?.linksRapidos
   if (!Array.isArray(lista) && env.CENTRAL_LINKS_RAPIDOS) {
@@ -192,7 +195,11 @@ export function linksRapidosDe(cfg, env = process.env) {
     const rotulo = typeof l?.rotulo === "string" ? l.rotulo.trim() : ""
     let url = null
     try { url = typeof l?.url === "string" ? new URL(l.url.trim()) : null } catch { /* fica null */ }
-    return rotulo && url && (url.protocol === "https:" || url.protocol === "http:") ? [{ rotulo, url: url.href }] : []
+    if (!rotulo || !url || (url.protocol !== "https:" && url.protocol !== "http:")) return []
+    // ícone e cor do bloco (13/12/2026): ícone só da lista fechada, cor só #rrggbb; inválido some e o link fica
+    const icone = ICONES_LINK.includes(l?.icone) ? l.icone : null
+    const cor = typeof l?.cor === "string" && /^#[0-9a-fA-F]{6}$/.test(l.cor) ? l.cor : null
+    return [{ rotulo, url: url.href, ...(icone ? { icone } : {}), ...(cor ? { cor } : {}) }]
   }).slice(0, 20)
 }
 
