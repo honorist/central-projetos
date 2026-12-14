@@ -9,9 +9,10 @@
 //!   no mesmo código de server/ pelo ajudante `projeto` (servidor-rs/ajudante/projeto.mjs); o envio de arquivo é
 //!   gravado aqui, em [`pasta`], sem nunca sair da pasta do projeto.
 //!
-//! GreenDocs: na nuvem vai ao PC pela fila da ponte (porte de `criarDesenhosPelaPonte` de
-//! server/greendocs-nuvem.mjs; sem chave, a mensagem do Node); no PC, pelo ajudante. O organograma e a ata usam o
-//! código do Node pelo ajudante; o banco e os arquivos da pasta de dados ficam com o Rust.
+//! GreenDocs: a prévia roda onde o servidor está, pelo ajudante (etapa 10: na nuvem, com o índice das pastas que o
+//! PC manda no lugar da pasta do OneDrive); baixar para a pasta continua indo ao PC pela fila da ponte (porte de
+//! `criarDesenhosPelaPonte` de server/greendocs-nuvem.mjs; sem chave, a mensagem do Node). O organograma e a ata
+//! usam o código do Node pelo ajudante; o banco e os arquivos da pasta de dados ficam com o Rust.
 //!
 //! Como no Node, só o terceiro pedaço do caminho conta (`/api/projetos/:id/<ação>/...`); método que a rota não
 //! atende segue para o roteador das coleções (`despachar`).
@@ -56,10 +57,6 @@ const ENVIO_NA_NUVEM: &str = "Enviar arquivo só na Central do PC; aqui na nuvem
 const SEM_DOCUMENTOS: &str = "Escolha ao menos um documento.";
 const PONTE_GD_SEM_CHAVE: &str =
     "A ponte com o PC não está configurada: o GreenDocs grava na pasta do OneDrive do PC do trabalho";
-/// `PC_NAO_RESPONDEU` de server/demandas-nuvem.mjs (a prévia sem resposta do PC no prazo).
-const PC_NAO_RESPONDEU: &str = "O PC do trabalho não respondeu a tempo. Se era uma demanda nova, ela pode ter sido criada mesmo assim: confira a lista antes de tentar de novo";
-/// `ESPERA_PREVIA_MS`: a prévia lê o GreenDocs (segundos).
-const ESPERA_PREVIA: Duration = Duration::from_secs(3 * 60);
 /// `ESPERA_BAIXAR_MS`: baixar não segura a tela (1.167 documentos levam uns 35 min e o proxy corta a chamada
 /// aberta); se o PC ainda não terminou, a resposta é "em andamento" e ele segue baixando para a pasta.
 const ESPERA_BAIXAR: Duration = Duration::from_secs(20);
@@ -423,17 +420,13 @@ async fn no_pc(
             Ok(responder(StatusCode::OK, &json!({ "andamento": a })))
         }
         Pedido::GdPrevia => {
-            if na_nuvem() {
-                return previa_pela_ponte(estado.ponte.as_deref(), &p, ESPERA_PREVIA)
-                    .await
-                    .map(|r| responder(StatusCode::OK, &r))
-                    .map_err(recusa);
+            // etapa 10: a nuvem lê o GreenDocs ela mesma; sem a pasta do OneDrive, o índice que o PC manda
+            let mut pedido =
+                json!({ "acao": "greendocs-previa", "projeto": p, "dados": estado.dados });
+            if let Some(idx) = indice(estado).await? {
+                pedido["indice"] = idx;
             }
-            pelo_ajudante(
-                json!({ "acao": "greendocs-previa", "projeto": p, "dados": estado.dados }),
-                PRAZO_GD_PREVIA,
-            )
-            .await
+            pelo_ajudante(pedido, PRAZO_GD_PREVIA).await
         }
         Pedido::GdBaixar => {
             let corpo = ler_json(corpo, None)
@@ -521,18 +514,6 @@ async fn gd_pela_ponte(
         return Err(PONTE_GD_SEM_CHAVE.into());
     };
     ponte.acao(tarefa, carga, espera).await
-}
-
-/// `desenhosGd.previa(p)` na nuvem: a prévia que o PC leu; sem resposta no prazo, `PC_NAO_RESPONDEU`.
-async fn previa_pela_ponte(
-    ponte: Option<&Ponte>,
-    p: &Value,
-    espera: Duration,
-) -> Result<Value, String> {
-    let carga = json!({ "projeto": projeto_para_ponte(p) });
-    gd_pela_ponte(ponte, "greendocs:previa", carga, espera)
-        .await?
-        .ok_or_else(|| PC_NAO_RESPONDEU.into())
 }
 
 /// `desenhosGd.baixar(p, docIds)` na nuvem: o que o PC baixou; se ele ainda está baixando, "em andamento" (a tela
@@ -997,34 +978,6 @@ mod testes {
         assert_eq!(
             projeto_para_ponte(&p),
             json!({ "id": "p_a", "nome": "Projeto A", "pasta": "0001 - Projeto A", "pep": "PEP-0001", "greendocsProjetos": [2] })
-        );
-    }
-
-    #[tokio::test]
-    async fn previa_sem_resposta_do_pc_da_o_erro_do_node() {
-        let t = tempfile::tempdir().unwrap();
-        // sem a ponte ou sem a chave: a mensagem de sempre
-        assert_eq!(
-            previa_pela_ponte(None, &projeto(), Duration::ZERO).await,
-            Err(PONTE_GD_SEM_CHAVE.into())
-        );
-        let ponte = crate::ponte::Ponte::de_teste(t.path(), false).await;
-        assert_eq!(
-            previa_pela_ponte(Some(&ponte), &projeto(), Duration::ZERO).await,
-            Err(PONTE_GD_SEM_CHAVE.into())
-        );
-        // com a chave e o PC calado: PC_NAO_RESPONDEU, e o pedido ficou na fila com o projeto
-        let t = tempfile::tempdir().unwrap();
-        let ponte = crate::ponte::Ponte::de_teste(t.path(), true).await;
-        assert_eq!(
-            previa_pela_ponte(Some(&ponte), &projeto(), Duration::from_millis(50)).await,
-            Err(PC_NAO_RESPONDEU.into())
-        );
-        let p = ponte.proximo(None).unwrap();
-        assert_eq!(p["tarefa"], "greendocs:previa");
-        assert_eq!(
-            p["carga"],
-            json!({ "projeto": projeto_para_ponte(&projeto()) })
         );
     }
 

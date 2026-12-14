@@ -7,7 +7,7 @@
 // nunca vão para log, estado ou tela; o ntfy nunca recebe a chave.
 
 import { logar as logarPadrao } from "./log.mjs"
-import { FONTES_PONTE, ehAcao, ehDaPonte, fonteDaTarefa } from "./ponte.mjs"
+import { FONTES_PONTE, FONTES_RESERVA, ehAcao, ehDaPonte, fonteDaTarefa } from "./ponte.mjs"
 
 export const RITMO_ATIVO_MS = 15000
 export const JANELA_ATIVA_MS = 600000
@@ -206,7 +206,7 @@ export function criarPontePc({ credenciais, iniciar, lerSnapshot, alertasDe, aco
     const snapshot = await lerSnapshot(fonte)
     if (!snapshot) throw new Error(`sem o ultimo.json de ${fonte} neste PC`)
     // os alertas da fonte vão só com a fonte inteira (a parte do SAP não troca os alertas do SAP)
-    const alertas = FONTES_PONTE.includes(tarefa) ? alertasDe(tarefa) : undefined
+    const alertas = FONTES_PONTE.includes(tarefa) || FONTES_RESERVA.includes(tarefa) ? alertasDe(tarefa) : undefined
     const r = await postar(c, `/api/ponte/snapshot/${fonte}`, { snapshot, ...(alertas ? { alertas } : {}) }, TEMPO_ENVIO_MS)
     if (!r.ok) throw new Error(`a nuvem recusou o snapshot (HTTP ${r.status})`)
     return fonte

@@ -12,7 +12,18 @@ import { pathToFileURL } from "node:url"
 import { gravarAtomico } from "./armazem.mjs"
 import { obterConfig } from "./config.mjs"
 
-export const DIR_MCP_DEMANDAS = process.env.DEMANDAS_MCP_DIR ?? obterConfig().mcps.demandas
+/**
+ * Pasta do cliente do MCP de demandas: DEMANDAS_MCP_DIR; na nuvem, sem ela, <CENTRAL_LOCAL>/mcp-demandas (o mesmo
+ * padrão do servidor em Rust); no PC, mcps.demandas da configuração.
+ */
+export function pastaMcpDemandas(env = process.env, plataforma = process.platform) {
+  if (env.DEMANDAS_MCP_DIR) return env.DEMANDAS_MCP_DIR
+  if (plataforma !== "win32" && env.CENTRAL_LOCAL) return path.join(env.CENTRAL_LOCAL, "mcp-demandas")
+  return obterConfig().mcps.demandas
+}
+export const DIR_MCP_DEMANDAS = pastaMcpDemandas()
+/** Fora do Windows (nuvem) o cliente não renova a Cloudflare pelo Outlook do PC: a tarefa do Outlook na nuvem renova. */
+const semRenovar = (plataforma = process.platform) => (plataforma === "win32" ? {} : { renovar: false })
 const nomeDemandas = () => obterConfig().demandas.nome
 
 const importarPadrao = async () => {
@@ -84,7 +95,7 @@ export function criarDemandas({ spawnar = spawn, importar = importarPadrao, dirM
     const m = await importar()
     if (!m.lerSessaoArquivo()) return { ok: null, mensagem: `Entre na ${nomeDemandas()} primeiro (código por e-mail).` }
     try {
-      await m.criarCliente({ credencial: credDe(env) }).testarLogin()
+      await m.criarCliente({ credencial: credDe(env), ...semRenovar() }).testarLogin()
       return { ok: true, mensagem: `Login ok no sistema da ${nomeDemandas()}.` }
     } catch (e) {
       if (e instanceof m.ErroSessaoCloudflare) return { ok: null, mensagem: `Entre na ${nomeDemandas()} primeiro (código por e-mail).` }
@@ -103,7 +114,7 @@ export function criarDemandas({ spawnar = spawn, importar = importarPadrao, dirM
     try { return await criarDemandaTravada(m, env, campos) } finally { criando.delete(chave) }
   }
   async function criarDemandaTravada(m, env, { forcar = false, ...campos }) {
-    const cliente = m.criarCliente({ credencial: credDe(env) })
+    const cliente = m.criarCliente({ credencial: credDe(env), ...semRenovar() })
     const atuais = await cliente.dados()
     const v = m.validarNovaDemanda(campos, atuais)
     if (!v.ok) return { criada: false, erro: v.erro }
@@ -120,7 +131,7 @@ export function criarDemandas({ spawnar = spawn, importar = importarPadrao, dirM
   /** Detalhe para o diálogo de edição: campos atuais, tipos/projetos e se posso editar (regra do site). */
   async function detalhe(env, codigo) {
     const m = await importar()
-    const cliente = m.criarCliente({ credencial: credDe(env) })
+    const cliente = m.criarCliente({ credencial: credDe(env), ...semRenovar() })
     const [atuais, eu] = [await cliente.dados(), await cliente.sessao()]
     const item = m.acharItem(atuais, codigo)
     if (!item) return { erro: `Não achei ${codigo} na ${nomeDemandas()}.` }
@@ -139,7 +150,7 @@ export function criarDemandas({ spawnar = spawn, importar = importarPadrao, dirM
   const editando = new Set()
   async function editarDemanda(env, codigo, { confirmado = false, ...campos } = {}) {
     const m = await importar()
-    const cliente = m.criarCliente({ credencial: credDe(env) })
+    const cliente = m.criarCliente({ credencial: credDe(env), ...semRenovar() })
     const [atuais, eu] = [await cliente.dados(), await cliente.sessao()]
     const item = m.acharItem(atuais, codigo)
     if (!item) return { editada: false, erro: `Não achei ${codigo} na ${nomeDemandas()}.` }

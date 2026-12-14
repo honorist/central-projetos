@@ -1177,7 +1177,8 @@ async fn rodada_da_agenda_nao_dispara_a_nuvem() {
     o.iniciar("web", true).unwrap();
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(n.chamadas(), 0);
-    assert!(pedidos_da_ponte(&p).is_empty());
+    // só a fonte de reserva vira pedido (etapa 10: a rodada do PC não coleta mais as demandas)
+    assert_eq!(pedidos_da_ponte(&p), vec!["demandas".to_string()]);
     assert_eq!(estado_de(&o, "outlook")["estado"], "parado");
     esperar_a_rodada(&o).await;
 }

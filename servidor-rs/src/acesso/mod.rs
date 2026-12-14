@@ -70,7 +70,7 @@ const PAPEIS_CRIAVEIS: [&str; 2] = ["editor", "leitor"];
 /// Rotas de /api/acesso que respondem sem sessão.
 const ROTAS_PUBLICAS: [&str; 4] = ["estado", "entrar", "criar-master", "sair"];
 /// Rotas da ponte que respondem pela chave (a rota confere): a sessão nunca vale nelas.
-pub(crate) const ROTAS_PONTE_CHAVE: [&str; 3] = ["pedido", "snapshot", "progresso"];
+pub(crate) const ROTAS_PONTE_CHAVE: [&str; 4] = ["pedido", "snapshot", "progresso", "cloudflare"];
 /// Páginas fora da API que também pedem sessão.
 const PAGINAS_PROTEGIDAS: [&str; 4] = ["organograma", "fel", "fel-anexos", "marca"];
 /// O que o leitor pode gravar: só a própria conta.

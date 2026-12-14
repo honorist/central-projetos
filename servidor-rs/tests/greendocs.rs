@@ -1,7 +1,7 @@
-//! GreenDocs na nuvem contra o binário de verdade (server/rotas/integracoes.mjs e projetos-arquivos.mjs): a busca do
-//! termo e o arquivo do documento vão ao PC pela ponte (sem a chave da ponte, o 502 com a mensagem); o registro do que
-//! já foi baixado é lido da pasta de dados. O lado do ajudante (PC) e o da ponte com o PC respondendo ficam nos
-//! testes de rotas::greendocs. Nenhum caso sai da máquina.
+//! GreenDocs na nuvem contra o binário de verdade (server/rotas/integracoes.mjs e projetos-arquivos.mjs): desde a
+//! etapa 10 a busca do termo e o arquivo do documento rodam na própria nuvem, pelo ajudante (aqui um ajudante falso:
+//! o GreenDocs fora do ar dá o 502 com a mensagem dele, sem passar pela ponte); o registro do que já foi baixado é
+//! lido da pasta de dados. Nenhum caso sai da máquina.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
@@ -64,6 +64,19 @@ fn subir() -> Servidor {
         ),
     );
     gravar(raiz.join("local/segredo-sessao"), &format!("{SEGREDO}\n"));
+    // o ajudante falso do GreenDocs, com o comum.mjs de verdade: o GreenDocs fora do ar
+    std::fs::create_dir_all(raiz.join("ajudante")).unwrap();
+    std::fs::copy(
+        manifesto().join("ajudante/comum.mjs"),
+        raiz.join("ajudante/comum.mjs"),
+    )
+    .unwrap();
+    gravar(
+        raiz.join("ajudante/greendocs.mjs"),
+        &format!(
+            "import {{ atender }} from \"./comum.mjs\"\nawait atender(async () => {{ throw new Error(\"{FORA_DO_AR}\") }})\n"
+        ),
+    );
     let comando = || {
         let mut c = Command::new(env!("CARGO_BIN_EXE_central"));
         let nao = raiz.join("inexistente");
@@ -73,8 +86,7 @@ fn subir() -> Servidor {
             .env("CENTRAL_LOGS", raiz.join("logs"))
             .env("CENTRAL_DIST", raiz.join("dist"))
             .env("CENTRAL_CONFIG", raiz.join("central.json"))
-            // ajudante que não existe: se a rota chamasse o ajudante, a resposta diria
-            .env("CENTRAL_AJUDANTE_DIR", nao.join("ajudante"))
+            .env("CENTRAL_AJUDANTE_DIR", raiz.join("ajudante"))
             .env("CENTRAL_PONTE_NUVEM", "1")
             .env("GD_MCP_DIR", nao.join("greendocs"))
             .env("HOME", nao.join("perfil"))
@@ -145,8 +157,7 @@ fn pedir(s: &Servidor, metodo: &str, caminho: &str) -> (u16, Value) {
     )
 }
 
-const SEM_PONTE: &str =
-    "A ponte com o PC não está configurada: o GreenDocs só abre no PC do trabalho";
+const FORA_DO_AR: &str = "GreenDocs de teste fora do ar";
 
 #[test]
 fn termo_curto_400() {
@@ -160,12 +171,12 @@ fn termo_curto_400() {
     ] {
         assert_eq!(pedir(&s, "GET", rota), (400, msg.clone()), "{rota}");
     }
-    // texto bom, na nuvem sem a chave da ponte: o 502 do Node com o motivo
+    // texto bom, na nuvem (sem a chave da ponte): o ajudante roda aqui e o 502 do Node traz o motivo dele
     assert_eq!(
         pedir(&s, "GET", "/api/greendocs/termo?texto=000-U-XXX-0001"),
         (
             502,
-            json!({ "erro": format!("O GreenDocs não respondeu: {SEM_PONTE}") })
+            json!({ "erro": format!("O GreenDocs não respondeu: {FORA_DO_AR}") })
         )
     );
     // outro método não é desta rota: cai nas coleções (que não aceitam POST com id)
@@ -184,7 +195,7 @@ fn arquivo_abc_vai_para_colecoes() {
     assert_eq!(pedir(&s, "GET", "/api/greendocs/arquivo/"), colecao);
     assert_eq!(
         pedir(&s, "GET", "/api/greendocs/arquivo/12345"),
-        (502, json!({ "erro": SEM_PONTE }))
+        (502, json!({ "erro": FORA_DO_AR }))
     );
 }
 

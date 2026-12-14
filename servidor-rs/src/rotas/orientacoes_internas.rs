@@ -242,7 +242,7 @@ async fn preparar_no_zeev(
         .map_err(|m| recusa(StatusCode::BAD_REQUEST, m))?;
     let ponte = estado.ponte.as_deref();
     if validar {
-        let r = zeev::validar(ponte, &form)
+        let r = zeev::validar(&form)
             .await
             .map_err(IntoResponse::into_response)?;
         return Ok(responder(StatusCode::OK, &r));

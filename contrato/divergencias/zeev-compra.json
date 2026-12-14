@@ -1,0 +1,12 @@
+{
+  "POST /api/zeev/compra/validar | RC conferida, ponte sem chave": {
+    "motivo": "A validação da compra no Zeev passou a rodar na nuvem (lê o formulário sem abrir janela); sem o MCP do Zeev nesta Central, a mensagem fixa no lugar da ponte",
+    "etapa": 10,
+    "rust": {
+      "status": 500,
+      "corpo": {
+        "erro": "O código do MCP do Zeev não está nesta Central: falta o preencher.mjs na pasta do MCP (ZEEV_MCP_DIR)"
+      }
+    }
+  }
+}

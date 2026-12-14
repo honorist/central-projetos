@@ -177,3 +177,12 @@ describe("Sistema de demandas: editar demanda", () => {
     await expect(criarDemandas({ importar: modulo() }).melhorar({ titulo: "x" })).rejects.toThrow(/indisponível/)
   })
 })
+
+describe("pasta do cliente do MCP (14/12/2026)", () => {
+  it("DEMANDAS_MCP_DIR vence; na nuvem, sem ela, a pasta local; no PC, a da configuração", async () => {
+    const { pastaMcpDemandas } = await import("./demandas.mjs")
+    expect(pastaMcpDemandas({ DEMANDAS_MCP_DIR: "/vol/mcps/demandas", CENTRAL_LOCAL: "/vol/local" }, "linux")).toBe("/vol/mcps/demandas")
+    expect(pastaMcpDemandas({ CENTRAL_LOCAL: "/vol/local" }, "linux").replace(/\\/g, "/")).toBe("/vol/local/mcp-demandas")
+    expect(pastaMcpDemandas({ CENTRAL_LOCAL: "/pc/local" }, "win32")).not.toMatch(/mcp-demandas$/)
+  })
+})

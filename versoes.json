@@ -1,5 +1,17 @@
 [
   {
+    "versao": "0.25.0",
+    "data": "2026-12-14",
+    "titulo": "Mais coisas funcionando na nuvem, sem depender do PC ligado",
+    "itens": [
+      "As demandas do contrato de automação passam a ser coletadas, abertas e editadas pela própria Central na nuvem, com o PC do trabalho como reserva enquanto o acesso não for renovado",
+      "O acesso diário ao sistema de demandas pode ser renovado pela tarefa do Outlook na nuvem, que entrega o código do e-mail à Central",
+      "Busca de termos, abrir documento e a prévia do \"Trazer do GreenDocs\" funcionam com o PC desligado",
+      "A conferência do pedido no Zeev (compra e visita) roda na nuvem; abrir e preencher o formulário continua no PC",
+      "A prévia do Report em imagem passa a funcionar também na Central da nuvem"
+    ]
+  },
+  {
     "versao": "0.24.1",
     "data": "2026-12-14",
     "titulo": "Coletas do GreenDocs e do Rainbow mais rápidas",

@@ -5,6 +5,7 @@ import path from "node:path"
 import { expect } from "vitest"
 
 const PASTA_REFERENCIAS = path.join(import.meta.dirname, "referencias")
+export const PASTA_DIVERGENCIAS = path.join(import.meta.dirname, "divergencias")
 
 // String ISO de data COM hora (2026-12-12T10:00:00.000Z, com ou sem fuso). Data pura (AAAA-MM-DD) é conteúdo e fica como está.
 const ISO_COM_HORA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/
@@ -82,5 +83,31 @@ export function conferir(grupo, nome, resposta, opcoes) {
   }
 
   if (!Object.hasOwn(todas, nome)) throw new Error(`sem referência: ${grupo}/${nome}`)
+  const aprovada = divergencia(grupo, nome)
+  if (aprovada) return conferirDivergencia(atual, aprovada)
   expect(atual).toEqual(todas[nome])
+}
+
+/**
+ * Divergência aprovada (etapa 10, prevista no plano mestre): o Rust responde diferente do Node de propósito num caso
+ * (o que o Node faz pelo PC, o Rust passou a fazer na nuvem). Fica em divergencias/<grupo>.json, por nome do caso:
+ * { motivo, etapa, rust: { status, corpo } } ou, quando o texto do erro traz um caminho temporário,
+ * { ..., rust: { status, erro: "<expressão regular>" } }. Só vale contra o Rust; a referência do Node continua gravada
+ * e conferida contra o Node.
+ */
+export function divergencia(grupo, nome, servidor = process.env.CENTRAL_SERVIDOR ?? "node") {
+  if (servidor !== "rust") return null
+  const arquivo = path.join(PASTA_DIVERGENCIAS, `${grupo}.json`)
+  if (!fs.existsSync(arquivo)) return null
+  const todas = JSON.parse(fs.readFileSync(arquivo, "utf8"))
+  return Object.hasOwn(todas, nome) ? todas[nome].rust : null
+}
+
+function conferirDivergencia(atual, rust) {
+  if (rust.erro !== undefined) {
+    expect(atual.status).toBe(rust.status)
+    expect(String(atual.corpo?.erro ?? "")).toMatch(new RegExp(rust.erro))
+    return
+  }
+  expect(atual).toEqual({ status: rust.status, corpo: rust.corpo })
 }

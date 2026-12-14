@@ -4,9 +4,8 @@
 //!                                             inline; ver [`resposta_arquivo`])
 //!   GET /api/arquivos-baixados                o que as integrações já baixaram para as pastas dos projetos
 //!
-//! O GreenDocs só abre no PC (o módulo do MCP e a senha do cofre estão lá). Na nuvem as duas primeiras vão ao PC pela
-//! ponte (ações `greendocs:termo` e `greendocs:arquivo`, atendidas pelo `atenderAcaoGreendocs` de
-//! server/greendocs-nuvem.mjs); no PC, pelo ajudante `greendocs` (servidor-rs/ajudante/greendocs.mjs), que roda o
+//! As duas primeiras rodam onde o servidor está, nuvem ou PC (etapa 10: o GreenDocs já é coletado na nuvem, com o
+//! módulo e a senha de lá), pelo ajudante `greendocs` (servidor-rs/ajudante/greendocs.mjs), que roda o
 //! `entrarGreendocs` de sempre. O que não é destas rotas segue para as coleções genéricas, como no Node.
 
 use std::path::Path;
@@ -28,18 +27,10 @@ use crate::config_central;
 use crate::erro::{json as responder, Erro};
 use crate::js;
 use crate::orientacoes::anexos::{encode_uri_component, extensao};
-use crate::ponte::Ponte;
 use crate::rotas::colecoes::{despachar, pedacos_do_caminho};
 use crate::rotas::credenciais::Lugar;
 use crate::rotas::projetos::parametro;
 
-/// Sem a chave da ponte, na nuvem: o GreenDocs não tem como ser lido.
-pub const SEM_PONTE: &str =
-    "A ponte com o PC não está configurada: o GreenDocs só abre no PC do trabalho";
-/// O PC não respondeu no prazo.
-pub const PC_NAO_RESPONDEU: &str = "O PC do trabalho não respondeu a tempo";
-/// O `ESPERA_PREVIA_MS` de server/greendocs-nuvem.mjs: ler o GreenDocs leva segundos.
-const ESPERA_PONTE: Duration = Duration::from_secs(3 * 60);
 /// Login e uma leitura (ou um download) no GreenDocs.
 const PRAZO_AJUDANTE: Duration = Duration::from_secs(3 * 60);
 const AJUDANTE: &str = "greendocs";
@@ -54,12 +45,6 @@ pub fn rotas() -> Router<Estado> {
         .route("/api/arquivos-baixados/{*resto}", any(baixados))
 }
 
-/// Por onde o GreenDocs é lido: a ponte (nuvem) ou o ajudante (PC).
-pub enum Via<'a> {
-    Ponte(&'a Ponte, Duration),
-    Ajudante(&'a Lugar),
-}
-
 fn pedaco(p: &[String], i: usize) -> &str {
     p.get(i).map(String::as_str).unwrap_or("")
 }
@@ -71,17 +56,13 @@ async fn greendocs(State(estado): State<Estado>, eu: Usuario, req: Request) -> R
     let (b, c) = (pedaco(&p, 3), pedaco(&p, 4));
     let get = req.method() == Method::GET;
     let lugar = Lugar::do_servidor(&estado.local, &estado.dados);
-    let via = match estado.ponte.as_deref() {
-        Some(ponte) => Via::Ponte(ponte, ESPERA_PONTE),
-        None => Via::Ajudante(&lugar),
-    };
     if b == "termo" && get {
         let consulta = req.uri().query().unwrap_or("");
         let texto = parametro(consulta, "texto").unwrap_or_default();
-        return rota_termo(via, &texto).await;
+        return rota_termo(&lugar, &texto).await;
     }
     if b == "arquivo" && get && !c.is_empty() && c.bytes().all(|x| x.is_ascii_digit()) {
-        return resposta_arquivo(arquivo(via, c).await);
+        return resposta_arquivo(arquivo(&lugar, c).await);
     }
     despachar(
         State(estado.banco.clone()),
@@ -93,7 +74,7 @@ async fn greendocs(State(estado): State<Estado>, eu: Usuario, req: Request) -> R
 }
 
 /// O termo: menos de 5 caracteres (depois de aparado) é o 400 com o exemplo do número; falha é o 502 do Node.
-async fn rota_termo(via: Via<'_>, texto: &str) -> Response {
+async fn rota_termo(lugar: &Lugar, texto: &str) -> Response {
     let texto = texto.trim_matches(js::espaco);
     if texto.encode_utf16().count() < 5 {
         let codigo = match config_central::campo("empresa.codigoDocumento") {
@@ -106,7 +87,7 @@ async fn rota_termo(via: Via<'_>, texto: &str) -> Response {
         )
         .into_response();
     }
-    resposta_termo(termo(via, texto).await)
+    resposta_termo(termo(lugar, texto).await)
 }
 
 fn resposta_termo(r: Result<Value, String>) -> Response {
@@ -180,24 +161,7 @@ fn resposta_arquivo(r: Result<(String, String, Vec<u8>), String>) -> Response {
     resp
 }
 
-/// O `pedir` das ações pela ponte: sem a chave, [`SEM_PONTE`]; sem resposta no prazo, [`PC_NAO_RESPONDEU`]; o erro
-/// do PC (ou da fila) como veio.
-async fn pela_ponte(
-    ponte: &Ponte,
-    espera: Duration,
-    tarefa: &str,
-    carga: Value,
-) -> Result<Value, String> {
-    if !ponte.tem_chave() {
-        return Err(SEM_PONTE.into());
-    }
-    ponte
-        .acao(tarefa, carga, espera)
-        .await?
-        .ok_or_else(|| PC_NAO_RESPONDEU.into())
-}
-
-/// O ajudante no PC; a falha dele nunca traz o stderr (o ajudante abre o cofre).
+/// O ajudante; a falha dele nunca traz o stderr (o ajudante abre o cofre).
 async fn pelo_ajudante(lugar: &Lugar, pedido: Value) -> Result<Value, String> {
     ajudante::rodar_com_uso(
         &lugar.pasta,
@@ -212,13 +176,8 @@ async fn pelo_ajudante(lugar: &Lugar, pedido: Value) -> Result<Value, String> {
 }
 
 /// `documentosPorNumero(texto)` do GreenDocs logado.
-pub async fn termo(via: Via<'_>, texto: &str) -> Result<Value, String> {
-    match via {
-        Via::Ponte(p, espera) => {
-            pela_ponte(p, espera, "greendocs:termo", json!({ "texto": texto })).await
-        }
-        Via::Ajudante(l) => pelo_ajudante(l, json!({ "acao": "termo", "texto": texto })).await,
-    }
+pub async fn termo(lugar: &Lugar, texto: &str) -> Result<Value, String> {
+    pelo_ajudante(lugar, json!({ "acao": "termo", "texto": texto })).await
 }
 
 fn texto_de(r: &Value, k: &str) -> Result<String, String> {
@@ -228,24 +187,15 @@ fn texto_de(r: &Value, k: &str) -> Result<String, String> {
         .ok_or_else(|| format!("resposta sem {k}")) // texto
 }
 
-/// `arquivoGreendocs(Number(docId))`: o nome, o tipo e o conteúdo. Pela ponte o conteúdo vem em base64; pelo
-/// ajudante, num arquivo da pasta temporária, que sai daqui apagado.
-pub async fn arquivo(via: Via<'_>, doc_id: &str) -> Result<(String, String, Vec<u8>), String> {
-    match via {
-        Via::Ponte(p, espera) => {
-            let r = pela_ponte(p, espera, "greendocs:arquivo", json!({ "docId": doc_id })).await?;
-            let corpo = js::base64_do_node(&texto_de(&r, "base64")?);
-            Ok((texto_de(&r, "nome")?, texto_de(&r, "tipo")?, corpo))
-        }
-        Via::Ajudante(l) => {
-            let r = pelo_ajudante(l, json!({ "acao": "arquivo", "docId": doc_id })).await?;
-            let arq = std::path::PathBuf::from(texto_de(&r, "arquivo")?);
-            let lido = tokio::fs::read(&arq).await;
-            apagar_temporario(&arq).await;
-            let corpo = lido.map_err(|e| e.to_string())?; // texto
-            Ok((texto_de(&r, "nome")?, texto_de(&r, "tipo")?, corpo))
-        }
-    }
+/// `arquivoGreendocs(Number(docId))`: o nome, o tipo e o conteúdo, que o ajudante grava num arquivo da pasta
+/// temporária; ele sai daqui apagado.
+pub async fn arquivo(lugar: &Lugar, doc_id: &str) -> Result<(String, String, Vec<u8>), String> {
+    let r = pelo_ajudante(lugar, json!({ "acao": "arquivo", "docId": doc_id })).await?;
+    let arq = std::path::PathBuf::from(texto_de(&r, "arquivo")?);
+    let lido = tokio::fs::read(&arq).await;
+    apagar_temporario(&arq).await;
+    let corpo = lido.map_err(|e| e.to_string())?; // texto
+    Ok((texto_de(&r, "nome")?, texto_de(&r, "tipo")?, corpo))
 }
 
 /// Apaga a pasta temporária do arquivo que o ajudante gravou (só a dele, pelo prefixo).
@@ -318,7 +268,7 @@ mod testes {
             t.path(),
             r#"throw new Error("Não achei o .env do MCP do GreenDocs")"#,
         );
-        let r = termo(Via::Ajudante(&l), "000-U-XXX-0001").await;
+        let r = termo(&l, "000-U-XXX-0001").await;
         assert_eq!(r, Err("Não achei o .env do MCP do GreenDocs".into()));
         assert_eq!(
             corpo_json(resposta_termo(r)).await,
@@ -337,7 +287,7 @@ mod testes {
             t.path(),
             r#"process.stderr.write("senha-secreta-de-teste\n"); process.exit(3)"#,
         );
-        let Err(m) = termo(Via::Ajudante(&l), "000-U-XXX-0001").await else {
+        let Err(m) = termo(&l, "000-U-XXX-0001").await else {
             panic!("tinha de falhar");
         };
         assert!(!m.contains("senha-secreta-de-teste"), "{m}");
@@ -352,7 +302,7 @@ mod testes {
   fs.writeFileSync(dir + "/arquivo", "%PDF-1.4 doc")
   return { arquivo: dir + "/arquivo", tipo: "application/pdf", nome: "Doc A.pdf" }"#,
         );
-        let r = arquivo(Via::Ajudante(&l), "12345").await;
+        let r = arquivo(&l, "12345").await;
         assert_eq!(
             r,
             Ok((
@@ -386,102 +336,6 @@ mod testes {
                 502,
                 json!({ "erro": "Documento não encontrado no GreenDocs." })
             )
-        );
-    }
-
-    #[tokio::test]
-    async fn termo_e_arquivo_pela_ponte() {
-        let t = tempfile::tempdir().unwrap();
-        let sem_chave = Ponte::de_teste(t.path(), false).await;
-        assert_eq!(
-            termo(Via::Ponte(&sem_chave, Duration::ZERO), "000-U-XXX-0001").await,
-            Err(SEM_PONTE.into())
-        );
-        let t = tempfile::tempdir().unwrap();
-        let ponte = Ponte::de_teste(t.path(), true).await;
-        // PC calado
-        assert_eq!(
-            termo(
-                Via::Ponte(&ponte, Duration::from_millis(50)),
-                "000-U-XXX-0001"
-            )
-            .await,
-            Err(PC_NAO_RESPONDEU.into())
-        );
-        let p = ponte.proximo(None).unwrap();
-        assert_eq!(p["tarefa"], "greendocs:termo");
-        assert_eq!(p["carga"], json!({ "texto": "000-U-XXX-0001" }));
-        // o PC responde: o termo volta como veio
-        let pc = ponte.clone();
-        let atender = tokio::spawn(async move {
-            for _ in 0..100 {
-                if let Some(p) = pc.proximo(None) {
-                    let id = p["id"].as_str().unwrap().to_string(); // texto
-                    let resultado = if p["tarefa"] == "greendocs:termo" {
-                        json!([{ "id": 7, "numero": "000-U-XXX-0001" }])
-                    } else {
-                        json!({ "nome": "Doc.pdf", "tipo": "application/pdf", "base64": "JVBERi0xLjQ=" })
-                    };
-                    pc.concluir(&id, true, None, Some(resultado));
-                    return p;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-            panic!("nenhum pedido chegou");
-        });
-        assert_eq!(
-            termo(Via::Ponte(&ponte, Duration::from_secs(5)), "000-U-XXX-0001").await,
-            Ok(json!([{ "id": 7, "numero": "000-U-XXX-0001" }]))
-        );
-        atender.await.unwrap();
-        let pc = ponte.clone();
-        let atender = tokio::spawn(async move {
-            for _ in 0..100 {
-                if let Some(p) = pc.proximo(None) {
-                    let id = p["id"].as_str().unwrap().to_string(); // texto
-                    pc.concluir(
-                        &id,
-                        true,
-                        None,
-                        Some(json!({ "nome": "Doc.pdf", "tipo": "application/pdf", "base64": "JVBERi0xLjQ=" })),
-                    );
-                    return p;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-            panic!("nenhum pedido chegou");
-        });
-        assert_eq!(
-            arquivo(Via::Ponte(&ponte, Duration::from_secs(5)), "12345").await,
-            Ok((
-                "Doc.pdf".into(),
-                "application/pdf".into(),
-                b"%PDF-1.4".to_vec()
-            ))
-        );
-        let p = atender.await.unwrap();
-        assert_eq!(p["tarefa"], "greendocs:arquivo");
-        assert_eq!(p["carga"], json!({ "docId": "12345" }));
-        // erro do PC: a mensagem dele
-        let pc = ponte.clone();
-        tokio::spawn(async move {
-            for _ in 0..100 {
-                if let Some(p) = pc.proximo(None) {
-                    let id = p["id"].as_str().unwrap().to_string(); // texto
-                    pc.concluir(
-                        &id,
-                        false,
-                        Some("Documento não encontrado no GreenDocs.".into()),
-                        None,
-                    );
-                    return;
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        });
-        assert_eq!(
-            arquivo(Via::Ponte(&ponte, Duration::from_secs(5)), "999").await,
-            Err("Documento não encontrado no GreenDocs.".into())
         );
     }
 

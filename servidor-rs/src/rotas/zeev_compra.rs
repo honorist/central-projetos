@@ -43,7 +43,6 @@ const FINAIS_SERVICO: [&str; 3] = ["01", "04", "05"];
 const PONTE_SEM_CHAVE: &str =
     "A ponte com o PC não está configurada: a compra no Zeev só abre pela Central do PC do trabalho";
 const CARGA_GRANDE: &str = "A compra ficou grande demais para a ponte: encurte a justificativa";
-const PC_NAO_ABRIU: &str = "O PC do trabalho não respondeu a tempo. Nada foi aberto no Zeev.";
 const PC_AINDA_ABRINDO: &str =
     "O PC do trabalho ainda está abrindo o Zeev: confira o Chrome do PC antes de tentar de novo";
 /// `ErroRepetido` de server/zeev-compra.mjs (409).
@@ -365,8 +364,9 @@ fn chave_da_rc(rc: &Value) -> String {
     format!("compra:{hex}") // texto
 }
 
-/// POST /validar e /preencher: o projeto (404), a conferência da RC pelo ajudante (os 400 do Node) e o Zeev: na
-/// nuvem pela ponte (`{ rc }`, espera de 200 s, erros 500), no PC pelo ajudante. O preencher audita
+/// POST /validar e /preencher: o projeto (404), a conferência da RC pelo ajudante (os 400 do Node) e o Zeev: o
+/// preencher na nuvem vai ao PC pela ponte (`{ rc }`, espera de 200 s, erros 500); o validar (em qualquer lugar) e
+/// o preencher no PC, pelo ajudante. O preencher audita
 /// `zeev-compra-preenchida { projetoId, tipo, total, ok }`.
 async fn validar_ou_preencher(
     estado: &Estado,
@@ -393,18 +393,14 @@ async fn validar_ou_preencher(
         .await
         .map_err(|f| f.erro_do_tratar())?;
     let rc = rc.unwrap_or(Value::Null);
-    let (tarefa, se_demorar) = if preencher {
-        ("zeev:preencher", PC_AINDA_ABRINDO)
-    } else {
-        ("zeev:validar", PC_NAO_ABRIU)
-    };
-    let r = if zeev::na_nuvem() {
+    // etapa 10: validar (sem abrir janela) roda onde o servidor está; preencher abre o Chrome visível, só no PC
+    let r = if preencher && zeev::na_nuvem() {
         let pedido = PedidoAoPc {
-            tarefa,
+            tarefa: "zeev:preencher",
             carga: json!({ "rc": rc }),
             sem_chave: PONTE_SEM_CHAVE,
             grande: Some(CARGA_GRANDE),
-            se_demorar,
+            se_demorar: PC_AINDA_ABRINDO,
             espera: ESPERA_ZEEV,
         };
         zeev::pedir_ao_pc(estado.ponte.as_deref(), pedido)

@@ -25,7 +25,9 @@ const PONTE_SEM_CHAVE: &str =
     "A ponte com o PC não está configurada: o pedido no Zeev só abre pela Central do PC do trabalho";
 /// `ESPERA_ZEEV_MS` de server/zeev-compra-nuvem.mjs: quanto a nuvem espera o PC abrir o Zeev.
 const ESPERA_ZEEV: Duration = Duration::from_millis(200_000);
-/// `PC_NAO_ABRIU`: a validação sem resposta do PC no prazo.
+/// `PC_NAO_ABRIU`: a validação sem resposta do PC no prazo (a validação não vai mais ao PC desde a etapa 10; fica
+/// para os testes do `pela_ponte`, que conferem a mensagem passada).
+#[cfg(test)]
 const PC_NAO_ABRIU: &str = "O PC do trabalho não respondeu a tempo. Nada foi aberto no Zeev.";
 /// `PC_AINDA_ABRINDO`: o PC já pegou o pedido (a ponte só devolve nada aí); ele pode estar preenchendo o Chrome.
 const PC_AINDA_ABRINDO: &str =
@@ -322,18 +324,9 @@ async fn local(acao: &str, form: &Value) -> Result<(Value, Option<String>), Erro
     Ok((r.get("resultado").cloned().unwrap_or(Value::Null), etapa))
 }
 
-/// `zeevVisita.validar(form)`; na nuvem, pela ponte (`ponte` é a da nuvem; sem ela, a mensagem de sem chave).
-pub async fn validar(ponte: Option<&Ponte>, form: &Value) -> Result<Value, Erro> {
-    if na_nuvem() {
-        return pela_ponte(
-            ponte,
-            "zeev:visita-validar",
-            form,
-            PC_NAO_ABRIU,
-            ESPERA_ZEEV,
-        )
-        .await;
-    }
+/// `zeevVisita.validar(form)`: lê o formulário sem abrir janela, onde o servidor estiver (etapa 10: também na
+/// nuvem, com o MCP do Zeev do volume).
+pub async fn validar(form: &Value) -> Result<Value, Erro> {
     local("validar", form).await.map(|(r, _)| r)
 }
 
@@ -524,7 +517,7 @@ mod testes {
         let form = json!({ "processo": "visitantes" });
         let e = pela_ponte(
             None,
-            "zeev:visita-validar",
+            "zeev:visita-preencher",
             &form,
             PC_NAO_ABRIU,
             Duration::ZERO,
@@ -539,7 +532,7 @@ mod testes {
         let ponte = crate::ponte::Ponte::de_teste(t.path(), false).await;
         let e = pela_ponte(
             Some(&ponte),
-            "zeev:visita-validar",
+            "zeev:visita-preencher",
             &form,
             PC_NAO_ABRIU,
             Duration::ZERO,
@@ -583,7 +576,7 @@ mod testes {
         );
         let r = pela_ponte(
             Some(&ponte),
-            "zeev:visita-validar",
+            "zeev:visita-preencher",
             &form,
             PC_NAO_ABRIU,
             espera,
@@ -594,7 +587,7 @@ mod testes {
             Ok(json!({ "ok": true, "erros": [] }))
         );
         let p = pc.await.unwrap();
-        assert_eq!(p["tarefa"], "zeev:visita-validar");
+        assert_eq!(p["tarefa"], "zeev:visita-preencher");
         assert_eq!(p["carga"], json!({ "form": form }));
         // erro do PC: 500 com a mensagem dele
         let pc = pc_falso(ponte.clone(), false, Some("o Chrome fechou"), None);
@@ -618,11 +611,11 @@ mod testes {
             while p2.proximo(None).is_none() {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
-            p2.cancelar("zeev:visita-validar");
+            p2.cancelar("zeev:visita-preencher");
         });
         let e = pela_ponte(
             Some(&ponte),
-            "zeev:visita-validar",
+            "zeev:visita-preencher",
             &form,
             PC_NAO_ABRIU,
             espera,
@@ -634,7 +627,7 @@ mod testes {
         // o PC calado: validar não abriu nada; preencher talvez esteja abrindo
         let e = pela_ponte(
             Some(&ponte),
-            "zeev:visita-validar",
+            "zeev:visita-preencher",
             &form,
             PC_NAO_ABRIU,
             Duration::from_millis(50),

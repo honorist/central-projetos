@@ -4,6 +4,8 @@
 // Só com a chave (Authorization: Bearer, nuvem): GET /api/ponte/pedido, POST /api/ponte/pedido/<id> e
 // POST /api/ponte/snapshot/<fonte>. Essas passam pelo portão sem sessão (ROTAS_PONTE_CHAVE) e nunca aceitam a
 // sessão no lugar da chave; a chave nunca abre rota de usuário (o portão não olha o Authorization).
+// Também só com a chave (14/12/2026): POST /api/ponte/cloudflare/pedir e /codigo, a renovação da sessão das demandas
+// que a tarefa do Outlook na nuvem conduz (ponte-cloudflare.mjs).
 
 import { usuarioAtual } from "../acesso-contexto.mjs"
 import { logar } from "../log.mjs"
@@ -11,7 +13,7 @@ import { ErroPonte, LIMITE_RESULTADO } from "../ponte.mjs"
 import { lerCorpo, responder } from "./http.mjs"
 
 /** Rotas de /api/ponte que respondem pela chave, sem sessão. */
-export const ROTAS_PONTE_CHAVE = new Set(["pedido", "snapshot", "progresso"])
+export const ROTAS_PONTE_CHAVE = new Set(["pedido", "snapshot", "progresso", "cloudflare"])
 export const LIMITE_SNAPSHOT = 25 * 1024 * 1024
 const TENTATIVAS = 10
 const JANELA_MS = 15 * 60000
@@ -48,7 +50,7 @@ export function criarLimite({ agora = Date.now } = {}) {
   }
 }
 
-export function criarRotasPonte({ ponte, pontePc, auditar, limite = criarLimite() }) {
+export function criarRotasPonte({ ponte, pontePc, auditar, limite = criarLimite(), cloudflare = null }) {
   /**
    * Confere a chave do pedido; já respondeu 401 ou 429 e devolve false quando não passa. A chave certa passa
    * mesmo com o endereço bloqueado (quem erra muito não tranca o PC de verdade atrás do mesmo proxy).
@@ -95,6 +97,19 @@ export function criarRotasPonte({ ponte, pontePc, auditar, limite = criarLimite(
           responder(res, 200, r)
         } catch (e) {
           if (!(e instanceof ErroPonte)) throw e
+          responder(res, e.status, { erro: e.message })
+        }
+        return true
+      }
+      if (b === "cloudflare" && cloudflare && metodo === "POST" && (c === "pedir" || c === "codigo")) {
+        const corpo = await lerCorpo(req, { limite: 4 * 1024 }) ?? {}
+        try {
+          const r = c === "pedir" ? await cloudflare.pedir(corpo) : await cloudflare.codigo(corpo)
+          logar("info", "ponte", `renovação da Cloudflare (${c}): ok`)
+          responder(res, 200, r)
+        } catch (e) {
+          if (!(e instanceof ErroPonte)) throw e
+          logar("aviso", "ponte", `renovação da Cloudflare (${c}): ${e.message}`)
           responder(res, e.status, { erro: e.message })
         }
         return true

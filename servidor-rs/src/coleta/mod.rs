@@ -725,9 +725,13 @@ impl Orquestrador {
             if let Some(n) = nuvem.filter(|_| com_outlook && !sem_ponte) {
                 n.disparar();
             }
-            // `sem_ponte` (rodada da agenda da nuvem): as fontes do PC nem viram pedido nem rodam aqui
-            if let Some(p) = ponte.filter(|_| !sem_ponte) {
-                for f in &do_pc {
+            // `sem_ponte` (rodada da agenda da nuvem): as fontes do PC nem viram pedido nem rodam aqui (a rodada do
+            // PC coleta); as de reserva viram pedido mesmo assim (etapa 10: a rodada do PC não as coleta mais)
+            if let Some(p) = ponte {
+                for f in do_pc
+                    .iter()
+                    .filter(|f| !sem_ponte || crate::ponte::FONTES_RESERVA.contains(*f))
+                {
                     let rotulo = self.def_da_fonte(f).map(|d| d.rotulo).unwrap_or_default();
                     // fila da ponte cheia: a fonte fica de fora desta rodada, o resto segue
                     if let Err(e) = p.enfileirar(f, &rotulo) {

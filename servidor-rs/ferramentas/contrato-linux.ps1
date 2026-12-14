@@ -1,11 +1,11 @@
 # Roda a suite de contrato dentro de um conteiner Linux (Node 24 + Rust).
-# Uso: powershell -File servidor-rs/ferramentas/contrato-linux.ps1 -Servidor rust -Etapa 2
+# Uso: powershell -File servidor-rs/ferramentas/contrato-linux.ps1 -Servidor rust -Etapa 2 (padrão 10 = tudo)
 #      powershell -File servidor-rs/ferramentas/contrato-linux.ps1 -Servidor node -Etapa 9 contrato/casos/algum.test.mjs
 # A pasta do projeto entra no conteiner SOMENTE LEITURA (/host); o script copia o codigo para /repo, dentro do
 # conteiner, e so os volumes nomeados recebem escrita. Nada de Linux (node_modules, target) toca o disco do Windows.
 param(
   [ValidateSet("node", "rust")][string]$Servidor = "node",
-  [int]$Etapa = 9,
+  [int]$Etapa = 10,
   [Parameter(ValueFromRemainingArguments = $true)][string[]]$ArgsVitest
 )
 $ErrorActionPreference = "Stop"

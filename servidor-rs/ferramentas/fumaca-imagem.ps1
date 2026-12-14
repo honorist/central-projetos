@@ -12,6 +12,7 @@
 #   (h) docker stop termina em menos de 10 s com codigo 0
 #   (j) volume com banco e sem importado.json (retentativa depois de um rollback): sai com 1 dizendo como
 #       recuperar (mover central.db* de lado), sem --substituir; o banco fica como estava
+#   (k) a previa do Report: soffice e pdftoppm no PATH e a Calibri cai na Carlito (mesmas medidas)
 #   (i) a imagem nao leva dados, config/central.json, config/marca, .git nem o resto do .gitignore privado (.env,
 #       scripts/_local, *.tgz, _lixeira...): arquivos de isca entram no contexto so durante o build
 param([switch]$SemBuild)
@@ -172,6 +173,10 @@ try {
   $pid1 = docker exec $c1 cat /proc/1/comm
   $fuso = docker exec $c1 date +%z
   Conferir "(d) tini no PID 1 e fuso de Sao Paulo" ($pid1 -eq "tini" -and $fuso -eq "-0300") "PID 1: $pid1; fuso: $fuso"
+
+  # ---------------------------------------------------------------------------------------------- (k)
+  $previa = @(docker exec $c1 bash -c "command -v soffice; command -v pdftoppm; fc-match -f '%{family}' Calibri")
+  Conferir "(k) LibreOffice, pdftoppm e Carlito para a previa" ($previa.Count -eq 3 -and $previa[0] -match "soffice$" -and $previa[1] -match "pdftoppm$" -and $previa[2] -match "Carlito") "$($previa -join '; ')"
 
   # ---------------------------------------------------------------------------------------------- (e)
   Start-Sleep -Seconds 2

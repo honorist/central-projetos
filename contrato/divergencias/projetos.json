@@ -1,0 +1,10 @@
+{
+  "GET /api/projetos/:id/greendocs-desenhos | ponte sem chave": {
+    "motivo": "A prévia do Trazer do GreenDocs passou a rodar na nuvem com o índice das pastas que o PC manda; sem o módulo do GreenDocs no ambiente da suíte, o erro do módulo (com caminho temporário) no lugar da ponte",
+    "etapa": 10,
+    "rust": {
+      "status": 400,
+      "erro": "^ENOENT: no such file or directory, open '.*/greendocs/\\.env'$"
+    }
+  }
+}

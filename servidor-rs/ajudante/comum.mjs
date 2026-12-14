@@ -13,7 +13,8 @@ const lerTudo = async () => {
   return Buffer.concat(partes).toString("utf8")
 }
 
-function classes(e) {
+/** A cadeia de classes do erro (ErroSessaoCloudflare, ErroValidacao...). */
+export function classesDoErro(e) {
   const nomes = []
   for (let p = Object.getPrototypeOf(e ?? {}); p && p !== Object.prototype; p = Object.getPrototypeOf(p)) {
     if (p.constructor?.name) nomes.push(p.constructor.name)
@@ -34,7 +35,7 @@ export async function atender(fazer) {
   try {
     saida = { ok: true, r: (await fazer(JSON.parse(await lerTudo()))) ?? null }
   } catch (e) {
-    saida = { ok: false, erro: String(e?.message ?? e), classes: classes(e) }
+    saida = { ok: false, erro: String(e?.message ?? e), classes: classesDoErro(e) }
   }
   // contar uso nunca derruba a resposta (o .catch do registrar do Node)
   const uso = lerUso ? await lerUso().catch(() => null) : null

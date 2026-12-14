@@ -36,8 +36,8 @@ describe("ids sorteados", () => {
 })
 
 describe("CONTRATO_ETAPA", () => {
-  it("sem a variável roda tudo (etapa 9)", () => {
-    expect(etapaLimite({})).toBe(9)
+  it("sem a variável roda tudo (etapa 10)", () => {
+    expect(etapaLimite({})).toBe(10)
     expect(pularGrupo("sistema", {})).toBe(false)
     expect(requerEtapa(9, {})).toBe(false)
   })
@@ -73,6 +73,6 @@ describe("CONTRATO_ETAPA", () => {
     expect(() => etapaDaRota("GET /api/nao-existe")).toThrow(/não existe em rotas\.json/)
   })
   it("valor inválido volta ao padrão", () => {
-    expect(etapaLimite({ CONTRATO_ETAPA: "abc" })).toBe(9)
+    expect(etapaLimite({ CONTRATO_ETAPA: "abc" })).toBe(10)
   })
 })

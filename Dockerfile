@@ -22,9 +22,13 @@ RUN npm run build
 
 # 3. execução
 FROM node:24-bookworm-slim
+# LibreOffice (só o Impress, sem interface gráfica) e o pdftoppm: a prévia do Report em imagem na nuvem. Fontes:
+# Carlito tem as medidas da Calibri (a fonte do Report), DejaVu cobre o resto. Chromium: Rainbow e a renovação da
+# Cloudflare das demandas.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini tzdata chromium ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+    libreoffice-impress-nogui poppler-utils fonts-crosextra-carlito fonts-dejavu-core \
+ && rm -rf /var/lib/apt/lists/* /usr/share/doc/* /usr/share/man/*
 # sem tzdata e TZ o chrono::Local cai em UTC calado e a agenda roda 3 h fora
 ENV TZ=America/Sao_Paulo CENTRAL_CHROMIUM=/usr/bin/chromium CENTRAL_DIST=/app/dist CENTRAL_FEL_DIST=/app/dist-fel
 # a raiz do app: server/, scripts/, src/regras e servidor-rs/ajudante vêm do repositório (dist-fel entra se existir)

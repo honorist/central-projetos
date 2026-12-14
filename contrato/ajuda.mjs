@@ -6,12 +6,12 @@ import { conferir } from "./comparar.mjs"
 const ROTAS = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "rotas.json"), "utf8"))
 
 /**
- * Etapa até a qual a suíte roda (CONTRATO_ETAPA, padrão 9 = tudo). Um servidor Rust ainda na etapa 5 roda a suíte com
+ * Etapa até a qual a suíte roda (CONTRATO_ETAPA, padrão 10 = tudo). Um servidor Rust ainda na etapa 5 roda a suíte com
  * CONTRATO_ETAPA=5: os grupos das etapas seguintes e os casos que dependem de rota de etapa posterior ficam de fora.
  */
 export const etapaLimite = (env = process.env) => {
   const n = Number(env.CONTRATO_ETAPA)
-  return Number.isInteger(n) && n >= 1 ? n : 9
+  return Number.isInteger(n) && n >= 1 ? n : 10
 }
 
 /** Etapa de um grupo de rotas.json (a menor, se o grupo tivesse mais de uma). */

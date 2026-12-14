@@ -5,7 +5,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
-import { FONTES_PONTE, LIMITE_PEDIDOS_VIVOS, PC_PAROU, PRAZO_PEDIDO_MS, PRAZO_PEGAR_MS, RESPOSTA_GRANDE, SEM_CONEXAO_PC, criarPonte, ehDaPonte, fonteDaTarefa } from "./ponte.mjs"
+import { ACOES_PONTE, FONTES_PONTE, FONTES_RESERVA, LIMITE_PEDIDOS_VIVOS, PC_PAROU, PRAZO_PEDIDO_MS, PRAZO_PEGAR_MS, RESPOSTA_GRANDE, SEM_CONEXAO_PC, criarPonte, ehDaPonte, fonteDaTarefa } from "./ponte.mjs"
 
 const pastas = () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "central-ponte-"))
@@ -31,8 +31,12 @@ const diaLocal = (dias = 0) => { const d = new Date(Date.now() + dias * 86400000
 const espera = ms => new Promise(r => setTimeout(r, ms))
 
 describe("fontes que vão pela ponte", () => {
-  it("SAP e as partes dele, Outlook e demandas; as outras rodam na nuvem", () => {
-    expect(FONTES_PONTE).toEqual(["sap", "outlook", "demandas", "cronogramas", "arquivos"])
+  it("SAP e as partes dele, Outlook e demandas (reserva); as outras rodam na nuvem", () => {
+    expect(FONTES_PONTE).toEqual(["sap", "outlook", "cronogramas", "arquivos"])
+    expect(FONTES_RESERVA).toEqual(["demandas"])
+    // prévia, termo e arquivo do GreenDocs e a validação do Zeev saíram do PC (14/12/2026)
+    for (const a of ["greendocs:previa", "greendocs:termo", "greendocs:arquivo", "zeev:validar", "zeev:visita-validar"]) expect(ACOES_PONTE).not.toContain(a)
+    for (const a of ["demandas:criar", "greendocs:baixar", "zeev:preencher", "zeev:visita-preencher", "sap:abrir"]) expect(ACOES_PONTE).toContain(a)
     for (const t of ["sap", "sap-rcs", "sap-budget", "sap-projeto:p_1", "rc:1012345678", "pedido:4500000001", "outlook", "demandas"]) expect(ehDaPonte(t), t).toBe(true)
     for (const t of ["greendocs", "alocados", "engv10", "status", "gd-projeto:p_1", "rainbow-contrato:4699990001", "rainbow-consulta:0123456789ab", "tudo", "web", "rapido", "sap-rodada", "", undefined]) expect(ehDaPonte(t), String(t)).toBe(false)
     expect(fonteDaTarefa("sap-rcs")).toBe("sap")
@@ -461,13 +465,13 @@ describe("ações com dados e resposta (demanda pela nuvem, 02/12/2026)", () => 
 describe("resposta grande de uma ação (02/12/2026: prévia do GreenDocs com 419 KB dava HTTP 413)", () => {
   it("meio MB passa; acima de 8 MB vira erro na hora, sem a tela esperar até o fim", async () => {
     const ponte = nova()
-    const { id } = ponte.pedirAcao("greendocs:previa", { projeto: { id: "p_1", pasta: "P" } })
+    const { id } = ponte.pedirAcao("demandas:detalhe", { codigo: "D-1" })
     ponte.proximo([])
     const itens = Array.from({ length: 1200 }, (_, i) => ({ item: `324-113-${i}`, titulo: "x".repeat(300) }))
     ponte.concluir(id, { ok: true, resultado: { itens } })
     expect((await ponte.aguardar(id, 1000, 5)).resultado.itens).toHaveLength(1200)
 
-    const b = ponte.pedirAcao("greendocs:previa", { projeto: { id: "p_1", pasta: "P" } })
+    const b = ponte.pedirAcao("demandas:detalhe", { codigo: "D-1" })
     ponte.proximo([])
     ponte.concluir(b.id, { ok: true, resultado: { texto: "y".repeat(9 * 1024 * 1024) } })
     expect(await ponte.aguardar(b.id, 1000, 5)).toEqual({ situacao: "erro", erro: RESPOSTA_GRANDE })

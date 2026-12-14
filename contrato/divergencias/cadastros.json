@@ -1,0 +1,12 @@
+{
+  "POST /api/visitas/:id/zeev | validar com a ponte sem chave": {
+    "motivo": "A validação do pedido de visita no Zeev passou a rodar na nuvem; sem o MCP do Zeev nesta Central, a mensagem fixa no lugar da ponte",
+    "etapa": 10,
+    "rust": {
+      "status": 500,
+      "corpo": {
+        "erro": "O código do MCP do Zeev não está nesta Central: falta o preencher.mjs na pasta do MCP (ZEEV_MCP_DIR)"
+      }
+    }
+  }
+}

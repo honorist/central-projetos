@@ -1,6 +1,7 @@
 //! Ponte PC e nuvem, lado da nuvem (porte de `criarPonte` de server/ponte.mjs). As fontes que só rodam no PC (SAP
-//! GUI, Outlook, demandas, cronogramas e arquivos) viram um pedido numa fila em disco (`ponte-fila.json` em
-//! `CENTRAL_LOCAL`); a Central do PC pega o pedido, roda a coleta de sempre e manda o ultimo.json da fonte para cá,
+//! GUI, Outlook, cronogramas, arquivos e, de reserva, as demandas) viram um pedido numa fila em disco
+//! (`ponte-fila.json` em `CENTRAL_LOCAL`); a Central do PC pega o pedido, roda a coleta de sempre e manda o
+//! ultimo.json da fonte para cá,
 //! que grava pelos mesmos [`Snapshots`] do gravar-snapshot.
 //!
 //! A chave é gerada aqui pelo master e mostrada uma vez; no disco (`ponte-chave.json`) fica só o sha256 dela, nunca
@@ -12,6 +13,8 @@
 //! gravações da fila e das falhas vão, na ordem em que aconteceram, para uma tarefa só, que grava uma de cada vez.
 
 pub mod campainha;
+pub mod cloudflare;
+pub mod demandas_nuvem;
 pub mod limite;
 pub mod rotas;
 #[cfg(test)]
@@ -44,23 +47,23 @@ pub use crate::limite::Relogio;
 /// Toca a campainha no endereço dado (`<ntfy>/<tópico>`); o erro só vai ao log.
 pub type Tocar = Arc<dyn Fn(String) -> Futuro<Result<(), String>> + Send + Sync>;
 
-/// Fontes que vão pela ponte: as que não rodam fora do Windows ou dependem do PC. Zeev e Rainbow rodam direto na
-/// nuvem. Cronogramas: a pasta da carteira só abre na rede interna; arquivos: a lista sai do OneDrive do PC.
-pub const FONTES_PONTE: [&str; 5] = ["sap", "outlook", "demandas", "cronogramas", "arquivos"];
-/// Ações que a nuvem pede ao PC com dados e resposta (o sistema de demandas, o GreenDocs, o Zeev e o SAP só abrem
-/// no PC). A nuvem manda os campos, o PC faz pelo código de sempre e devolve o resultado.
-pub const ACOES_PONTE: [&str; 13] = [
+/// Fontes que vão pela ponte: as que não rodam fora do Windows ou dependem do PC. Zeev, Rainbow e GreenDocs rodam
+/// direto na nuvem. SAP: o SAP GUI; Outlook: o do PC até a tarefa do Outlook na nuvem assumir; cronogramas: a
+/// pasta da carteira só abre na rede interna; arquivos: a lista sai do OneDrive do PC.
+pub const FONTES_PONTE: [&str; 4] = ["sap", "outlook", "cronogramas", "arquivos"];
+/// Fontes que a nuvem coleta sozinha quando pode, com o PC de reserva (etapa 10): as demandas vão ao PC enquanto
+/// a nuvem não tem o cliente do MCP ou a sessão da Cloudflare em dia ([`demandas_nuvem::pronta`]).
+pub const FONTES_RESERVA: [&str; 1] = ["demandas"];
+/// Ações que a nuvem pede ao PC com dados e resposta. A nuvem manda os campos, o PC faz pelo código de sempre e
+/// devolve o resultado. Demandas: só a reserva (sem a sessão na nuvem); GreenDocs: baixar para a pasta do OneDrive;
+/// Zeev: preencher abre o Chrome visível no PC (validar roda na nuvem); SAP: abrir no SAP GUI.
+pub const ACOES_PONTE: [&str; 8] = [
     "demandas:sessao",
     "demandas:criar",
     "demandas:detalhe",
     "demandas:editar",
-    "greendocs:previa",
     "greendocs:baixar",
-    "greendocs:termo",
-    "greendocs:arquivo",
-    "zeev:validar",
     "zeev:preencher",
-    "zeev:visita-validar",
     "zeev:visita-preencher",
     "sap:abrir",
 ];
@@ -102,9 +105,15 @@ pub fn eh_acao(tarefa: &str) -> bool {
     ACOES_PONTE.contains(&tarefa)
 }
 
-/// A tarefa vai pela ponte? (SAP e as partes dele, e as outras fontes do PC; nunca uma rodada.)
+/// A tarefa vai pela ponte? (SAP e as partes dele, e as outras fontes do PC, as de reserva também; nunca uma
+/// rodada.)
 pub fn eh_da_ponte(tarefa: &str) -> bool {
-    !eh_rodada(tarefa) && (eh_sap(tarefa) || FONTES_PONTE.contains(&tarefa))
+    !eh_rodada(tarefa) && (eh_sap(tarefa) || eh_fonte_da_ponte(tarefa))
+}
+
+/// Fonte cujo snapshot o PC pode mandar: as do PC e as de reserva.
+pub fn eh_fonte_da_ponte(fonte: &str) -> bool {
+    FONTES_PONTE.contains(&fonte) || FONTES_RESERVA.contains(&fonte)
 }
 
 /// Erro com o status HTTP que a rota devolve.
@@ -490,9 +499,26 @@ impl Ponte {
         iguais_tempo_constante(&meu, &hash)
     }
 
-    /// Na nuvem, a tarefa vai para o PC? Só com a chave gerada (sem ela, nada muda: roda onde está).
+    /// Na nuvem, a tarefa vai para o PC? Só com a chave gerada (sem ela, nada muda: roda onde está). As fontes de
+    /// reserva só vão enquanto a nuvem não atende sozinha.
     pub fn desviar(&self, tarefa: &str) -> bool {
-        self.tem_chave() && eh_da_ponte(tarefa)
+        self.tem_chave()
+            && eh_da_ponte(tarefa)
+            && !(FONTES_RESERVA.contains(&tarefa) && self.demandas_na_nuvem())
+    }
+
+    /// As demandas rodam na nuvem agora? (cliente do MCP no volume e a sessão da Cloudflare em dia.)
+    pub fn demandas_na_nuvem(&self) -> bool {
+        self.pasta_local()
+            .is_some_and(|l| demandas_nuvem::pronta(&l, (self.agora)()))
+    }
+
+    /// A pasta de `CENTRAL_LOCAL` (a da fila).
+    pub fn pasta_local(&self) -> Option<std::path::PathBuf> {
+        self.local
+            .caminho(ARQ_FILA)
+            .ok()
+            .and_then(|c| c.parent().map(Path::to_path_buf))
     }
 
     /// Pedido novo; se a mesma tarefa já está pendente ou rodando no PC, devolve esse (dois cliques = um pedido).
@@ -1015,7 +1041,7 @@ impl Ponte {
         do_pc: bool,
     ) -> Result<Value, ErroPonte> {
         let ruim = |m: &str| ErroPonte::novo(StatusCode::BAD_REQUEST, m);
-        if !FONTES_PONTE.contains(&fonte) {
+        if !eh_fonte_da_ponte(fonte) {
             return Err(ErroPonte::novo(
                 StatusCode::NOT_FOUND,
                 "Fonte fora da ponte",

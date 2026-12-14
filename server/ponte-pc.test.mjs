@@ -409,7 +409,7 @@ describe("ação da nuvem com dados (demanda, 02/12/2026)", () => {
 
 describe("a nuvem recusa a resposta da ação (02/12/2026: HTTP 413 e a tela esperando até o fim)", () => {
   it("o PC avisa o erro logo em seguida, com a resposta pequena", async () => {
-    const rede = redeFalsa({ pedidos: [{ id: "abcdef0123456789", tarefa: "greendocs:previa", carga: { projeto: { id: "p_1", pasta: "P" } } }] })
+    const rede = redeFalsa({ pedidos: [{ id: "abcdef0123456789", tarefa: "demandas:detalhe", carga: { codigo: "D-1" } }] })
     const fetchOriginal = rede.fetch
     let posts = 0
     const fetch = async (url, op = {}) => {

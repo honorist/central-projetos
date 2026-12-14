@@ -165,6 +165,36 @@ async fn chave_so_o_hash_no_disco_e_a_anterior_deixa_de_valer() {
 }
 
 #[tokio::test]
+async fn demandas_vao_ao_pc_so_de_reserva() {
+    // etapa 10: sem o cliente do MCP e a sessão em dia na nuvem, as demandas vão ao PC; com eles, ficam aqui
+    let (t, _, _) = T::com_chave().await;
+    assert!(t.ponte.desviar("demandas") && t.ponte.desviar("outlook"));
+    if std::env::var_os("DEMANDAS_MCP_DIR").is_some() {
+        return;
+    }
+    let local = t.raiz.join("local");
+    let mcp = local.join("mcp-demandas");
+    std::fs::create_dir_all(&mcp).unwrap();
+    for a in demandas_nuvem::ARQUIVOS_CLIENTE {
+        std::fs::write(mcp.join(a), "").unwrap();
+    }
+    let agora = chrono::Utc::now();
+    let iso = |d: chrono::DateTime<chrono::Utc>| d.to_rfc3339();
+    let marca =
+        json!({ "renovadaEm": iso(agora), "sessaoAte": iso(agora + chrono::Duration::hours(20)) });
+    std::fs::write(local.join(demandas_nuvem::ARQ_MARCA), marca.to_string()).unwrap();
+    assert!(t.ponte.demandas_na_nuvem());
+    assert!(!t.ponte.desviar("demandas") && t.ponte.desviar("outlook"));
+    // a nuvem levou "vencida": volta ao PC até a próxima renovação
+    let mut m = marca.clone();
+    m["vencidaEm"] = json!(iso(agora + chrono::Duration::seconds(1)));
+    std::fs::write(local.join(demandas_nuvem::ARQ_MARCA), m.to_string()).unwrap();
+    assert!(t.ponte.desviar("demandas"));
+    // o snapshot das demandas que o PC manda continua aceito (fonte de reserva)
+    assert!(eh_fonte_da_ponte("demandas") && !eh_fonte_da_ponte("zeev"));
+}
+
+#[tokio::test]
 async fn pendente_sem_pc_em_60s_vira_sem_conexao() {
     let (t, _, _) = T::com_chave().await;
     t.ponte.enfileirar("outlook", "Outlook").unwrap();

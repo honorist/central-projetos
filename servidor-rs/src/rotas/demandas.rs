@@ -8,9 +8,11 @@
 //!   POST /api/demandas/demandas/:id/melhorar   sugestão do Claude para a descrição (não grava; ajudante `demandas`)
 //!   GET/PUT /api/demandas/vinculos             vínculo demanda -> projeto (`demandas-vinculos.json`)
 //!
-//! O MCP e a sessão da Cloudflare só existem no PC do trabalho: sessão, criar, detalhe e editar vão sempre pela ponte
-//! (no PC, sem a ponte da nuvem, respondem que a ponte não está configurada). Todo erro é 400 com a mensagem, como o
-//! `catch` do Node, até o do JSON do corpo e o da ponte. O que nenhuma rota atende segue para as coleções.
+//! Sessão, criar, detalhe e editar (etapa 10): com o cliente do MCP no volume e a sessão da Cloudflare em dia
+//! ([`crate::ponte::demandas_nuvem`]), rodam na própria nuvem pelo ajudante `demandas`; sem isso, ou se a nuvem leva
+//! "sessão vencida" no meio, vão ao PC pela ponte como antes (no PC, sem a ponte da nuvem, respondem que a ponte não
+//! está configurada). Todo erro é 400 com a mensagem, como o `catch` do Node, até o do JSON do corpo e o da ponte.
+//! O que nenhuma rota atende segue para as coleções.
 
 use std::time::Duration;
 
@@ -22,6 +24,7 @@ use axum::Router;
 use serde_json::{json, Map, Value};
 
 use crate::acesso::Usuario;
+use crate::ajudante;
 use crate::app::Estado;
 use crate::arquivos::{Arquivos, Formato};
 use crate::auditoria::{self, campo, detalhe};
@@ -41,6 +44,10 @@ const ENTRAR_NO_PC: &str =
     "O login da Cloudflare abre uma janela no PC: use \"Entrar\" na Central do PC do trabalho";
 const ESCREVA: &str = "Escreva ao menos o título ou um rascunho da descrição.";
 const SEM_ID: &str = "Vínculo sem o id da demanda.";
+/// O ajudante na nuvem: o mesmo prazo que a nuvem espera o PC.
+const PRAZO_NA_NUVEM: Duration = ESPERA_ACAO;
+/// A classe do erro de sessão do cliente do MCP (a cadeia de classes que o ajudante devolve).
+const ERRO_SESSAO: &str = "ErroSessaoCloudflare";
 /// O Claude tem até 300 s no Node (`perguntarTarefa("demandas", ..., 300000)`); o ajudante, 30 s a mais, para a
 /// mensagem do Node chegar antes.
 const PRAZO_MELHORAR: Duration = Duration::from_secs(330);
@@ -76,7 +83,7 @@ async fn atender(State(estado): State<Estado>, eu: Usuario, req: Request) -> Res
         ("sessao", &Method::GET) => sessao(&estado).await,
         ("demandas", &Method::POST) if c.is_empty() => criar(&estado, &eu, req).await,
         ("demandas", &Method::GET) if !c.is_empty() && !melhorar => {
-            pc(&estado, "demandas:detalhe", json!({ "codigo": c })).await
+            sistema(&estado, "demandas:detalhe", json!({ "codigo": c })).await
         }
         ("demandas", &Method::POST) if !c.is_empty() && melhorar => {
             melhorar_descricao(&estado, req).await
@@ -126,6 +133,60 @@ async fn pc(estado: &Estado, tarefa: &str, carga: Value) -> Result<Value, Erro> 
         .map_err(recusa)
 }
 
+/// Uma demanda criada ou editada por vez na nuvem: cada pedido é um processo do ajudante, e a trava de "já está sendo
+/// criada" do Node vive no processo. Em fila, o segundo clique acha a primeira e responde "duplicada".
+fn trava_de_gravacao() -> &'static tokio::sync::Mutex<()> {
+    static T: std::sync::OnceLock<tokio::sync::Mutex<()>> = std::sync::OnceLock::new();
+    T.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
+/// O pedido do ajudante `demandas` para a ação da ponte: `{ acao, dados, campos?, codigo? }`.
+fn pedido_na_nuvem(estado: &Estado, tarefa: &str, carga: &Value) -> Value {
+    let acao = tarefa.trim_start_matches("demandas:");
+    let mut p = json!({ "acao": acao, "dados": estado.dados });
+    match acao {
+        "criar" => p["campos"] = carga.clone(),
+        "detalhe" => p["codigo"] = carga.get("codigo").cloned().unwrap_or(Value::Null),
+        "editar" => {
+            let mut campos = espalhar(Some(carga));
+            p["codigo"] = campos.remove("codigo").unwrap_or(Value::Null);
+            p["campos"] = Value::Object(campos);
+        }
+        _ => {}
+    }
+    p
+}
+
+/// Sessão, criar, detalhe e editar: na nuvem quando ela atende sozinha; senão (ou com a sessão vencida no meio, e
+/// a chave da ponte gerada) pelo PC.
+async fn sistema(estado: &Estado, tarefa: &str, carga: Value) -> Result<Value, Erro> {
+    let Some(ponte) = estado.ponte.as_deref().filter(|p| p.demandas_na_nuvem()) else {
+        return pc(estado, tarefa, carga).await;
+    };
+    let pedido = pedido_na_nuvem(estado, tarefa, &carga);
+    let grava = matches!(tarefa, "demandas:criar" | "demandas:editar");
+    let _vez = if grava {
+        Some(trava_de_gravacao().lock().await)
+    } else {
+        None
+    };
+    match ajudante::rodar("demandas", &pedido, PRAZO_NA_NUVEM).await {
+        // a sessão conferida e vencida: o ajudante já marcou; o PC confere a dele
+        Ok(r)
+            if tarefa == "demandas:sessao"
+                && r.get("cloudflare").and_then(Value::as_str) != Some("ok")
+                && ponte.tem_chave() =>
+        {
+            pc(estado, tarefa, carga).await
+        }
+        Ok(r) => Ok(r),
+        Err(f) if f.classes.iter().any(|c| c == ERRO_SESSAO) && ponte.tem_chave() => {
+            pc(estado, tarefa, carga).await
+        }
+        Err(f) => Err(recusa(f.mensagem)),
+    }
+}
+
 /// `r.campo` do JS: nulo ou ausente lança o TypeError do Node.
 fn propriedade<'a>(r: &'a Value, k: &str) -> Result<Option<&'a Value>, Erro> {
     match r {
@@ -139,7 +200,7 @@ fn propriedade<'a>(r: &'a Value, k: &str) -> Result<Option<&'a Value>, Erro> {
 
 /// `{ ...(await demandas.sessao()), janelaAberta: false }` (na nuvem nenhuma janela abre aqui).
 async fn sessao(estado: &Estado) -> Result<Value, Erro> {
-    let r = pc(estado, "demandas:sessao", json!({})).await?;
+    let r = sistema(estado, "demandas:sessao", json!({})).await?;
     let mut m = espalhar(Some(&r));
     m.insert("janelaAberta".into(), Value::Bool(false));
     Ok(Value::Object(js::ordem_de_chaves(m)))
@@ -151,7 +212,7 @@ async fn criar(estado: &Estado, eu: &Usuario, req: Request) -> Result<Value, Err
         Value::Null => json!({}),
         v => v,
     };
-    let r = pc(estado, "demandas:criar", campos).await?;
+    let r = sistema(estado, "demandas:criar", campos).await?;
     if js::verdadeiro(propriedade(&r, "criada")?) {
         let demanda = r.get("demanda").cloned().unwrap_or(Value::Null);
         estado
@@ -175,7 +236,7 @@ async fn editar(estado: &Estado, eu: &Usuario, codigo: &str, req: Request) -> Re
     let campos = corpo(req).await?;
     let mut carga = espalhar(Some(&campos));
     carga.insert("codigo".into(), json!(codigo));
-    let r = pc(estado, "demandas:editar", Value::Object(carga)).await?;
+    let r = sistema(estado, "demandas:editar", Value::Object(carga)).await?;
     if js::verdadeiro(propriedade(&r, "editada")?) {
         let nomes: Vec<Value> = match r.get("mudancas") {
             Some(Value::Array(l)) => l

@@ -5,16 +5,16 @@
 //   { acao: "padroes-chaves" }                                -> as chaves do processos/rc-capex.json do MCP
 //   { acao: "gerar", dados, projeto, corpo, padroes }         -> { rc, textos, motorTexto, avisoTexto? }
 //   { acao: "conferir", projeto, pep, rc }                    -> { total } (o total da auditoria do preencher)
-//   { acao: "validar" | "preencher", rc }                     -> { resultado, etapa } (só no PC, fora da nuvem)
+//   { acao: "validar" | "preencher", rc }                     -> { resultado, etapa } (validar também na nuvem; preencher
+//                                                                só no PC, que abre o Chrome visível)
 // `padroes` é o que o Rust leu (`{ ok }`) ou o erro da leitura (`{ erro, sintaxe }`), lançado só quando a montagem
 // da RC pede os padrões, como no Node. O "acabou de abrir" do preencher fica no Rust, que vive entre um pedido e
 // outro; por isso a etapa que o MCP devolveu volta junto.
 
-import path from "node:path"
-import { pathToFileURL } from "node:url"
 import { obterConfig, primeiroNome } from "../../server/config.mjs"
 import { atender } from "./comum.mjs"
 import { desviarUso } from "./uso-ia.mjs"
+import { importarMcpZeev } from "./zeev-mcp.mjs"
 
 const consultor = () => primeiroNome(obterConfig().pessoas.eu)
 
@@ -50,10 +50,7 @@ await atender(async p => {
     const { criarZeevCompra } = await import("../../server/zeev-compra.mjs")
     let etapa
     // o mesmo endereço do importarPadrao de server/zeev-compra.mjs, guardando a etapa da resposta do MCP
-    const importarMcp = async () => {
-      const mcp = await import(pathToFileURL(path.join(process.env.ZEEV_MCP_DIR ?? obterConfig().mcps.zeev, "preencher.mjs")).href)
-      return { prepararOuPreencher: async args => { const r = await mcp.prepararOuPreencher(args); etapa = r?.etapa; return r } }
-    }
+    const importarMcp = importarMcpZeev(e => { etapa = e })
     const zeev = criarZeevCompra({ importarMcp, consultor: consultor() })
     const resultado = await zeev[p.acao](p.rc)
     return { resultado, etapa: etapa ?? null }

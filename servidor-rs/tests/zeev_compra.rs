@@ -28,6 +28,8 @@ const CHAVE_PC: &str = "chave-inventada-do-pc-de-teste-0123456789ab";
 const SEM_PERMISSAO: &str = "Seu usuário não monta compras no Zeev";
 const SEM_CHAVE: &str =
     "A ponte com o PC não está configurada: a compra no Zeev só abre pela Central do PC do trabalho";
+/// `SEM_MCP_ZEEV` de servidor-rs/ajudante/zeev-mcp.mjs: a validação na nuvem sem o MCP do Zeev no volume.
+const SEM_MCP_ZEEV: &str = "O código do MCP do Zeev não está nesta Central: falta o preencher.mjs na pasta do MCP (ZEEV_MCP_DIR)";
 const PEP: &str = "999-X.00.0.00001.000.04";
 const DATAS: &str =
     r#"{"data_remessa":"01/03/2026","inicio_servico":"02/03/2026","termino_servico":"30/05/2026"}"#;
@@ -561,15 +563,16 @@ fn gerar_sem_ia_usa_texto_modelo() {
 }
 
 #[test]
-fn validar_sem_chave_500() {
+fn validar_sem_mcp_e_preencher_sem_chave_500() {
     let s = subir([("master", false), ("leitor", false)], false);
     plantar_padroes(&s);
     let rc = rc_montada(&s);
-    for acao in ["validar", "preencher"] {
+    // etapa 10: validar roda na nuvem pelo ajudante (aqui sem o MCP do Zeev: a mensagem fixa); preencher vai ao PC
+    for (acao, erro) in [("validar", SEM_MCP_ZEEV), ("preencher", SEM_CHAVE)] {
         let url = format!("/api/zeev/compra/{acao}"); // texto
         assert_eq!(
             um(&s, "POST", &url, &pedido_de(&rc)),
-            (500, json!({ "erro": SEM_CHAVE })),
+            (500, json!({ "erro": erro })),
             "{acao}"
         );
         // a conferência vem antes da ponte

@@ -5,6 +5,8 @@
 // Só no PC (a pasta "01 - Projetos" existe aqui):
 //   { acao: "arquivos" | "pasta" | "novidades" | "sharepoint" | "status-onedrive" | "conteudo" | "abrir", pasta, ... }
 //   { acao: "greendocs-previa" | "greendocs-baixar", projeto, docIds?, dados } -> criarDesenhosGreendocs de sempre
+// Na nuvem (14/12/2026): { acao: "greendocs-previa", projeto, dados, indice } -> a prévia pelo índice das pastas que o PC
+// manda (snapshot arquivos), no lugar da pasta do OneDrive
 
 import { spawn } from "node:child_process"
 import fs from "node:fs/promises"
@@ -81,7 +83,7 @@ await atender(async p => {
       return { ok: true, alvo }
     }
     case "greendocs-previa":
-      return (await greendocs(p)).previa(p.projeto)
+      return (await greendocs(p)).previa(p.projeto, "indice" in p ? { indice: p.indice } : {})
     case "greendocs-baixar":
       return (await greendocs(p)).baixar(p.projeto, p.docIds)
     default:

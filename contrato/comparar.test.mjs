@@ -3,7 +3,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { conferir, normalizar } from "./comparar.mjs"
+import { conferir, normalizar, PASTA_DIVERGENCIAS } from "./comparar.mjs"
 
 describe("normalizar", () => {
   it("troca ids por marcadores ordinais e datas com hora, recursivamente", () => {
@@ -102,5 +102,50 @@ describe("conferir", () => {
     expect(() => conferir(grupo, "b", { status: 200, corpo: { id: "zz", nome: "Y", criadoEm: "2027-01-01T00:00:00Z" } })).toThrow()
     expect(() => conferir(grupo, "b", { status: 500, corpo: { id: "zz", nome: "X", criadoEm: "2027-01-01T00:00:00Z" } })).toThrow()
     expect(() => conferir(grupo, "c", { status: 200, corpo: {} })).toThrow(`sem referência: ${grupo}/c`)
+  })
+})
+
+describe("divergência aprovada (etapa 10)", () => {
+  const grupo = `teste-div-${process.pid}`
+  const ref = path.join(import.meta.dirname, "referencias", `${grupo}.json`)
+  const div = path.join(PASTA_DIVERGENCIAS, `${grupo}.json`)
+  const servidorAntes = process.env.CENTRAL_SERVIDOR
+
+  afterEach(() => {
+    if (servidorAntes === undefined) delete process.env.CENTRAL_SERVIDOR
+    else process.env.CENTRAL_SERVIDOR = servidorAntes
+    fs.rmSync(ref, { force: true })
+    fs.rmSync(div, { force: true })
+  })
+
+  it("contra o Rust vale a divergência; contra o Node, a referência", () => {
+    fs.writeFileSync(ref, JSON.stringify({ c: { status: 500, corpo: { erro: "pelo PC" } }, d: { status: 400, corpo: { erro: "pelo PC" } } }))
+    fs.mkdirSync(PASTA_DIVERGENCIAS, { recursive: true })
+    fs.writeFileSync(div, JSON.stringify({
+      c: { motivo: "roda na nuvem", etapa: 10, rust: { status: 500, corpo: { erro: "na nuvem" } } },
+      d: { motivo: "caminho temporário no texto", etapa: 10, rust: { status: 400, erro: "^ENOENT: .*\\.env'$" } },
+    }))
+    process.env.CENTRAL_SERVIDOR = "rust"
+    conferir(grupo, "c", { status: 500, corpo: { erro: "na nuvem" } })
+    expect(() => conferir(grupo, "c", { status: 500, corpo: { erro: "pelo PC" } })).toThrow()
+    conferir(grupo, "d", { status: 400, corpo: { erro: "ENOENT: no such file, open '/tmp/x/.env'" } })
+    expect(() => conferir(grupo, "d", { status: 500, corpo: { erro: "ENOENT: no such file, open '/tmp/x/.env'" } })).toThrow()
+    process.env.CENTRAL_SERVIDOR = "node"
+    conferir(grupo, "c", { status: 500, corpo: { erro: "pelo PC" } })
+    expect(() => conferir(grupo, "c", { status: 500, corpo: { erro: "na nuvem" } })).toThrow()
+  })
+
+  it("toda divergência gravada tem motivo, etapa e a referência do Node", () => {
+    if (!fs.existsSync(PASTA_DIVERGENCIAS)) return
+    for (const arq of fs.readdirSync(PASTA_DIVERGENCIAS).filter(a => a.endsWith(".json") && !a.startsWith("teste-"))) {
+      const grupoDiv = arq.slice(0, -5)
+      const refs = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "referencias", arq), "utf8"))
+      for (const [nome, d] of Object.entries(JSON.parse(fs.readFileSync(path.join(PASTA_DIVERGENCIAS, arq), "utf8")))) {
+        expect(typeof d.motivo === "string" && d.motivo.length > 10, `${grupoDiv}/${nome}: motivo`).toBe(true)
+        expect(Number.isInteger(d.etapa), `${grupoDiv}/${nome}: etapa`).toBe(true)
+        expect(Number.isInteger(d.rust?.status) && (d.rust.corpo !== undefined || typeof d.rust.erro === "string"), `${grupoDiv}/${nome}: rust`).toBe(true)
+        expect(Object.hasOwn(refs, nome), `${grupoDiv}/${nome}: sem a referência do Node`).toBe(true)
+      }
+    }
   })
 })

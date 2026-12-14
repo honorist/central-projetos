@@ -8,11 +8,48 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import { gravarBaixados, lerBaixados } from "./baixados.mjs"
-import { marcarNaPasta, nomesNaPasta } from "./conferir-pasta.mjs"
+import { marcarNaPasta, nomesNaPasta, normalizarNome } from "./conferir-pasta.mjs"
+import { pastaNoIndice } from "./arquivos-indice.mjs"
 import { caminhoPasta } from "./ata-implantacao.mjs"
 import { caminhoNoProjeto, moverParaSuperados, salvarNaPasta, subpastaComNome, subpastaPadrao } from "./arquivos-projeto.mjs"
 
 const PASTA_05 = ["05", "05 – Desenhos e Projetos"]
+const semAcentoMin = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
+const limparNome = nome => String(nome ?? "").replace(/[<>:"/\\|?*\x00-\x1f]+/g, "-").trim() || "Sem disciplina"
+
+/** A pasta do projeto lida do disco (PC): a subpasta 05, a da disciplina (existe ou seria criada) e os nomes. */
+function vistaDoDisco(p) {
+  return {
+    separador: path.sep,
+    sub05: () => subpastaPadrao(p.pasta, ...PASTA_05, { criar: false }),
+    async subpasta(sub05, d) {
+      const rel = await subpastaComNome(p.pasta, sub05, d, { criar: false }).catch(() => path.join(sub05, d))
+      let existe = false
+      try { existe = (await fs.stat(caminhoNoProjeto(p.pasta, rel))).isDirectory() } catch { /* pasta nova */ }
+      return { rel, existe }
+    },
+    nomes: () => nomesNaPasta(caminhoPasta(p.pasta)),
+  }
+}
+
+/**
+ * A mesma vista pelo índice da pasta que o PC manda (nuvem, 14/12/2026): { dirs, arquivos } com caminhos em "\\".
+ * Casa a subpasta como no disco: a 05 pelo número, a da disciplina sem diferenciar acento e maiúscula.
+ */
+export function vistaDoIndice(entrada) {
+  const dirs = Array.isArray(entrada?.dirs) ? entrada.dirs : []
+  const filhas = pai => dirs.filter(d => d.startsWith(`${pai}\\`) && !d.slice(pai.length + 1).includes("\\"))
+  return {
+    separador: "\\",
+    sub05: () => dirs.find(d => !d.includes("\\") && new RegExp(`^${PASTA_05[0]}\\s*[–-]`).test(d)) ?? PASTA_05[1],
+    subpasta(sub05, d) {
+      const limpo = limparNome(d)
+      const achada = filhas(sub05).find(x => semAcentoMin(x.slice(sub05.length + 1)) === semAcentoMin(limpo))
+      return achada ? { rel: achada, existe: true } : { rel: `${sub05}\\${limpo}`, existe: false }
+    },
+    nomes: () => (Array.isArray(entrada?.arquivos) ? entrada.arquivos : []).map(a => normalizarNome(String(a?.[0] ?? "").split("\\").at(-1))),
+  }
+}
 
 /**
  * O que já foi baixado precisa voltar? Revisão diferente, ou a mesma revisão que foi baixada em andamento e agora
@@ -35,21 +72,23 @@ export function criarDesenhosGreendocs({ dados, entrar, agora = () => new Date()
   /** Andamento do último download do projeto: { situacao: "rodando" | "ok" | "erro", feitos, falhas, total, inicio, fim?, erro? } ou null. */
   const andamento = p => andamentos.get(p.id) ?? null
   /** entrar(): devolve o módulo do GreenDocs já logado (com a senha do cofre). */
-  async function previa(p) {
+  /**
+   * indice (nuvem): o snapshot das pastas que o PC manda; a pasta do OneDrive não existe lá. Sem indice, o disco do PC.
+   */
+  async function previa(p, { indice } = {}) {
+    const vista = indice === undefined ? vistaDoDisco(p) : vistaDoIndice(pastaNoIndice(indice, p.pasta))
     const gd = await entrar()
     const itens = await gd.liberadosDoProjeto(p, { todasEtapas: true })
     const reg = await lerBaixados(dados)
     // onde cada um vai cair, sem criar nada: a subpasta da disciplina que já existe (sem diferenciar acento) ou a nova
-    const sub05 = await subpastaPadrao(p.pasta, ...PASTA_05, { criar: false })
+    const sub05 = await vista.sub05()
     const destinos = new Map()
     for (const d of new Set(itens.map(i => i.disciplina || "Sem disciplina"))) {
-      const rel = await subpastaComNome(p.pasta, sub05, d, { criar: false }).catch(() => path.join(sub05, d))
-      let existe = false
-      try { existe = (await fs.stat(caminhoNoProjeto(p.pasta, rel))).isDirectory() } catch { /* pasta nova */ }
-      destinos.set(d, { destino: rel.split(path.sep).join(" › "), pastaNova: !existe })
+      const { rel, existe } = await vista.subpasta(sub05, d)
+      destinos.set(d, { destino: rel.split(vista.separador).join(" › "), pastaNova: !existe })
     }
     // já está na pasta (salvo à mão ou baixado antes), pelo código do item no nome de algum arquivo
-    const nomes = await nomesNaPasta(caminhoPasta(p.pasta))
+    const nomes = await vista.nomes()
     const comDestino = montarPrevia(itens, reg[p.id]).map(i => ({ ...i, ...destinos.get(i.disciplina || "Sem disciplina") }))
     return { itens: marcarNaPasta(comDestino, nomes) }
   }

@@ -77,7 +77,7 @@ describe("inventário das rotas", () => {
       expect(r.caminho, `${quem}: caminho`).toMatch(/^\/[A-Za-z0-9_\-/:]*$/)
       expect(ACESSOS, `${quem}: acesso`).toContain(r.acesso)
       expect(EFEITOS, `${quem}: efeito`).toContain(r.efeito)
-      expect(Number.isInteger(r.etapa) && r.etapa >= 2 && r.etapa <= 9, `${quem}: etapa`).toBe(true)
+      expect(Number.isInteger(r.etapa) && r.etapa >= 2 && r.etapa <= 10, `${quem}: etapa`).toBe(true)
     }
   })
 

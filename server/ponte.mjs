@@ -20,7 +20,10 @@ import { logar as logarPadrao } from "./log.mjs"
  */
 // cronogramas: a pasta da carteira só abre na rede interna da empresa (PC do trabalho), 30/11/2026
 // arquivos: a lista das pastas dos projetos sai do OneDrive do PC (02/12/2026)
-export const FONTES_PONTE = ["sap", "outlook", "demandas", "cronogramas", "arquivos"]
+// demandas (14/12/2026): coletada na nuvem quando ela tem a sessão da Cloudflare; sem a sessão, a nuvem manda o pedido
+// ao PC (fonte de reserva). A rodada do PC fica só com FONTES_PONTE.
+export const FONTES_PONTE = ["sap", "outlook", "cronogramas", "arquivos"]
+export const FONTES_RESERVA = ["demandas"]
 export const PRAZO_PEDIDO_MS = 2 * 3600000
 export const PRAZO_PEGAR_MS = 60000
 export const LIMITE_PEDIDOS_VIVOS = 30
@@ -39,7 +42,8 @@ const RODADAS = new Set(["tudo", "rapido", "web", "sap-rodada"])
  * Ações que a nuvem pede ao PC com dados e resposta (02/12/2026): o sistema de demandas só abre no PC (MCP e a
  * sessão da Cloudflare ficam lá). A nuvem manda os campos, o PC faz pelo mesmo código de sempre e devolve o resultado.
  */
-export const ACOES_PONTE = ["demandas:sessao", "demandas:criar", "demandas:detalhe", "demandas:editar", "greendocs:previa", "greendocs:baixar", "greendocs:termo", "greendocs:arquivo", "zeev:validar", "zeev:preencher", "zeev:visita-validar", "zeev:visita-preencher", "sap:abrir"]
+// 14/12/2026: prévia, termo e arquivo do GreenDocs e a validação do Zeev rodam na nuvem; demandas ficam como reserva
+export const ACOES_PONTE = ["demandas:sessao", "demandas:criar", "demandas:detalhe", "demandas:editar", "greendocs:baixar", "zeev:preencher", "zeev:visita-preencher", "sap:abrir"]
 export const ehAcao = tarefa => ACOES_PONTE.includes(tarefa)
 export const LIMITE_CARGA = 64 * 1024
 // resposta de uma ação: a prévia do GreenDocs de um projeto com 1.167 documentos tinha 419 KB e a nuvem recusava
@@ -48,7 +52,7 @@ export const LIMITE_RESULTADO = 8 * 1024 * 1024
 export const RESPOSTA_GRANDE = "a resposta do PC passou do limite da ponte (8 MB)"
 
 /** A tarefa vai pela ponte? (SAP e as partes dele, e as outras fontes do PC; nunca uma rodada) */
-export const ehDaPonte = tarefa => typeof tarefa === "string" && !RODADAS.has(tarefa) && (ehSap(tarefa) || FONTES_PONTE.includes(tarefa))
+export const ehDaPonte = tarefa => typeof tarefa === "string" && !RODADAS.has(tarefa) && (ehSap(tarefa) || FONTES_PONTE.includes(tarefa) || FONTES_RESERVA.includes(tarefa))
 
 /** Data local (fuso do servidor) do instante ms, em AAAA-MM-DD. */
 const dataLocal = ms => { const d = new Date(ms); return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
@@ -348,7 +352,7 @@ export function criarPonte({ local, dados, armazem = criarArmazem(dados), agora 
    * gravar; grava pelo armazém (dia e ultimo, como o gravar-snapshot) e, com alertas, a parte da fonte no rotina.json.
    */
   async function receberSnapshot(fonte, corpo) {
-    if (!FONTES_PONTE.includes(fonte)) throw new ErroPonte(404, "Fonte fora da ponte")
+    if (!FONTES_PONTE.includes(fonte) && !FONTES_RESERVA.includes(fonte)) throw new ErroPonte(404, "Fonte fora da ponte")
     if (!objeto(corpo) || !objeto(corpo.snapshot)) throw new ErroPonte(400, "Corpo sem o snapshot")
     const { snapshot, alertas } = corpo
     // data de calendário de verdade, de 2 dias atrás a amanhã no fuso do servidor (o PC não escolhe o dia que quiser)

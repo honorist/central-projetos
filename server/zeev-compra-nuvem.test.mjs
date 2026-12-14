@@ -11,7 +11,9 @@ const local = { gerar: async () => ({ rc, motorTexto: "ia" }) }
 
 describe("criarZeevCompraPelaPonte", () => {
   it("as ações novas estão na ponte", () => {
-    expect(ACOES_PONTE).toEqual(expect.arrayContaining(["zeev:validar", "zeev:preencher"]))
+    // 14/12/2026: validar roda na nuvem; só o preencher (Chrome visível) vai ao PC
+    expect(ACOES_PONTE).toContain("zeev:preencher")
+    expect(ACOES_PONTE).not.toContain("zeev:validar")
   })
   it("gerar roda aqui; validar e preencher vão ao PC", async () => {
     const ponte = ponteFalsa()

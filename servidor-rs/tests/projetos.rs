@@ -679,47 +679,35 @@ fn greendocs_com_a_ponte_confere_o_corpo_antes_da_fila() {
 }
 
 #[test]
-fn previa_pela_ponte_devolve_o_resultado_do_pc() {
-    let s = std::sync::Arc::new(subir(Opcoes {
+fn previa_na_nuvem_roda_aqui_com_o_indice_do_pc() {
+    // etapa 10: a prévia lê o GreenDocs na própria nuvem; a pasta do OneDrive vem do índice que o PC mandou
+    let s = subir(Opcoes {
         ponte_com_chave: true,
+        ajudante: Some(r#"return { itens: [{ item: "DE-1", naPasta: !!p.indice?.pastas } ] }"#),
         ..Opcoes::default()
-    }));
-    let s2 = s.clone();
-    let tela = std::thread::spawn(move || {
-        pedir(&s2, "GET", "/api/projetos/p_teste1/greendocs-desenhos", "")
     });
-    let p = pc_pega(&s);
-    assert_eq!(p["tarefa"], "greendocs:previa");
-    // projetoParaPonte: só id, nome e pasta (sem pep, filhos nem projetos do GreenDocs)
+    let indice = json!({ "pastas": { PASTA: { "dirs": ["05 - Desenhos"], "arquivos": [] } } });
+    gravar(
+        s.raiz.join("dados/integracoes/arquivos/ultimo.json"),
+        &indice.to_string(),
+    );
     assert_eq!(
-        p["carga"],
-        json!({ "projeto": { "id": "p_teste1", "nome": "Projeto Teste", "pasta": PASTA } })
+        pedir(&s, "GET", "/api/projetos/p_teste1/greendocs-desenhos", ""),
+        (
+            200,
+            json!({ "itens": [{ "item": "DE-1", "naPasta": true }] })
+        )
     );
-    let previa = json!({ "documentos": [{ "id": 7, "nome": "Desenho inventado" }] });
-    let fim = json!({ "ok": true, "resultado": previa });
-    let (st, _) = pc(
-        &s,
-        "POST",
-        &format!("/api/ponte/pedido/{}", p["id"].as_str().unwrap()),
-        &fim.to_string(),
+    let c = s.chamadas();
+    assert_eq!(c.len(), 1, "{c:?}");
+    assert_eq!(c[0]["acao"], "greendocs-previa");
+    assert_eq!(c[0]["projeto"]["id"], "p_teste1");
+    assert_eq!(c[0]["indice"], indice);
+    // nada foi pedido ao PC
+    assert_eq!(
+        pc(&s, "GET", "/api/ponte/pedido", ""),
+        (200, json!({ "pedido": null }))
     );
-    assert_eq!(st, 200);
-    assert_eq!(tela.join().unwrap(), (200, previa));
-
-    // o PC falhou: 400 com a mensagem dele
-    let s2 = s.clone();
-    let tela = std::thread::spawn(move || {
-        pedir(&s2, "GET", "/api/projetos/p_teste1/greendocs-desenhos", "")
-    });
-    let p = pc_pega(&s);
-    let fim = json!({ "ok": false, "erro": "GreenDocs fora do ar" });
-    pc(
-        &s,
-        "POST",
-        &format!("/api/ponte/pedido/{}", p["id"].as_str().unwrap()),
-        &fim.to_string(),
-    );
-    assert_eq!(tela.join().unwrap(), (400, erro("GreenDocs fora do ar")));
 }
 
 #[test]

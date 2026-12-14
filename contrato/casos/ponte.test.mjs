@@ -222,6 +222,23 @@ describe.skipIf(PULAR)("snapshot da ponte", () => {
 
 // ------------------------------------------------------------------------------------------------ limite de tentativas (sempre por último)
 
+// renovação da Cloudflare das demandas pela tarefa do Outlook na nuvem (etapa 10): sem o cliente do MCP no volume (o
+// lançador aponta DEMANDAS_MCP_DIR para uma pasta inexistente) nenhum navegador abre
+describe.skipIf(PULAR || requerEtapa(10))("renovação da Cloudflare", () => {
+  it("POST /api/ponte/cloudflare/pedir", async () => {
+    const rota = { rota: "POST /api/ponte/cloudflare/pedir" }
+    await caso(G, rota, "sem a chave", await errado("POST", "/api/ponte/cloudflare/pedir", {}, { bearer: false }))
+    await caso(G, rota, "sem o cliente do MCP no volume", await doPc("POST", "/api/ponte/cloudflare/pedir", { email: "pessoa@exemplo.com" }))
+  })
+
+  it("POST /api/ponte/cloudflare/codigo", async () => {
+    const rota = { rota: "POST /api/ponte/cloudflare/codigo" }
+    await caso(G, rota, "codigo com 5 digitos", await doPc("POST", "/api/ponte/cloudflare/codigo", { codigo: "12345" }))
+    await caso(G, rota, "sem corpo", await doPc("POST", "/api/ponte/cloudflare/codigo"))
+    await caso(G, rota, "sem renovacao esperando", await doPc("POST", "/api/ponte/cloudflare/codigo", { codigo: "123456" }))
+  })
+})
+
 describe.skipIf(PULAR)("limite de tentativas erradas", () => {
   it("GET /api/ponte/pedido bloqueia o endereço depois de 10 erros e a chave certa ainda passa", async () => {
     const rota = { rota: "GET /api/ponte/pedido" }

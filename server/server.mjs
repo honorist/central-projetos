@@ -56,6 +56,7 @@ import { FONTES_PONTE, criarPonte } from "./ponte.mjs"
 import { criarPontePc } from "./ponte-pc.mjs"
 import { abrirSap, atenderAcaoSap } from "./sap-abrir.mjs"
 import { criarRotasPonte, ROTAS_PONTE_CHAVE } from "./rotas/ponte.mjs"
+import { criarRenovacaoCloudflare } from "./ponte-cloudflare.mjs"
 import { arquivoMarca, configPublica, obterConfig, primeiroNome } from "./config.mjs"
 import { ehLoopback, enderecoDeEscuta, hostsAceitos, lerHosts, origemPermitida, origensAceitas } from "./origem.mjs"
 
@@ -141,6 +142,10 @@ const CONFIG_PUBLICA = { ...configPublica(obterConfig()), noPc: !NUVEM, sapPelaP
 const NTFY = obterConfig().ponte.ntfy
 const ponte = NUVEM ? criarPonte({ local: pastaLocal(), dados: DADOS, armazem, ntfy: NTFY }) : null
 if (ponte) usarPonte(ponte)
+// renovação da Cloudflare das demandas pela tarefa do Outlook na nuvem (14/12/2026)
+const renovacaoCloudflare = ponte
+  ? criarRenovacaoCloudflare({ local: pastaLocal(), pastaAjudante: process.env.CENTRAL_AJUDANTE_DIR || path.join(RAIZ_APP, "servidor-rs", "ajudante"), lerOutlook: () => armazem.snapshot("outlook") })
+  : null
 // sistema de demandas: na nuvem vai pela ponte (o MCP e a sessão da Cloudflare só existem no PC, 02/12/2026)
 const demandas = ponte ? criarDemandasPelaPonte({ ponte, local: demandasLocal }) : demandasLocal
 // "Trazer do GreenDocs": na nuvem o PC baixa para a pasta do OneDrive dele (02/12/2026)
@@ -181,7 +186,7 @@ const ROTEADORES = [
   // páginas de orientação (crachá e visita): /api/publico/ abre sem login e para aqui (nunca cai em outro roteador);
   // anexos das páginas e "Preparar no Zeev" só com sessão
   criarRotasOrientacoes({ armazem, auditar, anexos: criarAnexosOrientacao(DADOS), limite: criarLimite(), atrasDeProxy: !ehLoopback(enderecoDeEscuta()), zeevVisita }),
-  criarRotasPonte({ ponte, pontePc, auditar }),
+  criarRotasPonte({ ponte, pontePc, auditar, cloudflare: renovacaoCloudflare }),
   // nomes e endereços que a tela mostra (config/central.json lida na subida), só com sessão
   async (req, res, _url, { a }) => {
     if (a !== "config" || req.method !== "GET") return false

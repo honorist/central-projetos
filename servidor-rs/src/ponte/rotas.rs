@@ -8,6 +8,8 @@
 //! O snapshot com `?de=nuvem` é a entrega da tarefa do Outlook na nuvem: não marca o PC como visto. Todo Outlook
 //! que chega (do PC ou da nuvem) põe a tarefa na nuvem em `ok`. O Outlook também aceita `{ bruto }` no lugar de
 //! `{ snapshot }`: as respostas do conector, que o servidor converte e seleciona (`Ponte::snapshot_do_bruto`).
+//! Também só com a chave (etapa 10): `POST /api/ponte/cloudflare/pedir` e `POST /api/ponte/cloudflare/codigo`, a
+//! renovação da sessão das demandas conduzida pela tarefa do Outlook na nuvem ([`super::cloudflare`]).
 //! O resto de `/api/ponte` é "Rota inexistente", como o fim do roteador do Node.
 
 use std::net::SocketAddr;
@@ -31,6 +33,7 @@ pub const LIMITE_SNAPSHOT: usize = 25 * 1024 * 1024;
 /// O corpo da conclusão: o resultado de uma ação mais a folga do resto.
 const LIMITE_CONCLUSAO: usize = LIMITE_RESULTADO + 64 * 1024;
 const LIMITE_PROGRESSO: usize = 4 * 1024;
+const LIMITE_CLOUDFLARE: usize = 4 * 1024;
 const CHAVE_INVALIDA: &str = "Chave da ponte inválida";
 
 pub fn rotas() -> Router<Estado> {
@@ -259,6 +262,13 @@ async fn atender(State(estado): State<Estado>, req: Request) -> Response {
                 Err(e) => erro_ponte(e),
             };
         }
+        if b == "cloudflare" && metodo == Method::POST && (c == "pedir" || c == "codigo") {
+            let corpo = match ler_json(req.into_body(), Some(LIMITE_CLOUDFLARE)).await {
+                Ok(v) => v,
+                Err(e) => return falha(e),
+            };
+            return cloudflare(&estado, &ponte, &c, &corpo).await;
+        }
         return inexistente();
     }
 
@@ -307,6 +317,38 @@ async fn atender(State(estado): State<Estado>, req: Request) -> Response {
         };
     }
     inexistente()
+}
+
+/// A renovação da Cloudflare: `pedir` abre o login; `codigo` digita o código. O código nunca vai para o log.
+async fn cloudflare(estado: &Estado, ponte: &Ponte, passo: &str, corpo: &Value) -> Response {
+    let Some(local) = ponte.pasta_local() else {
+        return inexistente();
+    };
+    let r = if passo == "pedir" {
+        let outlook = crate::arquivos::Arquivos::novo(estado.dados.clone()).snapshot("outlook");
+        let email = super::cloudflare::email_de(corpo, outlook.as_ref());
+        let agora = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        super::cloudflare::pedir(&local, &crate::ajudante::pasta(), email, agora).await
+    } else {
+        match super::cloudflare::validar_codigo(corpo) {
+            Ok(c) => super::cloudflare::codigo(&c).await,
+            Err(e) => Err(e),
+        }
+    };
+    let quando = match &r {
+        Ok(_) => "ok".to_string(), // texto
+        Err(e) => e.mensagem.clone(),
+    };
+    estado.log.logar(
+        if r.is_ok() { "info" } else { "aviso" },
+        "ponte",
+        &format!("renovação da Cloudflare ({passo}): {quando}"), // texto
+        Value::Null,
+    );
+    match r {
+        Ok(v) => responder(StatusCode::OK, &v),
+        Err(e) => erro_ponte(e),
+    }
 }
 
 #[cfg(test)]

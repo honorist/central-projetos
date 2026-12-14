@@ -74,6 +74,8 @@
  {"grupo": "ponte", "metodo": "POST", "caminho": "/api/ponte/pedido/:id", "acesso": "ponte", "efeito": "grava", "etapa": 5},
  {"grupo": "ponte", "metodo": "POST", "caminho": "/api/ponte/progresso/:id", "acesso": "ponte", "efeito": "grava", "etapa": 5},
  {"grupo": "ponte", "metodo": "POST", "caminho": "/api/ponte/snapshot/:fonte", "acesso": "ponte", "efeito": "grava", "etapa": 5},
+ {"grupo": "ponte", "metodo": "POST", "caminho": "/api/ponte/cloudflare/pedir", "acesso": "ponte", "efeito": "externo", "etapa": 10},
+ {"grupo": "ponte", "metodo": "POST", "caminho": "/api/ponte/cloudflare/codigo", "acesso": "ponte", "efeito": "externo", "etapa": 10},
  {"grupo": "ponte", "metodo": "GET", "caminho": "/api/ponte/estado", "acesso": "login", "efeito": "le", "etapa": 5},
  {"grupo": "ponte", "metodo": "POST", "caminho": "/api/ponte/chave", "acesso": "master", "efeito": "grava", "etapa": 5},
  {"grupo": "agenda", "metodo": "GET", "caminho": "/api/outlook-auto", "acesso": "login", "efeito": "le", "etapa": 6},

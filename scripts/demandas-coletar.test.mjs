@@ -47,3 +47,25 @@ describe("sessão vencida com o motivo da renovação (02/12/2026)", () => {
     expect(motivoSessaoVencida("", "Demandas")).toBe("Sessão da Demandas vencida: clique em Entrar na Demandas (aba Demandas)")
   })
 })
+
+describe("na nuvem (14/12/2026)", () => {
+  it("fora do Windows o cliente não tenta renovar pelo Outlook do PC; sessão vencida marca a nuvem como vencida", async () => {
+    const fs = await import("node:fs")
+    const os = await import("node:os")
+    const path = await import("node:path")
+    const { lerMarca } = await import("../server/demandas-sessao-nuvem.mjs")
+    const local = fs.mkdtempSync(path.join(os.tmpdir(), "dcol-"))
+    try {
+      const opcoes = []
+      const ok = async () => ({ ...demandas, ErroSessaoCloudflare, criarCliente: o => { opcoes.push(o); return { dados: async () => dados } } })
+      await coletar({ importar: ok, plataforma: "linux", local })
+      await coletar({ importar: ok, plataforma: "win32", local })
+      expect(opcoes[0].renovar).toBe(false)
+      expect("renovar" in opcoes[1]).toBe(false)
+      expect(lerMarca(local)).toBeNull()
+      const vencida = async () => ({ ...demandas, ErroSessaoCloudflare, criarCliente: () => ({ dados: async () => { throw new ErroSessaoCloudflare("x") } }) })
+      await expect(coletar({ importar: vencida, plataforma: "linux", local })).rejects.toThrow(/vencida/)
+      expect(lerMarca(local).vencidaEm).toEqual(expect.any(String))
+    } finally { fs.rmSync(local, { recursive: true, force: true }) }
+  })
+})

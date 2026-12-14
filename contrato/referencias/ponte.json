@@ -178,6 +178,36 @@
       "erro": "Só o master gera a chave da ponte"
     }
   },
+  "POST /api/ponte/cloudflare/codigo | codigo com 5 digitos": {
+    "status": 400,
+    "corpo": {
+      "erro": "O código da Cloudflare tem 6 dígitos"
+    }
+  },
+  "POST /api/ponte/cloudflare/codigo | sem corpo": {
+    "status": 400,
+    "corpo": {
+      "erro": "O código da Cloudflare tem 6 dígitos"
+    }
+  },
+  "POST /api/ponte/cloudflare/codigo | sem renovacao esperando": {
+    "status": 409,
+    "corpo": {
+      "erro": "Nenhuma renovação esperando o código: chame /api/ponte/cloudflare/pedir de novo"
+    }
+  },
+  "POST /api/ponte/cloudflare/pedir | sem a chave": {
+    "status": 401,
+    "corpo": {
+      "erro": "Chave da ponte inválida"
+    }
+  },
+  "POST /api/ponte/cloudflare/pedir | sem o cliente do MCP no volume": {
+    "status": 409,
+    "corpo": {
+      "erro": "O cliente do MCP de demandas não está nesta Central: copie cliente.mjs, demandas.mjs e caminhos.mjs para a pasta do volume (DEMANDAS_MCP_DIR)"
+    }
+  },
   "POST /api/ponte/pedido/:id | PC conclui o outlook com erro": {
     "status": 200,
     "corpo": {
