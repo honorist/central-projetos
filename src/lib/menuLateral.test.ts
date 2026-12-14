@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { IDS_TELAS } from "./acesso"
-import { chaveAtiva, destinoDaChave, DESTINOS, montarMenu, mostraTitulo } from "./menuLateral"
+import { chaveAtiva, contadoresDoMenu, destinoDaChave, destinoDoItem, DESTINOS, gruposIniciais, itemAberto, montarMenu, mostraTitulo, secoesDeProjetos } from "./menuLateral"
 
 const chaves = (m: ReturnType<typeof montarMenu>) => m.map(d => [d.destino, d.secoes.map(s => [s.titulo ?? "", s.itens.map(i => i.chave)])])
 
@@ -75,5 +75,68 @@ describe("item aberto pelo endereço", () => {
     expect(destinoDaChave("projetos/pessoas")).toBe("Acompanhar")
     expect(destinoDaChave("reunioes")).toBe("Anotações")
     expect(destinoDaChave("agenda")).toBeUndefined()
+  })
+})
+
+describe("contadores do menu (a mesma conta do quadro Pendências do Hoje)", () => {
+  const acoes = (tipos: string[]) => tipos.map(tipo => ({ tipo })) as Parameters<typeof contadoresDoMenu>[0]
+  it("cada tipo no item dele e Hoje com o total", () => {
+    expect(contadoresDoMenu(acoes(["rc", "rc", "zeev", "gd", "gd", "gd", "todo", "visita"]))).toEqual({
+      hoje: 8, financeiro: 2, zeev: 1, documentos: 3, tarefas: 1, orientacoes: 1,
+    })
+  })
+  it("sem número quando é zero", () => {
+    expect(contadoresDoMenu(acoes(["zeev"]))).toEqual({ hoje: 1, zeev: 1 })
+    expect(contadoresDoMenu([])).toEqual({})
+  })
+})
+
+describe("Fixados e Recentes no topo do menu", () => {
+  const projetos = [
+    { id: "a", nome: "Alfa" }, { id: "b", nome: "Beta" }, { id: "c", nome: "Gama", arquivado: true },
+    { id: "d", nome: "Delta" }, { id: "e", nome: "Épsilon" }, { id: "f", nome: "Zeta" }, { id: "g", nome: "Eta" },
+  ]
+  const itens = (m: ReturnType<typeof secoesDeProjetos>) => m.map(d => [d.destino, d.secoes.flatMap(s => s.itens.map(i => i.rotulo))])
+  it("favoritos em Fixados e recentes que não são favoritos em Recentes, com o endereço do projeto", () => {
+    const m = secoesDeProjetos({ favoritos: ["b", "a"], recentes: ["a", "d", "b", "e"], projetos })
+    expect(itens(m)).toEqual([["Fixados", ["Beta", "Alfa"]], ["Recentes", ["Delta", "Épsilon"]]])
+    expect(m[0].secoes[0].itens[0]).toMatchObject({ chave: "projeto/b", rota: "/projeto/b", tela: "projetos" })
+  })
+  it("arquivado ou apagado some; no máximo 5 em cada", () => {
+    const m = secoesDeProjetos({ favoritos: ["c", "x", "a", "b", "d", "e", "f", "g"], recentes: [], projetos })
+    expect(itens(m)).toEqual([["Fixados", ["Alfa", "Beta", "Delta", "Épsilon", "Zeta"]]])
+  })
+  it("seção vazia não aparece; sem Projetos liberado, nenhuma", () => {
+    expect(secoesDeProjetos({ favoritos: [], recentes: [], projetos })).toEqual([])
+    expect(itens(secoesDeProjetos({ favoritos: [], recentes: ["d"], projetos }))).toEqual([["Recentes", ["Delta"]]])
+    expect(secoesDeProjetos({ favoritos: ["a"], recentes: ["d"], projetos, liberado: false })).toEqual([])
+  })
+})
+
+describe("item aberto e o grupo dele", () => {
+  const menu = [...secoesDeProjetos({ favoritos: ["a"], recentes: [], projetos: [{ id: "a", nome: "Alfa" }] }), ...montarMenu(undefined)]
+  it("projeto da tela que está em Fixados ou Recentes marca o item dele; os outros marcam Projetos", () => {
+    expect(itemAberto(["projeto", "a", "financeiro"], menu)).toBe("projeto/a")
+    expect(itemAberto(["projeto", "z"], menu)).toBe("projetos")
+    expect(itemAberto(["zeev", "12"], menu)).toBe("zeev")
+  })
+  it("o grupo do item", () => {
+    expect(destinoDoItem(menu, "projeto/a")).toBe("Fixados")
+    expect(destinoDoItem(menu, "zeev")).toBe("Acompanhar")
+    expect(destinoDoItem(menu, "nada")).toBeUndefined()
+  })
+})
+
+describe("grupos recolhíveis: quem começa aberto", () => {
+  const destinos = ["Fixados", "Hoje", "Projetos", "Acompanhar", "Anotações"]
+  it("cabendo na janela, todos abertos", () => {
+    expect(gruposIniciais(destinos, {}, "Hoje", true)).toEqual({ Fixados: true, Hoje: true, Projetos: true, Acompanhar: true, "Anotações": true })
+  })
+  it("não cabendo, só o grupo do item aberto", () => {
+    expect(gruposIniciais(destinos, {}, "Acompanhar", false)).toEqual({ Fixados: false, Hoje: false, Projetos: false, Acompanhar: true, "Anotações": false })
+  })
+  it("o que a pessoa fechou ou abriu fica lembrado, mas o grupo do item aberto sempre abre", () => {
+    expect(gruposIniciais(destinos, { Hoje: false, Projetos: true, Acompanhar: false }, "Acompanhar", false))
+      .toEqual({ Fixados: false, Hoje: false, Projetos: true, Acompanhar: true, "Anotações": false })
   })
 })

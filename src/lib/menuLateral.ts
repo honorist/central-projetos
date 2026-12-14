@@ -5,6 +5,7 @@
 // Sem React aqui: o menu do desktop e o do celular montam a mesma lista, conferida por teste.
 
 import { abaLiberada, TELAS_MENU, type IdTela, type Usuario } from "./acesso"
+import type { Acao, TipoAcao } from "./acoesHoje"
 
 /** Um item do menu: uma tela (id) ou uma sub-área dela com endereço próprio (projetos/report). */
 export interface ItemMenu {
@@ -86,3 +87,67 @@ export function montarMenu(usuario: Pick<Usuario, "papel" | "abas"> | undefined,
 
 /** O título do destino só aparece quando ele diz algo a mais (Configurar tem um item só, com o mesmo nome). */
 export const mostraTitulo = (d: DestinoMenu) => !(d.secoes.length === 1 && d.secoes[0].itens.length === 1 && d.secoes[0].itens[0].rotulo === d.destino)
+
+// --- Contadores, Fixados e Recentes, grupos recolhíveis (v0.26.0) ----------------------------------------
+
+/**
+ * O número de pendências em cada item: a mesma conta do quadro Pendências do Hoje (acoesDoHoje), por tipo.
+ * Hoje leva o total do quadro. Zero não entra (o item fica sem número).
+ */
+export function contadoresDoMenu(acoes: readonly Pick<Acao, "tipo">[]): Partial<Record<string, number>> {
+  const ITEM_DO_TIPO: Partial<Record<TipoAcao, string>> = { rc: "financeiro", zeev: "zeev", gd: "documentos", todo: "tarefas", visita: "orientacoes" }
+  const out: Partial<Record<string, number>> = {}
+  if (acoes.length) out.hoje = acoes.length
+  for (const a of acoes) {
+    const chave = ITEM_DO_TIPO[a.tipo]
+    if (chave) out[chave] = (out[chave] ?? 0) + 1
+  }
+  return out
+}
+
+export const MAX_PROJETOS_MENU = 5
+
+/**
+ * Fixados (os projetos com estrela) e Recentes (os últimos abertos que não têm estrela), no máximo 5 cada,
+ * no topo do menu. Projeto arquivado ou apagado some; seção vazia não aparece; sem Projetos liberado, nenhuma.
+ */
+export function secoesDeProjetos({ favoritos, recentes, projetos, liberado = true }: {
+  favoritos: readonly string[]; recentes: readonly string[]
+  projetos: readonly { id: string; nome: string; arquivado?: boolean }[]
+  liberado?: boolean
+}): DestinoMenu[] {
+  if (!liberado) return []
+  const vivos = new Map(projetos.filter(p => !p.arquivado).map(p => [p.id, p]))
+  const itens = (ids: readonly string[]): ItemMenu[] => ids.flatMap(id => {
+    const p = vivos.get(id)
+    return p ? [{ chave: `projeto/${id}`, rotulo: p.nome, rota: `/projeto/${id}`, tela: "projetos" as IdTela }] : []
+  }).slice(0, MAX_PROJETOS_MENU)
+  const fixados = itens(favoritos)
+  const outros = itens(recentes.filter(id => !favoritos.includes(id)))
+  return [
+    ...(fixados.length ? [{ destino: "Fixados", secoes: [{ itens: fixados }] }] : []),
+    ...(outros.length ? [{ destino: "Recentes", secoes: [{ itens: outros }] }] : []),
+  ]
+}
+
+/** O item aberto: o projeto da tela, se ele está em Fixados ou Recentes; senão o da chaveAtiva. */
+export function itemAberto(rota: readonly string[], menu: readonly DestinoMenu[]): string {
+  if (rota[0] === "projeto" && rota[1]) {
+    const chave = `projeto/${rota[1]}`
+    if (destinoDoItem(menu, chave)) return chave
+  }
+  return chaveAtiva(rota)
+}
+
+/** O grupo (destino) em que o item está neste menu. */
+export function destinoDoItem(menu: readonly DestinoMenu[], chave: string): string | undefined {
+  return menu.find(d => d.secoes.some(s => s.itens.some(i => i.chave === chave)))?.destino
+}
+
+/**
+ * Quais grupos começam abertos. O que a pessoa abriu ou fechou fica lembrado (salvos); o resto abre, mas se o
+ * menu não cabe na altura da janela só o grupo do item aberto começa aberto. O grupo do item aberto sempre abre.
+ */
+export function gruposIniciais(destinos: readonly string[], salvos: Readonly<Record<string, boolean>>, destinoAtivo: string | undefined, cabe: boolean): Record<string, boolean> {
+  return Object.fromEntries(destinos.map(d => [d, d === destinoAtivo ? true : salvos[d] ?? cabe]))
+}

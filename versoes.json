@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.26.0",
+    "data": "2026-12-14",
+    "titulo": "Menu lateral que cabe na tela, com números e projetos fixados",
+    "itens": [
+      "Em telas mais baixas o menu não esconde mais os itens de Acompanhar: cada grupo abre e fecha pelo título, o grupo da tela aberta fica sempre aberto e à vista, e o que você abrir ou fechar fica lembrado neste PC.",
+      "Quando há mais itens embaixo, uma sombra no pé do menu avisa que dá para rolar.",
+      "Fixados e Recentes no topo do menu: os projetos com estrela e os últimos que você abriu, a um clique.",
+      "Cada item mostra quantas pendências tem (Financeiro, Zeev, GreenDocs, Tarefas, Orientações e o total em Hoje), com a mesma conta do quadro Pendências do Hoje; quando o número sobe, ele pulsa.",
+      "O destaque verde desliza até a tela aberta e os itens entram em cascata; com o menu recolhido, parar o mouse ou usar o Tab abre a lista inteira por cima da tela.",
+      "Com a opção de menos movimento do Windows, nada disso anima."
+    ]
+  },
+  {
     "versao": "0.25.0",
     "data": "2026-12-14",
     "titulo": "Mais coisas funcionando na nuvem, sem depender do PC ligado",

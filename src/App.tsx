@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AlertTriangle, Check, Loader2, Moon, Rows3, Rows4, Search, Settings2, Sun, WifiOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -12,7 +12,9 @@ import { BotaoAtualizarTudo } from "@/components/Atualizar"
 import { BuscaGlobal } from "@/components/BuscaGlobal"
 import { MenuCelular } from "@/components/MenuCelular"
 import { MenuLateral } from "@/components/MenuLateral"
-import { chaveAtiva, montarMenu } from "@/lib/menuLateral"
+import { contadoresDoMenu, itemAberto, montarMenu, secoesDeProjetos } from "@/lib/menuLateral"
+import { acoesDoHoje } from "@/lib/acoesHoje"
+import { hojeISO } from "@/lib/vinculos"
 import { LinkRapido, LinksRapidosCelular } from "@/components/LinkRapido"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SinoNovidades } from "@/components/Novidades"
@@ -22,7 +24,7 @@ import { FOLGA_RODADA_MIN, dadoAtrasado, rodadaPrevista } from "@/lib/rodada"
 import { usePolling } from "@/lib/usePolling"
 import { estudoDestaque, janelaGestaoFel } from "@/lib/gestaoFel"
 import { painelDaRota } from "@/lib/links"
-import { subirFavoritosLocais } from "@/lib/favoritos"
+import { subirFavoritosLocais, useFavoritos, useRecentes } from "@/lib/favoritos"
 import type { Fonte } from "@/lib/tipos"
 import { AvisoSessao } from "@/components/AvisoSessao"
 import { TelaLogin, MolduraAcesso, ErroAcesso } from "@/components/acesso/TelaLogin"
@@ -288,9 +290,16 @@ function Central({ usuario }: { usuario: Usuario }) {
   // o report mensal fica dentro de Projetos (/projetos/report); o endereço antigo /reports cai lá
   const aba = rota[0] === "projeto" || rota[0] === "reports" ? "projetos" : (rota[0] ?? "hoje")
   const subProjetos = rota[0] === "reports" ? "report" : rota[1]
-  // o item aberto no menu lateral (o mesmo no desktop e no celular) e o menu deste usuário
-  const itemAtivo = chaveAtiva(rota)
-  const menu = menuDoUsuario(usuario)
+  // o menu deste usuário, com Fixados e Recentes no topo (projetos com estrela e os últimos abertos), e o
+  // item aberto (o mesmo no desktop e no celular); refeito só quando muda o que ele mostra
+  const { projetos, snaps, tarefas, descartes, visitas } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps, tarefas: s.tarefas, descartes: s.descartes, visitas: s.visitas })))
+  const favoritos = useFavoritos()
+  const recentes = useRecentes()
+  const menu = useMemo(() => [...secoesDeProjetos({ favoritos, recentes, projetos, liberado: abaLiberada(usuario, "projetos") }), ...menuDoUsuario(usuario)], [favoritos, recentes, projetos, usuario])
+  const itemAtivo = itemAberto(rota, menu)
+  // número de pendências em cada item: a mesma conta do quadro Pendências do Hoje (v0.26.0)
+  const hoje = hojeISO()
+  const contadores = useMemo(() => contadoresDoMenu(acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes, visitas })), [projetos, snaps, tarefas, hoje, descartes, visitas])
 
   useEffect(() => {
     carregar()
@@ -331,7 +340,7 @@ function Central({ usuario }: { usuario: Usuario }) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 md:py-3 lg:px-4">
           <div className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 md:gap-x-4">
           {/* celular (02/12/2026): o menu fica na gaveta do ☰; o topo é uma linha só */}
-          <MenuCelular menu={menu} ativa={itemAtivo}
+          <MenuCelular menu={menu} ativa={itemAtivo} contadores={contadores}
             rodape={<>
               <BotaoAtualizarTudo comRotulo />
               <LinksRapidosCelular />
@@ -405,7 +414,7 @@ function Central({ usuario }: { usuario: Usuario }) {
           {carregado && <AvisoSessao />}
 
       <div className="flex">
-      <MenuLateral menu={menu} ativa={itemAtivo} />
+      <MenuLateral menu={menu} ativa={itemAtivo} contadores={contadores} />
       <main className="mx-auto max-w-[1760px] min-w-0 flex-1 px-3 py-5 lg:px-4">
         {!carregado ? (
           <Carregando tipo="cartoes" />
