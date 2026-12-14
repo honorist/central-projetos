@@ -9,7 +9,7 @@ import {
 import { ChevronDown, ChevronRight } from "lucide-react"
 import { useLembrado } from "@/lib/lembrar"
 import { cn } from "@/lib/utils"
-import { colunasTanstack, juntarIds, limparPrefs, linhasParaExportar, opcoesTabela, podarSelecao, selecaoDasVisiveis, separarIds, visibilidade, type AcaoLote, type ColunaTabela, type PrefsTabela } from "@/lib/tabela"
+import { colunasTanstack, juntarIds, limparPrefs, linhasParaExportar, noTopoPrimeiro, opcoesTabela, podarSelecao, selecaoDasVisiveis, separarIds, visibilidade, type AcaoLote, type ColunaTabela, type PrefsTabela } from "@/lib/tabela"
 import { Vazio } from "../comum"
 import { BarraTabela } from "./BarraTabela"
 
@@ -44,6 +44,8 @@ export interface TabelaProps<L> {
   atalhosMarcar?: { rotulo: string; marca: (l: L) => boolean }[]
   /** Classe extra da linha (destaque de atraso, por exemplo). */
   classeLinha?: (l: L) => string | undefined
+  /** Linhas que ficam sempre no topo, com qualquer ordem (favoritos); agrupada, vale a ordem de cada grupo. */
+  noTopo?: (l: L) => boolean
 }
 
 /** Linhas desenhadas de cada vez: lista de milhares (RCs do Zeev) não trava a tela; "Mostrar mais" desenha o resto. */
@@ -51,7 +53,7 @@ const PAGINA = 200
 
 const INTERATIVO = "a,button,input,select,textarea,label,[role=button],[role=menuitem]"
 
-export function Tabela<L>({ id, nome, linhas, colunas: todasColunas, chave, ordemPadrao, agruparPadrao, acoes = [], extras, vazio = "Nada por aqui.", aoFiltrar, aoClicar, detalhe, rodape, classeLinha, atalhosMarcar }: TabelaProps<L>) {
+export function Tabela<L>({ id, nome, linhas, colunas: todasColunas, chave, ordemPadrao, agruparPadrao, acoes = [], extras, vazio = "Nada por aqui.", aoFiltrar, aoClicar, detalhe, rodape, classeLinha, atalhosMarcar, noTopo }: TabelaProps<L>) {
   // colunas só do Excel não entram na tela (nem em Colunas); a barra junta de volta ao exportar
   const colunas = useMemo(() => todasColunas.filter(c => !c.soExcel), [todasColunas])
   const padrao: PrefsTabela = { ordem: ordemPadrao ?? null, escondidas: colunas.filter(c => c.escondida).map(c => c.id), agrupar: agruparPadrao ?? null }
@@ -121,7 +123,7 @@ export function Tabela<L>({ id, nome, linhas, colunas: todasColunas, chave, orde
     </div>
   )
   const limpar = () => { setBusca(""); setFiltros([]) }
-  const todas = table.getRowModel().rows
+  const todas = agruparCol ? table.getRowModel().rows : noTopoPrimeiro(table.getRowModel().rows, noTopo && (r => noTopo(r.original)))
   // agrupada, desenha tudo: cortar em 200 partiria um grupo ao meio
   const rows = agruparCol ? todas : todas.slice(0, limite)
   const cols = table.getVisibleLeafColumns()

@@ -4,7 +4,7 @@ import {
   type TableOptionsResolved, type TableState,
 } from "@tanstack/react-table"
 import {
-  VAZIO_FILTRO, colunasTanstack, juntarIds, opcoesTabela, podarSelecao, selecaoDasVisiveis, separarIds, visibilidade, limparPrefs, linhasParaExportar, valoresDoFiltro, type ColunaTabela, type PrefsTabela,
+  VAZIO_FILTRO, colunasTanstack, juntarIds, noTopoPrimeiro, opcoesTabela, podarSelecao, selecaoDasVisiveis, separarIds, visibilidade, limparPrefs, linhasParaExportar, valoresDoFiltro, type ColunaTabela, type PrefsTabela,
 } from "./tabela"
 
 interface Linha { id: string; cidade?: string; nome: string; valor?: number }
@@ -182,5 +182,30 @@ describe("tabela padrão", () => {
     expect(linhasParaExportar(semBusca, true).map(l => l.id).sort()).toEqual(["a", "e"])
     // nada mudou: o mesmo objeto (a tabela não redesenha à toa)
     expect(selecaoDasVisiveis(guardada, linhasParaExportar(semBusca, false), l => l.id)).toBe(guardada)
+  })
+
+  it("coluna com ordenarPor ordena pela chave dela e deixa vazio no fim nos dois sentidos", () => {
+    const peso: Record<string, number> = { Alta: 1, "Média": 2, Baixa: 3 }
+    type P = { id: string; prio?: string }
+    const lista: P[] = [{ id: "m", prio: "Média" }, { id: "v" }, { id: "b", prio: "Baixa" }, { id: "a", prio: "Alta" }]
+    const cols: ColunaTabela<P>[] = [{ id: "prio", titulo: "Prioridade", valor: l => l.prio, ordenarPor: l => (l.prio ? peso[l.prio] : null) }]
+    const ordem = (desc: boolean) => {
+      const t = createTable({
+        data: lista, columns: colunasTanstack(cols), getRowId: (l: P) => l.id, ...opcoesTabela<P>(),
+        getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(),
+        state: {}, onStateChange: () => {}, renderFallbackValue: null,
+      } as TableOptionsResolved<P>)
+      t.setOptions(o => ({ ...o, state: { ...t.initialState, sorting: [{ id: "prio", desc }] } }))
+      return t.getRowModel().rows.map(r => r.id)
+    }
+    expect(ordem(false)).toEqual(["a", "m", "b", "v"])
+    expect(ordem(true)).toEqual(["b", "m", "a", "v"])
+  })
+
+  it("noTopoPrimeiro sobe as marcadas e mantém a ordem de cada grupo", () => {
+    expect(noTopoPrimeiro(["a", "b", "c", "d"], x => x === "c" || x === "b")).toEqual(["b", "c", "a", "d"])
+    const l = ["a", "b"]
+    expect(noTopoPrimeiro(l, () => false)).toBe(l)
+    expect(noTopoPrimeiro(l)).toBe(l)
   })
 })

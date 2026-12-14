@@ -22,6 +22,8 @@ export interface ColunaTabela<L> {
   total?: (linhas: L[]) => ReactNode
   /** Números alinhados à direita. */
   direita?: boolean
+  /** Ordena por este valor em vez do valor mostrado (prioridade: Alta, Média, Baixa e não em ordem alfabética). */
+  ordenarPor?: (l: L) => ValorTabela
   /** Primeiro clique ordena do maior para o menor. */
   descPrimeiro?: boolean
   /** Oferece as etiquetas com os valores da coluna. */
@@ -56,6 +58,13 @@ const ordenar: SortingFn<unknown> = (a, b, id) => {
   return typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "pt-BR", { numeric: true })
 }
 
+/** Ordem por uma chave própria da coluna; vazio continua no fim (o TanStack olha o valor da coluna para isso). */
+const ordenarPorChave = <L,>(chave: (l: L) => ValorTabela): SortingFn<L> => (a, b) => {
+  const x = normal(chave(a.original)), y = normal(chave(b.original))
+  if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? 1 : -1
+  return typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "pt-BR", { numeric: true })
+}
+
 const filtroValores: FilterFn<unknown> = (row, id, escolhidos: string[]) =>
   !escolhidos?.length || escolhidos.includes(rotulo(row.getValue<ValorTabela>(id)))
 
@@ -81,7 +90,7 @@ export function colunasTanstack<L>(cols: ColunaTabela<L>[]): ColumnDef<L, ValorT
     accessorFn: (l: L) => normal(c.valor(l)),
     // o grupo das linhas sem valor se chama "(vazio)", como no filtro (sem isso o TanStack escreve "undefined")
     getGroupingValue: (l: L) => rotulo(c.valor(l)),
-    sortingFn: ordenar as SortingFn<L>,
+    sortingFn: c.ordenarPor ? ordenarPorChave(c.ordenarPor) : (ordenar as SortingFn<L>),
     sortUndefined: "last",
     sortDescFirst: !!c.descPrimeiro,
     enableSorting: !c.semOrdem,
@@ -150,4 +159,11 @@ export function linhasParaExportar<L>(table: Table<L>, soSelecionadas: boolean):
  */
 export function selecaoDasVisiveis<L>(sel: Record<string, boolean>, visiveis: L[], chave: (l: L) => string): Record<string, boolean> {
   return podarSelecao(sel, visiveis.map(chave))
+}
+
+/** As linhas que ficam sempre no topo (favoritos) sobem, cada grupo na ordem em que já estava. */
+export function noTopoPrimeiro<T>(lista: T[], noTopo?: (x: T) => boolean): T[] {
+  if (!noTopo) return lista
+  const topo = lista.filter(noTopo)
+  return topo.length ? [...topo, ...lista.filter(x => !noTopo(x))] : lista
 }

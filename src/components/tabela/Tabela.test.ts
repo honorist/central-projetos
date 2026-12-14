@@ -42,4 +42,10 @@ describe("Tabela", () => {
     expect(h).toContain("G1")
     expect(h).toMatch(/G1[\s\S]*Ana/)
   })
+
+  it("noTopo põe a linha marcada no topo, com a ordem de antes no resto", () => {
+    const h = html({ noTopo: l => l.id === "b|1" })
+    expect(h.indexOf("Bia")).toBeLessThan(h.indexOf("Ana"))
+    expect(html().indexOf("Ana")).toBeLessThan(html().indexOf("Bia"))
+  })
 })

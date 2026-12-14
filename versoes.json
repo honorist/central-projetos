@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.24.0",
+    "data": "2026-12-14",
+    "titulo": "Lista de Projetos na tabela padrão",
+    "itens": [
+      "A lista de Projetos agora usa a mesma tabela das outras telas: busca, ordem pelo título, filtro de prioridade, escolher colunas, agrupar por fase, status, prioridade, responsável ou área e Excel com as colunas que estão na tela.",
+      "Dá para marcar projetos e exportar só os marcados.",
+      "Favoritos continuam sempre no topo, em qualquer ordem escolhida.",
+      "As colunas que você tinha escolhido na lista continuam as mesmas na primeira vez.",
+      "Visões salvas ficam só no Quadro, na Galeria e na Linha do tempo; a lista não usa mais visões salvas.",
+      "A coluna Compromisso passou a se chamar Compromissado, como no resto da Central."
+    ]
+  },
+  {
     "versao": "0.23.0",
     "data": "2026-12-14",
     "titulo": "Menu lateral com os 5 destinos",

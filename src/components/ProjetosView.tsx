@@ -1,18 +1,20 @@
 // Portfólio no estilo Notion: a mesma lista vista como tabela, quadro,
-// galeria ou linha do tempo, com filtros, colunas à escolha e visões salvas.
+// galeria ou linha do tempo, com filtros e visões salvas. A Tabela é a tabela padrão da Central desde
+// 14/12/2026 (colunas, ordem, agrupar e Excel dela mesma) e não usa as visões salvas: elas ficam no
+// Quadro, na Galeria e na Linha do tempo.
 
 import { Fragment, useDeferredValue, useEffect, useMemo, useState, type DragEvent } from "react"
 import {
   Archive, ArchiveRestore, CalendarRange, Columns3, Copy, CopyPlus, LayoutGrid, MoreHorizontal, Pencil, Pin, PinOff, Plus, Save, ScanSearch, Search,
-  Settings2, Star, Table2, Trash2, X,
+  Star, Table2, Trash2, X,
 } from "lucide-react"
-import { alternarFavorito, favoritosPrimeiro, useFavoritos } from "@/lib/favoritos"
+import { alternarFavorito, useFavoritos } from "@/lib/favoritos"
 import { toast } from "sonner"
 import { useShallow } from "zustand/react/shallow"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub,
   DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useCentral } from "@/store/useCentral"
@@ -23,8 +25,10 @@ import { assinaturaFiltros, filtrarProjetos, pesoPrioridade, type FiltrosProjeto
 import { data, somaUsd, textoSoma } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { useLembrado } from "@/lib/lembrar"
-import { alternar, ordenarPor, type Ordem } from "@/lib/ordenar"
-import { Barra, CampoOpcao, Pilula, ThOrdenavel, ValorUsd, Vazio } from "./comum"
+import { ordenarPor, type Ordem } from "@/lib/ordenar"
+import type { ColunaTabela } from "@/lib/tabela"
+import { Barra, CampoOpcao, Pilula, ValorUsd, Vazio } from "./comum"
+import { Tabela } from "./tabela/Tabela"
 import { BotaoExportar } from "./BotaoExportar"
 import { BolinhaSaude } from "./Semaforo"
 import { saudeProjeto, type SaudeProjeto } from "@/lib/saudeProjeto"
@@ -60,7 +64,8 @@ type Dialogo = { modo: "salvar" | "renomear"; visao?: Visao; nome: string } | nu
 export function ProjetosView() {
   const { projetos, visoes: todasVisoes, notas, snaps } = useCentral(useShallow(s => ({ projetos: s.projetos, visoes: s.visoes, notas: s.notas, snaps: s.snaps })))
   // a coleção também guarda as visões das outras tabelas e os favoritos (lib/preferencias): aqui só as desta lista
-  const visoes = useMemo(() => visoesDeProjetos(todasVisoes), [todasVisoes])
+  // a lista (Tabela) não usa visões salvas (decisão de 14/12/2026): as visões da lista que existiam ficam guardadas
+  const visoes = useMemo(() => visoesDeProjetos(todasVisoes).filter(v => v.tipo !== "tabela"), [todasVisoes])
   const { criar, salvar, remover } = useCentral(useShallow(s => ({ criar: s.criar, salvar: s.salvar, remover: s.remover })))
   // visão, filtros, ordem, colunas e "arquivados" ficam lembrados entre uma visita e outra
   const [tipo, setTipo] = useLembrado<Tipo>("projetos-tipo", "tabela")
@@ -69,7 +74,8 @@ export function ProjetosView() {
   const [filtros, setFiltros] = useLembrado<Filtros>("projetos-filtros", {})
   const [arquivados, setArquivados] = useLembrado("projetos-arquivados", false)
   const [ordem, setOrdem] = useLembrado<Ordem<Coluna>>("projetos-ordem", { col: "nome", desc: false })
-  const [colunasLembradas, setColunas] = useLembrado<Coluna[]>("projetos-colunas", COLUNAS_PADRAO)
+  // colunas que a lista de antes mostrava: viram o padrão da tabela padrão até a pessoa mexer em Colunas
+  const [colunasLembradas] = useLembrado<Coluna[]>("projetos-colunas", COLUNAS_PADRAO)
   const colunas = useMemo(() => ["nome" as Coluna, ...colunasLembradas.filter(c => c !== "nome" && COLUNAS.some(x => x.col === c))], [colunasLembradas])
   const [dialogo, setDialogo] = useState<Dialogo>(null)
   const [lixeiraAberta, setLixeiraAberta] = useState(false)
@@ -96,7 +102,7 @@ export function ProjetosView() {
   const responsaveis = useMemo(() => [...new Set(projetos.map(p => p.responsavel).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "pt-BR")), [projetos])
   const ind = useIndicadores(projetos)
   const tarefasAbertas = useMemo(() => lista.reduce((s, p) => s + ind(p).tarefas, 0), [lista, ind])
-  // Quadro, Galeria e Linha do tempo seguem a mesma ordem da Tabela (a Tabela ordena sozinha ao clicar no cabeçalho)
+  // Quadro, Galeria e Linha do tempo seguem a ordem escolhida em "Ordem" (a Tabela ordena pelo título das colunas)
   const ordenada = useMemo(() => ordenarPor(lista.map(p => ({ p, i: ind(p) })), ordem, ({ p, i }, col) => chaveColuna(p, i, col)).map(x => x.p), [lista, ind, ordem])
   const colunasQuadro: readonly string[] = agrupar === "fase" ? FASES : agrupar === "status" ? STATUS_PROJETO : agrupar === "prioridade" ? PRIORIDADES : responsaveis
   const moverPara = (p: Projeto, v: string) => salvar("projetos", { ...p, ...comMarcosDaMudanca(p, { [agrupar]: v || undefined }) } as Projeto)
@@ -111,7 +117,7 @@ export function ProjetosView() {
     setDialogo(null)
     const nome = d?.nome.trim()
     if (!d || !nome) return
-    if (d.modo === "salvar") await criar("visoes", { nome, tipo, filtros, ordem, arquivados, colunas })
+    if (d.modo === "salvar") await criar("visoes", { nome, tipo, filtros, ordem, arquivados })
     else if (d.visao) await salvar("visoes", { ...d.visao, nome })
   }
 
@@ -121,10 +127,10 @@ export function ProjetosView() {
     setFiltros({ texto: f.texto, fase: f.fase, status: f.status, responsavel: f.responsavel, area: f.area })
     if (v.ordem && COLUNAS.some(c => c.col === v.ordem!.col)) setOrdem(v.ordem as Ordem<Coluna>)
     if (v.arquivados !== undefined) setArquivados(v.arquivados)
-    if (v.colunas) setColunas(v.colunas.filter((c): c is Coluna => COLUNAS.some(x => x.col === c)))
   }
 
   const temFiltro = Object.values(filtros).some(Boolean)
+  const naLista = tipo === "tabela"
   const visaoAtiva = visoes.find(v => v.tipo === tipo && assinaturaFiltros(v.filtros) === assinaturaFiltros(filtros) && !!v.arquivados === arquivados)
 
   return (
@@ -173,14 +179,14 @@ export function ProjetosView() {
           <Button variant="ghost" size="sm" onClick={() => setFiltros({})}><X className="size-4" />Limpar</Button>
         )}
         <div className="ml-auto flex gap-2">
-          {tipo === "tabela" && <EscolherColunas colunas={colunas} mudar={setColunas} />}
           <Button variant="ghost" size="sm" onClick={() => setLixeiraAberta(true)} title="Projetos excluídos nos últimos 90 dias, com Restaurar"><Trash2 className="size-4" />Lixeira</Button>
-          <Button variant="outline" size="sm" onClick={() => setDialogo({ modo: "salvar", nome: "" })}><Save className="size-4" />Salvar visão</Button>
-          <BotaoExportar nome="Projetos" className="h-8" linhas={lista} colunas={[
+          {!naLista && <Button variant="outline" size="sm" onClick={() => setDialogo({ modo: "salvar", nome: "" })}><Save className="size-4" />Salvar visão</Button>}
+          {/* a lista tem o Excel dela, com as colunas que estão na tela */}
+          {!naLista && <BotaoExportar nome="Projetos" className="h-8" linhas={lista} colunas={[
             { titulo: "Projeto", valor: p => p.nome }, { titulo: "PEP", valor: p => p.pep }, { titulo: "Fase", valor: p => p.fase }, { titulo: "Status", valor: p => p.status },
             { titulo: "Responsável", valor: p => p.responsavel }, { titulo: "Área", valor: p => p.area }, { titulo: "FAST", valor: p => p.fast },
             { titulo: "Orçamento", valor: p => p.budget }, { titulo: "Início", valor: p => p.inicio }, { titulo: "Fim", valor: p => p.fim }, { titulo: "Arquivado", valor: p => !!p.arquivado },
-          ]} />
+          ]} />}
           <Button size="sm" onClick={novo}><Plus className="size-4" />Novo projeto</Button>
         </div>
       </div>
@@ -192,7 +198,7 @@ export function ProjetosView() {
             <DialogDescription>
               {dialogo?.modo === "renomear"
                 ? "Só o nome muda; o que a visão guarda continua igual."
-                : `Guarda o tipo (${TIPOS.find(t => t.id === tipo)?.rotulo}), os filtros, a ordem, as colunas e a caixa "arquivados" com um nome.`}
+                : `Guarda o tipo (${TIPOS.find(t => t.id === tipo)?.rotulo}), os filtros, a ordem e a caixa "arquivados" com um nome.`}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={e => { e.preventDefault(); confirmarDialogo() }} className="space-y-3">
@@ -206,7 +212,7 @@ export function ProjetosView() {
         </DialogContent>
       </Dialog>
 
-      {visoes.length > 0 && (
+      {!naLista && visoes.length > 0 && (
         <div className="flex flex-wrap gap-1.5" role="list" aria-label="Visões salvas">
           {visoes.map(v => {
             const ativa = visaoAtiva?.id === v.id
@@ -230,7 +236,7 @@ export function ProjetosView() {
       {lista.length === 0 ? (
         <Vazio>{projetos.length ? "Nenhum projeto com esses filtros." : "Nenhum projeto ainda. Crie o primeiro ou rode a migração do Notion."}</Vazio>
       ) : tipo === "tabela" ? (
-        <Tabela lista={lista} ind={ind} colunas={colunas} ordem={ordem} setOrdem={setOrdem} />
+        <ListaProjetos lista={lista} ind={ind} colunasAntes={colunas} />
       ) : tipo === "quadro" ? (
         <Quadro lista={ordenada} ind={ind} agrupar={agrupar} colunas={colunasQuadro} mover={moverPara} />
       ) : tipo === "galeria" ? (
@@ -327,7 +333,7 @@ const COLUNAS: { col: Coluna; rotulo: string; classe: string; desc?: boolean; pa
   { col: "fast", rotulo: "FAST", classe: "px-2 py-2" },
   { col: "orcamento", rotulo: "Orçamento", classe: "px-2 py-2 text-right", desc: true, padrao: true },
   { col: "real", rotulo: "Realizado", classe: "px-2 py-2 text-right", desc: true, padrao: true },
-  { col: "compromisso", rotulo: "Compromisso", classe: "px-2 py-2 text-right", desc: true, padrao: true },
+  { col: "compromisso", rotulo: "Compromissado", classe: "px-2 py-2 text-right", desc: true, padrao: true },
   { col: "saldo", rotulo: "Saldo", classe: "px-2 py-2 text-right", padrao: true },
   { col: "rcs", rotulo: "RCs abertas", classe: "px-2 py-2 text-center", desc: true },
   { col: "zeev", rotulo: "Zeev", classe: "px-2 py-2 text-center", desc: true },
@@ -339,6 +345,7 @@ const COLUNAS: { col: Coluna; rotulo: string; classe: string; desc?: boolean; pa
   { col: "tags", rotulo: "Tags", classe: "px-2 py-2" },
 ]
 const COLUNAS_PADRAO = COLUNAS.filter(c => c.padrao).map(c => c.col)
+const rotulo = (col: Coluna) => COLUNAS.find(c => c.col === col)!.rotulo
 
 /** Valor pelo qual a coluna ordena (vazio vai para o fim; ver lib/ordenar). */
 function chaveColuna(p: Projeto, i: Indicadores, col: Coluna) {
@@ -380,42 +387,42 @@ function SeletorOrdem({ ordem, setOrdem }: { ordem: Ordem<Coluna>; setOrdem: (o:
   )
 }
 
-function EscolherColunas({ colunas, mudar }: { colunas: Coluna[]; mudar: (c: Coluna[]) => void }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" title="Escolher as colunas da tabela"><Settings2 className="size-4" />Colunas</Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-h-96 overflow-y-auto">
-        <DropdownMenuLabel>Colunas da tabela</DropdownMenuLabel>
-        {COLUNAS.filter(c => c.col !== "nome").map(c => (
-          <DropdownMenuCheckboxItem key={c.col} checked={colunas.includes(c.col)}
-            onSelect={e => e.preventDefault()}
-            onCheckedChange={marcada => mudar(marcada ? COLUNAS.map(x => x.col).filter(x => x === c.col || colunas.includes(x)) : colunas.filter(x => x !== c.col))}>
-            {c.rotulo}
-          </DropdownMenuCheckboxItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => mudar(COLUNAS_PADRAO)}>Voltar ao padrão</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
+/** Linha da lista: o projeto com os indicadores já calculados. */
+interface LinhaLista { p: Projeto; i: Indicadores }
+
+interface CtxColunas {
+  usdBrl?: number
+  favs: string[]
+  salvar: (p: Projeto) => void
 }
 
-function Tabela({ lista, ind, colunas, ordem, setOrdem }: { lista: Projeto[]; ind: Ind; colunas: Coluna[]; ordem: Ordem<Coluna>; setOrdem: (o: Ordem<Coluna>) => void }) {
-  const salvar = useCentral(s => s.salvar)
+/**
+ * Colunas da lista de Projetos na tabela padrão (14/12/2026): as mesmas da lista de antes, com os mesmos
+ * cliques (estrela, nome, fase, status e prioridade editáveis, números que levam à aba do projeto). As que
+ * a lista não mostrava de cara começam escondidas; a escolha de antes vale até a pessoa mexer em Colunas.
+ */
+function colunasProjetos({ usdBrl, favs, salvar }: CtxColunas, mostradas: readonly string[] = COLUNAS_PADRAO): ColunaTabela<LinhaLista>[] {
   // dinheiro em US$ com o R$ no mouse (30/11/2026): projeto em R$ converte pela PTAX do dia
-  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
   const din = (v: number, moeda: string) => <ValorUsd valor={v} moeda={moeda} usdBrl={usdBrl} />
-  const favs = useFavoritos()
-  // favoritos (estrela) sempre no topo; dentro de cada grupo vale a ordem escolhida
-  const linhas = useMemo(() => favoritosPrimeiro(ordenarPor(lista.map(p => ({ p, i: ind(p) })), ordem, ({ p, i }, col) => chaveColuna(p, i, col)), x => x.p.id, favs), [lista, ind, ordem, favs])
-  const visiveis = COLUNAS.filter(c => colunas.includes(c.col))
   const semSap = <span className="text-muted-foreground" title="Sem coleta do SAP para este PEP">-</span>
-  const celula = (p: Projeto, i: Indicadores, col: Coluna) => {
-    switch (col) {
-      case "nome": return (
-        <td key={col} className="px-3 py-1.5">
+  const traco = <span className="text-muted-foreground">-</span>
+  const dinheiro = (col: Coluna, campo: (f: Financeiro) => number, extra: Partial<ColunaTabela<LinhaLista>> = {}): ColunaTabela<LinhaLista> => ({
+    id: col, titulo: rotulo(col), direita: true, descPrimeiro: true,
+    valor: ({ p, i }) => chaveColuna(p, i, col) as number | null,
+    celula: ({ i }) => (i.fin.temDados ? din(campo(i.fin), i.moeda) : semSap),
+    ...extra,
+  })
+  const elo = (col: Coluna, n: (i: Indicadores) => number, sub: string, title: string, classe?: string): ColunaTabela<LinhaLista> => ({
+    id: col, titulo: rotulo(col), descPrimeiro: true, classe: "text-center",
+    valor: ({ i }) => n(i),
+    celula: ({ p, i }) => (n(i) ? <Elo rota={rotaProjeto(p.id, sub)} title={title} className={classe}>{n(i)}</Elo> : traco),
+  })
+  const cols: ColunaTabela<LinhaLista>[] = [
+    {
+      id: "nome", titulo: "Projeto", valor: ({ p }) => p.nome, classe: "px-1",
+      busca: ({ p }) => [p.nome, p.pep, p.fast, ...(p.tags ?? [])].filter(Boolean).join(" "),
+      celula: ({ p, i }) => (
+        <>
           <button type="button" onClick={() => alternarFavorito(p.id)} aria-pressed={favs.includes(p.id)} aria-label={favs.includes(p.id) ? `Tirar ${p.nome} dos favoritos` : `Favoritar ${p.nome}`}
             className={cn("mr-1 align-middle", favs.includes(p.id) ? "text-[var(--status-warning)]" : "text-muted-foreground/40 hover:text-muted-foreground")}>
             <Star className={cn("size-3.5", favs.includes(p.id) && "fill-current")} />
@@ -423,58 +430,79 @@ function Tabela({ lista, ind, colunas, ordem, setOrdem }: { lista: Projeto[]; in
           <span className="mr-1.5 align-middle"><BolinhaSaude saude={i.saude} /></span>
           <a href={linkProjeto(p)} data-linha className="font-semibold hover:text-primary hover:underline">{p.nome}</a>
           {p.arquivado && <span className="ml-2 text-xs text-muted-foreground">arquivado</span>}
-        </td>
-      )
-      case "fase": return <td key={col} className="px-1"><CampoOpcao valor={p.fase} opcoes={FASES} aoSalvar={v => salvar("projetos", { ...p, ...comMarcosDaMudanca(p, { fase: v }) })} /></td>
-      case "status": return <td key={col} className="px-1"><CampoOpcao valor={p.status} opcoes={STATUS_PROJETO} aoSalvar={v => salvar("projetos", { ...p, status: v })} /></td>
-      case "prioridade": return <td key={col} className="px-1"><CampoOpcao valor={p.prioridade} opcoes={PRIORIDADES} aoSalvar={v => salvar("projetos", { ...p, prioridade: v })} /></td>
-      case "responsavel": return <td key={col} className="max-w-40 truncate px-2 text-xs" title={p.responsavel}>{p.responsavel ? <NomePessoa nome={p.responsavel} cadastravel={false} /> : "-"}</td>
-      case "area": return <td key={col} className="px-2 text-xs">{p.area ?? "-"}</td>
-      case "pep": return <td key={col} className="px-2 whitespace-nowrap font-mono text-xs">{p.pep ?? "-"}</td>
-      case "fast": return <td key={col} className="px-2 text-xs">{p.fast ? <a href={`#/estudos/${p.fast}`} className="hover:text-primary hover:underline" title="Abrir o FAST na aba Estudos">#{p.fast}</a> : "-"}</td>
-      case "orcamento": return <td key={col} className="px-2 text-right tabular-nums whitespace-nowrap">{i.fin.budget > 0 ? din(i.fin.budget, i.moeda) : <span className="text-muted-foreground">-</span>}</td>
-      case "real": return <td key={col} className="px-2 text-right tabular-nums whitespace-nowrap">{i.fin.temDados ? din(i.fin.real, i.moeda) : semSap}</td>
-      case "compromisso": return <td key={col} className="px-2 text-right tabular-nums whitespace-nowrap">{i.fin.temDados ? din(i.fin.compromisso, i.moeda) : semSap}</td>
-      case "saldo": return (
-        <td key={col} className={cn("px-2 text-right tabular-nums whitespace-nowrap", i.fin.temDados && i.fin.saldo < 0 && "text-destructive font-semibold")}>
-          {i.fin.temDados ? din(i.fin.saldo, i.moeda) : semSap}
-        </td>
-      )
-      case "rcs": return <td key={col} className="px-2 text-center">{i.rcsAbertas ? <Elo rota={rotaProjeto(p.id, "financeiro")} title="Ver as RCs no Financeiro do projeto">{i.rcsAbertas}</Elo> : <span className="text-muted-foreground">-</span>}</td>
-      case "zeev": return <td key={col} className="px-2 text-center">{i.zeev ? <Elo rota={rotaProjeto(p.id, "zeev")} title="Ver as solicitações do Zeev do projeto">{i.zeev}</Elo> : <span className="text-muted-foreground">-</span>}</td>
-      case "docsParados": return <td key={col} className="px-2 text-center">{i.docsParados ? <Elo rota={rotaProjeto(p.id, "documentos")} title="Ver os documentos do projeto" className="font-bold text-destructive">{i.docsParados}</Elo> : <span className="text-muted-foreground">-</span>}</td>
-      case "docs": return <td key={col} className="px-2 text-center">{i.docs ? <Elo rota={rotaProjeto(p.id, "documentos")} title="Ver os documentos do projeto">{i.docs}</Elo> : <span className="text-muted-foreground">-</span>}</td>
-      case "tarefas": return (
-        <td key={col} className="px-2 text-center">
+        </>
+      ),
+    },
+    {
+      id: "fase", titulo: "Fase", valor: ({ p }) => p.fase, agrupavel: true,
+      celula: ({ p }) => <CampoOpcao valor={p.fase} opcoes={FASES} aoSalvar={v => salvar({ ...p, ...comMarcosDaMudanca(p, { fase: v }) })} />,
+    },
+    {
+      id: "status", titulo: "Status", valor: ({ p }) => p.status, agrupavel: true,
+      celula: ({ p }) => <CampoOpcao valor={p.status} opcoes={STATUS_PROJETO} aoSalvar={v => salvar({ ...p, status: v })} />,
+    },
+    {
+      id: "prioridade", titulo: "Prioridade", valor: ({ p }) => p.prioridade, ordenarPor: ({ p }) => pesoPrioridade(p.prioridade), filtro: true, agrupavel: true,
+      celula: ({ p }) => <CampoOpcao valor={p.prioridade} opcoes={PRIORIDADES} aoSalvar={v => salvar({ ...p, prioridade: v })} />,
+    },
+    {
+      id: "responsavel", titulo: "Responsável", valor: ({ p }) => p.responsavel, agrupavel: true, classe: "max-w-40 truncate text-xs",
+      celula: ({ p }) => (p.responsavel ? <span title={p.responsavel}><NomePessoa nome={p.responsavel} cadastravel={false} /></span> : "-"),
+    },
+    { id: "area", titulo: "Área", valor: ({ p }) => p.area, agrupavel: true, classe: "text-xs" },
+    { id: "pep", titulo: "PEP", valor: ({ p }) => p.pep, classe: "whitespace-nowrap font-mono text-xs" },
+    {
+      id: "fast", titulo: "FAST", valor: ({ p }) => p.fast, classe: "text-xs",
+      celula: ({ p }) => (p.fast ? <a href={`#/estudos/${p.fast}`} className="hover:text-primary hover:underline" title="Abrir o FAST na aba Estudos">#{p.fast}</a> : "-"),
+    },
+    dinheiro("orcamento", f => f.budget, { celula: ({ i }) => (i.fin.budget > 0 ? din(i.fin.budget, i.moeda) : traco) }),
+    dinheiro("real", f => f.real),
+    dinheiro("compromisso", f => f.compromisso),
+    dinheiro("saldo", f => f.saldo, {
+      descPrimeiro: false,
+      celula: ({ i }) => (i.fin.temDados ? <span className={cn(i.fin.saldo < 0 && "font-semibold text-destructive")}>{din(i.fin.saldo, i.moeda)}</span> : semSap),
+    }),
+    elo("rcs", i => i.rcsAbertas, "financeiro", "Ver as RCs no Financeiro do projeto"),
+    elo("zeev", i => i.zeev, "zeev", "Ver as solicitações do Zeev do projeto"),
+    elo("docsParados", i => i.docsParados, "documentos", "Ver os documentos do projeto", "font-bold text-destructive"),
+    elo("docs", i => i.docs, "documentos", "Ver os documentos do projeto"),
+    {
+      id: "tarefas", titulo: "Tarefas", valor: ({ i }) => i.tarefas, descPrimeiro: true, classe: "text-center",
+      exportar: ({ i }) => i.tarefas,
+      celula: ({ p, i }) => (
+        <>
           {i.tarefas ? <Elo rota={rotaProjeto(p.id, "tarefas")} title="Ver as tarefas do projeto">{i.tarefas}</Elo> : "-"}
           {i.atrasadas > 0 && <span className="ml-1 text-xs font-bold text-destructive">({i.atrasadas} atras.)</span>}
-        </td>
-      )
-      case "inicio": return <td key={col} className="px-2 whitespace-nowrap">{data(p.inicio)}</td>
-      case "fim": return <td key={col} className="px-2 whitespace-nowrap">{data(p.fim)}</td>
-      case "tags": return <td key={col} className="max-w-48 truncate px-2 text-xs" title={p.tags?.join(", ")}>{p.tags?.join(", ") || "-"}</td>
-    }
-  }
+        </>
+      ),
+    },
+    { id: "inicio", titulo: "Início", valor: ({ p }) => p.inicio, classe: "whitespace-nowrap", celula: ({ p }) => data(p.inicio) },
+    { id: "fim", titulo: "Fim", valor: ({ p }) => p.fim, classe: "whitespace-nowrap", celula: ({ p }) => data(p.fim) },
+    {
+      id: "tags", titulo: "Tags", valor: ({ p }) => p.tags?.join(", "), classe: "max-w-48 truncate text-xs",
+      celula: ({ p }) => <span title={p.tags?.join(", ")}>{p.tags?.join(", ") || "-"}</span>,
+    },
+    { id: "acoes", titulo: "Ações", valor: () => null, semOrdem: true, semExcel: true, classe: "text-right", celula: ({ p }) => <AcoesProjeto p={p} /> },
+    // o Excel de antes trazia se o projeto está arquivado
+    { id: "arquivado", titulo: "Arquivado", valor: ({ p }) => (p.arquivado ? "sim" : "não"), soExcel: true },
+  ]
+  return cols.map(c => (c.id === "nome" || c.id === "acoes" || c.soExcel ? c : { ...c, escondida: !mostradas.includes(c.id) }))
+}
+
+function ListaProjetos({ lista, ind, colunasAntes }: { lista: Projeto[]; ind: Ind; colunasAntes: Coluna[] }) {
+  const salvar = useCentral(s => s.salvar)
+  const usdBrl = useCentral(s => s.snaps.sap?.cambio?.usdBrl)
+  const favs = useFavoritos()
+  // abre por nome, como a lista de antes; o terceiro clique no título volta a ela
+  const linhas = useMemo(() => ordenarPor(lista.map(p => ({ p, i: ind(p) })), { col: "nome", desc: false }, ({ p, i }, col: Coluna) => chaveColuna(p, i, col)), [lista, ind])
+  const colunasAntesTxt = colunasAntes.join("|")
+  const cols = useMemo(() => colunasProjetos({ usdBrl, favs, salvar: p => salvar("projetos", p) }, colunasAntesTxt.split("|")), [usdBrl, favs, salvar, colunasAntesTxt])
+  // favoritos (estrela) sempre no topo; dentro de cada grupo vale a ordem escolhida
+  const favorito = useMemo(() => (l: LinhaLista) => favs.includes(l.p.id), [favs])
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full text-sm">
-        <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
-          <tr>
-            {visiveis.map(c => (
-              <ThOrdenavel key={c.col} className={c.classe} ativo={ordem.col === c.col} desc={ordem.desc} onClick={() => setOrdem(alternar(ordem, c.col, c.desc))}>{c.rotulo}</ThOrdenavel>
-            ))}
-            <th className="w-10"><span className="sr-only">Ações</span></th>
-          </tr>
-        </thead>
-        <tbody className="cp-cascata">
-          {linhas.map(({ p, i }) => (
-            <tr key={p.id} className="border-t hover:bg-muted/60">
-              {visiveis.map(c => celula(p, i, c.col))}
-              <td className="px-1 text-right"><AcoesProjeto p={p} /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="rounded-xl border bg-card p-3">
+      <Tabela id="projetos" nome="Projetos" linhas={linhas} colunas={cols} chave={l => l.p.id} noTopo={favorito}
+        vazio="Nenhum projeto com esses filtros." />
     </div>
   )
 }
