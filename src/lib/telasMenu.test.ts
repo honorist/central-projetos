@@ -1,24 +1,19 @@
 import { describe, expect, it } from "vitest"
 import { TELAS_MENU } from "./acesso"
-import { gruposDoMenu } from "./menuAbas"
 
 describe("menu em 5 destinos (reformulação, 04/12/2026)", () => {
-  const grupos = gruposDoMenu(TELAS_MENU)
+  const grupos = [...new Set(TELAS_MENU.map(t => t.grupo))].map(grupo => ({ grupo, abas: TELAS_MENU.filter(t => t.grupo === grupo) }))
   it("são cinco, nesta ordem", () =>
     expect(grupos.map(g => g.grupo)).toEqual(["Hoje", "Projetos", "Acompanhar", "Anotações", "Configurar"]))
-  it("cada tela no seu destino", () =>
+  it("cada tela no seu destino (Tarefas em Hoje, como no design)", () =>
     expect(grupos.map(g => g.abas.map(a => a.id))).toEqual([
-      ["hoje"],
+      ["hoje", "tarefas"],
       ["projetos", "estudos"],
       ["documentos", "status", "zeev", "financeiro", "terceiros", "demandas", "alocados", "orientacoes"],
-      ["tarefas", "reunioes"],
+      ["reunioes"],
       ["integracoes"],
     ]))
-  it("Hoje e Configurar são botões diretos", () => {
-    expect(grupos[0].direto).toBe(true)
-    expect(grupos[4].direto).toBe(true)
-    expect(grupos[4].abas[0].rotulo).toBe("Configurar")
-  })
+  it("Configurar é uma tela só", () => expect(grupos[4].abas.map(a => a.rotulo)).toEqual(["Configurar"]))
   it("nenhuma tela repetida", () => expect(new Set(TELAS_MENU.map(t => t.id)).size).toBe(TELAS_MENU.length))
 })
 

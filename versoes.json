@@ -1,5 +1,18 @@
 [
   {
+    "versao": "0.23.0",
+    "data": "2026-12-14",
+    "titulo": "Menu lateral com os 5 destinos",
+    "itens": [
+      "As abas do topo viraram um menu à esquerda, com os 5 destinos: Hoje, Projetos, Acompanhar, Anotações e Configurar.",
+      "Em Acompanhar as listas ficam por assunto: Compras, Documentos, Contratos e terceiros, Equipe e Análise de riscos (APP).",
+      "Tarefas passou para Hoje; Pessoas e Análise de riscos (APP) saíram de Projetos e foram para Acompanhar.",
+      "O botão Recolher o menu, no pé do menu, deixa só os ícones; o nome aparece ao passar o mouse. A escolha fica lembrada neste computador.",
+      "No celular o mesmo menu abre pelo botão do canto de cima.",
+      "Os endereços e os atalhos de teclado continuam os mesmos, e cada pessoa só vê as telas liberadas para ela."
+    ]
+  },
+  {
     "versao": "0.22.0",
     "data": "2026-12-13",
     "titulo": "Link rápido em blocos",

@@ -60,6 +60,7 @@ export type IdTela = (typeof IDS_TELAS)[number]
 
 // Fonte única das telas do menu (04/12/2026): o App monta as abas daqui e o servidor é conferido por teste.
 // Cinco destinos: Hoje, Projetos, Acompanhar (as listas que cruzam projetos), Anotações e Configurar.
+// O grupo de cada tela é o destino dela no menu lateral (lib/menuLateral, que também tem as seções de Acompanhar).
 export const TELAS_MENU: readonly { id: IdTela; rotulo: string; grupo: string; atalho?: string }[] = [
   { id: "hoje", rotulo: "Hoje", grupo: "Hoje", atalho: "h" },
   { id: "projetos", rotulo: "Projetos", grupo: "Projetos", atalho: "p" },
@@ -73,7 +74,7 @@ export const TELAS_MENU: readonly { id: IdTela; rotulo: string; grupo: string; a
   { id: "alocados", rotulo: "Alocados", grupo: "Acompanhar", atalho: "a" },
   // páginas públicas de crachá e de visita e os pedidos de visita (07/12/2026)
   { id: "orientacoes", rotulo: "Orientações", grupo: "Acompanhar", atalho: "o" },
-  { id: "tarefas", rotulo: "Tarefas", grupo: "Anotações", atalho: "t" },
+  { id: "tarefas", rotulo: "Tarefas", grupo: "Hoje", atalho: "t" },
   { id: "reunioes", rotulo: "Mapa mental", grupo: "Anotações", atalho: "m" },
   { id: "integracoes", rotulo: "Configurar", grupo: "Configurar", atalho: "i" },
 ]
