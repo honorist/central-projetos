@@ -108,6 +108,20 @@ export function empresasPorPedido(contratosRainbow, pedidos, cnpjsJa) {
 /** O Rainbow não diz quem está no pedido: a lista da empresa só vale se todos os ativos dela cabem nele. */
 export const listaCompleta = (ativosDaEmpresa, noPedido) => Number(ativosDaEmpresa) <= Number(noPedido)
 
+// prestadores por página no BindFuncionarios da coleta: lista com isso ou mais pode ter ficado pela metade
+export const POR_PAGINA_PRESTADORES = 1000
+
+/**
+ * Listas de prestadores já lidas, para a leitura dos documentos (vencimentos do MCP) não pedir de novo
+ * (14/12/2026): { id_emp_terc: lista }. Só as que vieram inteiras; a que falhou ou encheu a página o MCP lê
+ * como antes. MCP antigo ignora a opção. Exportado para teste.
+ */
+export function prestadoresLidos(empresas, listas) {
+  const out = {}
+  empresas.forEach((e, i) => { if (Array.isArray(listas[i]) && listas[i].length < POR_PAGINA_PRESTADORES) out[e.id_emp_terc] = listas[i] })
+  return out
+}
+
 /** Pedidos de cada contrato, pelos itens da ME2N que a coleta do SAP guardou. */
 function pedidosDoSap(contrato) {
   try {
@@ -397,10 +411,10 @@ async function main(saida, args) {
     for (const c of completas.keys()) parciais.delete(c)
     const cc = [...completas.values()]
     m.anotar("empresas_lidas", cc.length + parciais.size)
-    const listas = cc.length ? await m.etapa("prestadores", () => s.callMany(DASH, "BindFuncionarios", cc.map(e => ({ id_emp_terc: e.id_emp_terc, status: [1, 2, 3], exibe_desligados: false, id_filial: " ", func_cpf: "", nomefuncionario: "", viewMode: 0, modo_cadastro: 0, pagina: 1, itens_per_page: 1000 })))) : []
+    const listas = cc.length ? await m.etapa("prestadores", () => s.callMany(DASH, "BindFuncionarios", cc.map(e => ({ id_emp_terc: e.id_emp_terc, status: [1, 2, 3], exibe_desligados: false, id_filial: " ", func_cpf: "", nomefuncionario: "", viewMode: 0, modo_cadastro: 0, pagina: 1, itens_per_page: POR_PAGINA_PRESTADORES })))) : []
     const prestadoresDe = new Map(cc.map((e, i) => [e.cgc, Array.isArray(listas[i]) ? listas[i] : null]))
     const opc = { dias, incluir_empresa: true, exportar: false, limite: 100000 }
-    const vC = cc.length ? await m.etapa("documentos_empresas_completas", () => vencimentos({ ...opc, incluir_prestadores: true, empresas: cc })) : { itens: [] }
+    const vC = cc.length ? await m.etapa("documentos_empresas_completas", () => vencimentos({ ...opc, incluir_prestadores: true, empresas: cc, prestadores: prestadoresLidos(cc, listas) })) : { itens: [] }
     const vP = parciais.size ? await m.etapa("documentos_empresas_parciais", () => vencimentos({ ...opc, incluir_prestadores: false, empresas: [...parciais.values()] })) : { itens: [] }
     const itensDe = nome => [...vC.itens, ...vP.itens].filter(x => x.empresa === nome)
     console.log(`  ${cc.length + parciais.size} empresas lidas (${seg()} s)`)

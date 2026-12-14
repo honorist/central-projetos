@@ -17,6 +17,7 @@ import { DIAS_MANTIDO, alertaSumidos, conferirSumidos, hojeLocal, listarSumidos,
 import { escaparRegex, obterConfig, primeiroNome, semAcento } from "../server/config.mjs"
 import { etapaEncerrada, termoAprovado } from "../src/regras/documentos.ts"
 import { medicao } from "./medir.mjs"
+import { umaVezPorChave } from "./paralelo.mjs"
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url))
 const RAIZ = path.resolve(AQUI, "..")
@@ -595,14 +596,15 @@ export function ligadoNaoLido(l, pep, anterioresTermos, hoje = hojeLocal()) {
  * Termos do projeto: pelo PEP pai e pelos filhos que não estão debaixo dele (cada um é uma busca), mais os ligados à mão.
  * anteriores: termos da coleta anterior (o ligado que não foi lido fica o de lá, com prazo).
  */
-async function termosDoProjeto(p, { anteriores = [], alertas = [] } = {}) {
+async function termosDoProjeto(p, { anteriores = [], alertas = [], uma = (chave, fn) => fn() } = {}) {
   const out = []
-  for (const pep of pepsRaiz(p)) out.push(...await termosDoPep(pep))
+  // uma: memória da rodada (umaVezPorChave): projetos com o mesmo PEP ou o mesmo termo ligado não repetem a busca
+  for (const pep of pepsRaiz(p)) out.push(...await uma(`pep ${pep}`, () => termosDoPep(pep)))
   const pepDoProjeto = pepsRaiz(p)[0] ?? p.pep ?? ""
   for (const l of p.termosLigados ?? []) {
     if (out.some(t => t.docId === l.docId)) continue
     let achado
-    try { achado = (await documentosPorNumero(l.item)).find(d => d.docId === l.docId) } catch { /* não lido: fica o da coleta anterior */ }
+    try { achado = (await uma(`numero ${l.item}`, () => documentosPorNumero(l.item))).find(d => d.docId === l.docId) } catch { /* não lido: fica o da coleta anterior */ }
     if (achado) { out.push({ ...achado, pep: pepDoProjeto, tipo: l.tipo }); continue }
     const r = ligadoNaoLido(l, pepDoProjeto, anteriores)
     if (r.termo) { out.push(r.termo); alertas.push(`GreenDocs: ${l.tipo} ${l.item} ligado ao projeto não foi lido; mantido o da coleta anterior`) }
@@ -686,7 +688,8 @@ async function termosDoPep(pep) {
   const chave = pepParaBusca(pep)
   if (chave.length < 8) return []
   const out = []
-  // os 4 do ciclo e as solicitações de mudança (SM, podem ser várias)
+  // os 4 do ciclo e as solicitações de mudança (SM, podem ser várias). Uma busca por vez de propósito: com as 5 ao
+  // mesmo tempo (limite 3) a rodada não encurtou, medido em 14/12/2026; a fila do GreenDocs já está cheia com o bloco C
   for (const [tipo, itemTypeId] of Object.entries(TIPOS_TERMO_TODOS)) {
     const r = await api("POST", "view/ListSearchItems", { searchValue: chave, projectId: PROJETO_GD, page: 1, itemTypeId }, { orderBy: {} })
     const porDoc = new Map()
@@ -899,10 +902,10 @@ export async function coletarProjetos({ projetoId } = {}) {
   const t0 = Date.now()
   // e na medição (scripts/medir.mjs): as quatro partes rodam juntas, cada uma conta do começo da rodada até acabar
   const cronometro = (nome, p) => p.then(r => { const ms = Date.now() - t0; console.log(`  ${nome}: ${Math.round(ms / 1000)} s`); medicao().marcar(`bloco_${nome.replace(/\s+/g, "_")}`, ms); return r })
-  const rodada = () => Promise.all([
+  const rodada = (uma = umaVezPorChave()) => Promise.all([
     cronometro("comigo", parte("comigo", "A", comigo)), cronometro("termos que criei", parte("termos que criei", "B", () => termosQueCriei(anteriores, alertas))),
     cronometro("documentos dos projetos", lerBlocoC(() => documentosDosProjetos(ativos), alertas)),
-    cronometro("termos dos projetos", Promise.all(ativos.filter(p => pepsRaiz(p).length).map(p => termosDoProjeto(p, { anteriores: ultimo?.termos, alertas }))).then(t => t.flat())),
+    cronometro("termos dos projetos", Promise.all(ativos.filter(p => pepsRaiz(p).length).map(p => termosDoProjeto(p, { anteriores: ultimo?.termos, alertas, uma }))).then(t => t.flat())),
   ])
   let [a, b, c, termos] = await rodada()
   console.log(`  conferência do cache: ${leituras.conferidos} relido(s) no GreenDocs, ${leituras.divergentes.length} diferente(s)`)

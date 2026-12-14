@@ -27,3 +27,39 @@ describe("comLimite", () => {
     expect(await comLimite([], 4, async () => { throw new Error("não") })).toEqual([])
   })
 })
+
+import { umaVezPorChave } from "./paralelo.mjs"
+
+describe("umaVezPorChave", () => {
+  it("a mesma chave pede uma vez só, mesmo ao mesmo tempo; cada um recebe a sua cópia", async () => {
+    let pedidos = 0
+    const uma = umaVezPorChave()
+    const buscar = async () => { pedidos++; await espera(5); return [{ item: "T-1", campos: { a: 1 } }] }
+    const [a, b] = await Promise.all([uma("x", buscar), uma("x", buscar)])
+    const c = await uma("x", buscar)
+    expect(pedidos).toBe(1)
+    expect(a).toEqual(b)
+    expect(c).toEqual(a)
+    a[0].campos.a = 2
+    expect(b[0].campos.a).toBe(1)
+    expect(c[0].campos.a).toBe(1)
+  })
+
+  it("chaves diferentes pedem cada uma", async () => {
+    const uma = umaVezPorChave()
+    let pedidos = 0
+    await Promise.all(["x", "y", "x"].map(k => uma(k, async () => { pedidos++; return k })))
+    expect(pedidos).toBe(2)
+  })
+
+  it("erro vai para quem esperava junto, e o próximo pedido tenta de novo", async () => {
+    const uma = umaVezPorChave()
+    let pedidos = 0
+    const falha = async () => { pedidos++; await espera(2); throw new Error("caiu") }
+    const r = await Promise.allSettled([uma("x", falha), uma("x", falha)])
+    expect(r.map(x => x.status)).toEqual(["rejected", "rejected"])
+    expect(pedidos).toBe(1)
+    expect(await uma("x", async () => { pedidos++; return 7 })).toBe(7)
+    expect(pedidos).toBe(2)
+  })
+})

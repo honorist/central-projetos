@@ -196,3 +196,21 @@ describe("um contrato só e consultas (07/12/2026)", () => {
     expect(ehCpf("Maria")).toBe(false)
   })
 })
+
+import { prestadoresLidos, POR_PAGINA_PRESTADORES } from "./rainbow-coletar.mjs"
+
+describe("prestadores já lidos vão para a leitura dos documentos (14/12/2026)", () => {
+  const pessoa = n => ({ nome: `Pessoa ${n}`, funcionario_status: [{ id_grupo_cobranca: "0", status: 1 }] })
+  it("cada empresa pelo id do Rainbow, só com a lista que veio inteira", () => {
+    const empresas = [{ id_emp_terc: "A" }, { id_emp_terc: "B" }, { id_emp_terc: "C" }, { id_emp_terc: "D" }]
+    const cheia = Array.from({ length: POR_PAGINA_PRESTADORES }, (_, i) => pessoa(i))
+    const r = prestadoresLidos(empresas, [[pessoa(1)], { erro: "caiu" }, cheia, []])
+    // B falhou e C pode ter mais gente que a página: essas o MCP lê de novo, como antes
+    expect(Object.keys(r)).toEqual(["A", "D"])
+    expect(r.A).toEqual([pessoa(1)])
+    expect(r.D).toEqual([])
+  })
+  it("sem empresas, nada", () => {
+    expect(prestadoresLidos([], [])).toEqual({})
+  })
+})

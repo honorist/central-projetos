@@ -1,5 +1,15 @@
 [
   {
+    "versao": "0.24.1",
+    "data": "2026-12-14",
+    "titulo": "Coletas do GreenDocs e do Rainbow mais rápidas",
+    "itens": [
+      "Coleta do GreenDocs mais rápida: projetos com o mesmo PEP ou o mesmo termo ligado não repetem a busca na mesma rodada",
+      "Coleta do Rainbow mais rápida: a lista de prestadores de cada empresa é lida uma vez só, e não mais duas",
+      "Coleta do Rainbow não espera mais a tela inteira do sistema carregar antes de começar a ler"
+    ]
+  },
+  {
     "versao": "0.24.0",
     "data": "2026-12-14",
     "titulo": "Lista de Projetos na tabela padrão",
