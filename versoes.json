@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.28.0",
+    "data": "2026-12-15",
+    "titulo": "Central sem a marca da empresa",
+    "itens": [
+      "O topo e a tela de entrada não mostram mais a logo nem o nome da empresa: no lugar entra o ícone próprio da Central.",
+      "O ícone da aba do navegador e o dos avisos do Windows também passam a ser o da Central, inclusive antes de entrar."
+    ]
+  },
+  {
     "versao": "0.27.0",
     "data": "2026-12-15",
     "titulo": "Menu de volta no topo da tela",

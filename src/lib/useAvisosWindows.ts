@@ -43,7 +43,7 @@ export function useAvisosWindows() {
     const { novos, vistos } = avisosNovos(avisosAgora(snaps, status), lerVistos())
     gravarVistos(vistos)
     for (const a of novos.slice(0, POR_VEZ)) {
-      const n = new Notification(a.titulo, { body: a.corpo, tag: a.chave, icon: "/marca/icone" })
+      const n = new Notification(a.titulo, { body: a.corpo, tag: a.chave, icon: "/icone-central.svg" })
       n.onclick = () => { window.focus(); if (a.rota) ir(a.rota); n.close() }
     }
     if (novos.length > POR_VEZ) new Notification(`Mais ${novos.length - POR_VEZ} aviso(s) na Central`, { body: "Abra a Central para ver", tag: "central-mais" })

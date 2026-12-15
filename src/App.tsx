@@ -354,10 +354,10 @@ function Central({ usuario }: { usuario: Usuario }) {
               </div>
             </>} />
           <button type="button" className="flex items-center gap-3 text-left" onClick={() => ir("/hoje")}>
-            <img src={escuro ? "/marca/logoBranco" : "/marca/logo"} alt={rotulo("empresa")} className="h-8 w-auto md:h-10" onError={e => { e.currentTarget.style.display = "none" }} />
+            <img src="/icone-central.svg" alt="" className="size-8 md:size-10" />
             {/* tela estreita: só o logo (o título não cabe ao lado da busca e dos botões) */}
             <div className="hidden sm:block">
-              <p className="sobretitulo leading-none">{rotulo("empresa")} · Projetos de capital</p>
+              <p className="sobretitulo leading-none">Projetos de capital</p>
               <h1 className="text-lg leading-tight">Central de Projetos</h1>
             </div>
           </button>
@@ -475,11 +475,11 @@ function Central({ usuario }: { usuario: Usuario }) {
   )
 }
 
-/** Ícone da aba do navegador: o da marca, servido com sessão (antes do login fica o padrão do navegador). */
+/** Ícone da aba do navegador (15/12/2026): o ícone próprio da Central, sem a marca da empresa. */
 function aplicarIcone() {
   let link = document.querySelector<HTMLLinkElement>("link[rel=icon]")
   if (!link) { link = document.createElement("link"); link.rel = "icon"; document.head.appendChild(link) }
-  link.href = "/marca/icone"
+  link.href = "/icone-central.svg"
 }
 
 type Portao = { fase: "conferindo" } | { fase: "login" } | { fase: "trocar" } | { fase: "falha"; erro: string } | { fase: "dentro"; usuario: Usuario }

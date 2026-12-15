@@ -18,7 +18,8 @@ export function MolduraAcesso({ titulo, subtitulo, children }: { titulo: string;
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4 py-8">
       <div className="w-full max-w-sm rounded-xl border bg-card p-6 shadow-sm">
-        {/* antes do login a tela não lê a configuração nem o logo (servido só com sessão) */}
+        {/* antes do login a tela não lê a configuração; o ícone é o próprio da Central, sem a marca da empresa */}
+        <img src="/icone-central.svg" alt="" className="mb-3 size-10" />
         <p className="sobretitulo leading-none">Projetos de capital</p>
         <h1 className="mt-1 text-xl leading-tight">{titulo}</h1>
         {subtitulo && <p className="mt-1 text-sm text-muted-foreground">{subtitulo}</p>}
