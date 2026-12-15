@@ -33,3 +33,7 @@ Thumbs.db
 
 # Build do Rust (feito em contêiner)
 servidor-rs/target/
+
+# cópias de conflito do OneDrive (nunca vão para o git)
+*_PC.*
+*_PC-[0-9]*

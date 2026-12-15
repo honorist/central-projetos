@@ -1,5 +1,14 @@
 [
   {
+    "versao": "0.27.0",
+    "data": "2026-12-15",
+    "titulo": "Menu de volta no topo da tela",
+    "itens": [
+      "O menu lateral saiu: as telas voltam a ficar nas abas do topo, como antes da versão 0.23.0.",
+      "No celular, o botão ☰ volta a abrir os mesmos grupos das abas do topo."
+    ]
+  },
+  {
     "versao": "0.26.0",
     "data": "2026-12-14",
     "titulo": "Menu lateral que cabe na tela, com números e projetos fixados",

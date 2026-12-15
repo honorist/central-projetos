@@ -1,5 +1,5 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { AlertTriangle, Check, Loader2, Moon, Rows3, Rows4, Search, Settings2, Sun, WifiOff } from "lucide-react"
+import { Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { AlertTriangle, ChartColumn, IdCard, ShieldAlert, Check, CheckSquare, Loader2, ClipboardList, FileText, FolderKanban, HardHat, Lightbulb, Moon, Network, PlugZap, Presentation, Rows3, Rows4, Search, Settings2, Sun, Sunrise, TreePine, UsersRound, Wallet, WifiOff, Workflow, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ErroDaAba } from "@/components/ErroDaAba"
@@ -10,11 +10,8 @@ import { useShallow } from "zustand/react/shallow"
 import { ir, lembrarRolagem, useRota } from "@/lib/rota"
 import { BotaoAtualizarTudo } from "@/components/Atualizar"
 import { BuscaGlobal } from "@/components/BuscaGlobal"
+import { BarraAbas } from "@/components/BarraAbas"
 import { MenuCelular } from "@/components/MenuCelular"
-import { MenuLateral } from "@/components/MenuLateral"
-import { contadoresDoMenu, itemAberto, montarMenu, secoesDeProjetos } from "@/lib/menuLateral"
-import { acoesDoHoje } from "@/lib/acoesHoje"
-import { hojeISO } from "@/lib/vinculos"
 import { LinkRapido, LinksRapidosCelular } from "@/components/LinkRapido"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { SinoNovidades } from "@/components/Novidades"
@@ -24,7 +21,7 @@ import { FOLGA_RODADA_MIN, dadoAtrasado, rodadaPrevista } from "@/lib/rodada"
 import { usePolling } from "@/lib/usePolling"
 import { estudoDestaque, janelaGestaoFel } from "@/lib/gestaoFel"
 import { painelDaRota } from "@/lib/links"
-import { subirFavoritosLocais, useFavoritos, useRecentes } from "@/lib/favoritos"
+import { subirFavoritosLocais } from "@/lib/favoritos"
 import type { Fonte } from "@/lib/tipos"
 import { AvisoSessao } from "@/components/AvisoSessao"
 import { TelaLogin, MolduraAcesso, ErroAcesso } from "@/components/acesso/TelaLogin"
@@ -32,7 +29,7 @@ import { TrocarSenhaObrigatoria } from "@/components/acesso/TrocarSenha"
 import { MenuUsuario } from "@/components/acesso/MenuUsuario"
 import { acessoEu, ErroSemLogin, ErroTrocarSenha, lerConfigPublica } from "@/lib/api"
 import { definirConfigPublica, nomesFonte, rotulo } from "@/lib/configPublica"
-import { abaLiberada, ATALHO_TELA, primeiraAbaLiberada, TELAS_MENU, type Usuario } from "@/lib/acesso"
+import { abaLiberada, ATALHO_TELA, primeiraAbaLiberada, TELAS_MENU, type IdTela, type Usuario } from "@/lib/acesso"
 
 // cada aba carrega na primeira vez que é aberta: a Central abre mais rápido
 const ProjetosView = abaPreguicosa(() => import("@/components/ProjetosView").then(m => ({ default: m.ProjetosView })))
@@ -58,23 +55,31 @@ const AppsView = abaPreguicosa(() => import("@/components/AppsProjeto").then(m =
 const TelaOrientacoes = abaPreguicosa(() => import("@/components/orientacoes/TelaOrientacoes").then(m => ({ default: m.TelaOrientacoes })))
 const ReportsView = abaPreguicosa(() => import("@/components/ReportsView").then(m => ({ default: m.ReportsView })))
 
-// As telas (id, nome e destino) têm uma fonte só, TELAS_MENU em lib/acesso (04/12/2026); o menu lateral
-// (lib/menuLateral, 14/12/2026) diz onde cada uma fica nos 5 destinos: Hoje | Projetos | Acompanhar | Anotações | Configurar.
-// Rainbow era "Terceiros" (a rota continua /terceiros); Demandas e Alocados ganham o nome da configuração.
+// As telas (id, nome e destino) têm uma fonte só, TELAS_MENU em lib/acesso (04/12/2026); aqui entra só o ícone.
+// Cinco destinos: Hoje | Projetos | Acompanhar | Anotações | Configurar (destino de uma tela só vira botão direto).
+// Rainbow era "Terceiros" (a rota continua /terceiros); Demandas e Alocados ganham o nome da configuração (abasComNomes).
 // A Agenda saiu do menu, mas a tela continua: os links "agenda completa" e "ver a Agenda" levam a ela.
-const IDS_MENU = TELAS_MENU.map(t => t.id)
+const ICONE_TELA: Record<IdTela, typeof Sunrise> = {
+  hoje: Sunrise, projetos: FolderKanban, estudos: Lightbulb, documentos: FileText, status: Presentation, zeev: Workflow,
+  financeiro: Wallet, terceiros: HardHat, demandas: Wrench, alocados: ClipboardList, orientacoes: IdCard, tarefas: CheckSquare, reunioes: Network, integracoes: PlugZap,
+}
+const ABAS = TELAS_MENU.map(t => ({ ...t, icone: ICONE_TELA[t.id] }))
+
+// sub-áreas que entram direto no menu do grupo (pedido do usuário, 05/11/2026): Report mensal e Pessoas, de Projetos
+const SUB_ABAS_FIXAS = {
+  projetos: [{ id: "report", rotulo: "Report mensal", icone: ChartColumn }, { id: "pessoas", rotulo: "Pessoas", icone: UsersRound },
+    // APPs (Análise de Problemas Potenciais) de todos os projetos; cada projeto tem a aba APP com as dele (27/11/2026)
+    { id: "apps", rotulo: "Análise de riscos (APP)", icone: ShieldAlert }],
+}
 
 /**
- * O menu deste usuário, com os nomes da configuração e o atalho do estudo em destaque (gestaoFel.projeto),
- * que abre a Gestão FEL na mesma janela do botão do estudo (09/11/2026). Montado na hora: a configuração
- * só chega depois do login.
+ * Sub-abas com o atalho do estudo em destaque (gestaoFel.projeto da configuração): abre a Gestão FEL na mesma
+ * janela do botão do estudo (09/11/2026). Montado na hora: a configuração só chega depois do login.
  */
-function menuDoUsuario(u: Usuario) {
+function subAbas() {
   const d = estudoDestaque()
-  return montarMenu(u, {
-    nomes: { demandas: rotulo("demandas"), alocados: rotulo("alocados") },
-    extras: d ? { estudos: [{ chave: "estudo-destaque", rotulo: `${d.rotulo || d.titulo} (Gestão FEL)`, rota: "/estudos", janela: janelaGestaoFel(d.numero, d.titulo) }] } : {},
-  })
+  if (!d) return SUB_ABAS_FIXAS
+  return { ...SUB_ABAS_FIXAS, estudos: [{ id: "estudo-destaque", rotulo: `${d.rotulo || d.titulo} (Gestão FEL)`, icone: TreePine, janela: janelaGestaoFel(d.numero, d.titulo) }] }
 }
 
 const INTERVALO_MS = 10_000
@@ -111,9 +116,11 @@ function useDensidade() {
 
 // "g" seguido da letra troca de aba (como no Gmail): g h = Hoje, g p = Projetos...
 const ATALHO_ABA = ATALHO_TELA
+/** As abas com os nomes da configuração (fornecedor das demandas e contratada dos alocados). */
+const abasComNomes = (u?: Usuario) => ABAS.filter(a => abaLiberada(u, a.id)).map(a => (a.id === "demandas" ? { ...a, rotulo: rotulo("demandas") } : a.id === "alocados" ? { ...a, rotulo: rotulo("alocados") } : a))
 /** O que a tecla "?" mostra (a mesma lista que o useAtalhos atende). */
 const listaAtalhos = (): { grupo: string; itens: [string, string][] }[] => {
-  const NOME_ABA: Record<string, string> = { ...Object.fromEntries(TELAS_MENU.map(t => [t.id, t.rotulo])), demandas: rotulo("demandas"), alocados: rotulo("alocados") }
+  const NOME_ABA = Object.fromEntries(abasComNomes().map(a => [a.id, a.rotulo])) as Record<(typeof ABAS)[number]["id"], string>
   return [
   { grupo: "Em qualquer tela", itens: [["Ctrl+K ou /", "Buscar em tudo (projetos, pessoas, RCs, abas, ações)"], ["J e K", "Andar pelas linhas da lista (Enter abre)"], ["Shift+D", "Densidade compacta ou confortável"], ["?", "Esta lista"]] },
   { grupo: "Trocar de aba: g e depois a letra", itens: Object.entries(ATALHO_ABA).map(([letra, id]) => [`g ${letra}`, NOME_ABA[id]]) },
@@ -290,16 +297,8 @@ function Central({ usuario }: { usuario: Usuario }) {
   // o report mensal fica dentro de Projetos (/projetos/report); o endereço antigo /reports cai lá
   const aba = rota[0] === "projeto" || rota[0] === "reports" ? "projetos" : (rota[0] ?? "hoje")
   const subProjetos = rota[0] === "reports" ? "report" : rota[1]
-  // o menu deste usuário, com Fixados e Recentes no topo (projetos com estrela e os últimos abertos), e o
-  // item aberto (o mesmo no desktop e no celular); refeito só quando muda o que ele mostra
-  const { projetos, snaps, tarefas, descartes, visitas } = useCentral(useShallow(s => ({ projetos: s.projetos, snaps: s.snaps, tarefas: s.tarefas, descartes: s.descartes, visitas: s.visitas })))
-  const favoritos = useFavoritos()
-  const recentes = useRecentes()
-  const menu = useMemo(() => [...secoesDeProjetos({ favoritos, recentes, projetos, liberado: abaLiberada(usuario, "projetos") }), ...menuDoUsuario(usuario)], [favoritos, recentes, projetos, usuario])
-  const itemAtivo = itemAberto(rota, menu)
-  // número de pendências em cada item: a mesma conta do quadro Pendências do Hoje (v0.26.0)
-  const hoje = hojeISO()
-  const contadores = useMemo(() => contadoresDoMenu(acoesDoHoje({ projetos, snaps, tarefas, hoje, descartes, visitas })), [projetos, snaps, tarefas, hoje, descartes, visitas])
+  // sub-área aberta (Report, Pessoas, APPs), a mesma para o menu do desktop e o do celular
+  const subDoMenu = rota[0] !== "projeto" && (subProjetos === "report" || subProjetos === "pessoas" || subProjetos === "apps") ? subProjetos : undefined
 
   useEffect(() => {
     carregar()
@@ -311,7 +310,7 @@ function Central({ usuario }: { usuario: Usuario }) {
   useEffect(() => { try { localStorage.setItem("central-ultima-aba", aba) } catch { /* só nesta sessão */ } }, [aba])
   // tela que o master não liberou para este usuário (03/12/2026): vai para a primeira liberada
   useEffect(() => {
-    if (IDS_MENU.some(id => id === aba) && !abaLiberada(usuario, aba)) ir(`/${primeiraAbaLiberada(usuario, IDS_MENU)}`)
+    if (ABAS.some(a => a.id === aba) && !abaLiberada(usuario, aba)) ir(`/${primeiraAbaLiberada(usuario, ABAS.map(a => a.id))}`)
   }, [aba, usuario])
   // favoritos que estavam só no navegador deste PC passam a valer nos dois (uma vez)
   useEffect(() => { if (carregado && !falhaCarga) subirFavoritosLocais() }, [carregado, falhaCarga])
@@ -335,12 +334,12 @@ function Central({ usuario }: { usuario: Usuario }) {
 
   return (
     <div className="min-h-screen bg-muted/40">
-      {/* fica sempre no topo ao rolar a página (logo, busca e os botões); as telas ficam no menu lateral */}
+      {/* fica sempre no topo ao rolar a página (logo, busca e as abas) */}
       <header ref={topo} className="sticky top-0 z-40 border-b bg-card shadow-sm">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 md:py-3 lg:px-4">
+        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 md:py-3 lg:px-4">
           <div className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-2 md:gap-x-4">
-          {/* celular (02/12/2026): o menu fica na gaveta do ☰; o topo é uma linha só */}
-          <MenuCelular menu={menu} ativa={itemAtivo} contadores={contadores}
+          {/* celular (02/12/2026): as abas ficam no menu ☰; o topo é uma linha só */}
+          <MenuCelular abas={abasComNomes(usuario)} ativa={aba} subAbas={subAbas()} sub={subDoMenu}
             rodape={<>
               <BotaoAtualizarTudo comRotulo />
               <LinksRapidosCelular />
@@ -408,14 +407,13 @@ function Central({ usuario }: { usuario: Usuario }) {
             <MenuUsuario usuario={usuario} />
           </div>
           </div>
+          <BarraAbas abas={abasComNomes(usuario)} ativa={aba} atalhos={ATALHO_ABA} subAbas={subAbas()} sub={subDoMenu} />
         </div>
       </header>
       {carregado && aba !== "hoje" && aba !== "integracoes" && <AvisoDadoVelho />}
           {carregado && <AvisoSessao />}
 
-      <div className="flex">
-      <MenuLateral menu={menu} ativa={itemAtivo} contadores={contadores} />
-      <main className="mx-auto max-w-[1760px] min-w-0 flex-1 px-3 py-5 lg:px-4">
+      <main className="mx-auto max-w-[1760px] px-3 py-5 lg:px-4">
         {!carregado ? (
           <Carregando tipo="cartoes" />
         ) : falhaCarga ? (
@@ -426,7 +424,7 @@ function Central({ usuario }: { usuario: Usuario }) {
             {rota[0] === "projeto" && rota[1] ? (
               <ProjetoPagina key={rota[1]} id={rota[1]} sub={rota[2]} />
             ) : aba === "projetos" ? (
-              // Report mensal, Pessoas e Análise de riscos têm item próprio no menu lateral (endereço debaixo de /projetos): sem o seletor aqui
+              // Report mensal e Pessoas ficam no menu "Projetos" do topo (pedido do usuário, 05/11/2026): sem o seletor aqui
               subProjetos === "report" ? <ReportsView /> : subProjetos === "pessoas" ? <PessoasView /> : subProjetos === "apps" ? <AppsView /> : <ProjetosView />
             ) : aba === "documentos" ? (
               <DocumentosView docId={rota[1]} />
@@ -459,7 +457,6 @@ function Central({ usuario }: { usuario: Usuario }) {
           </Suspense>
         )}
       </main>
-      </div>
       <DialogoConflito />
       {carregado && painel && (
         <Suspense fallback={null}>
